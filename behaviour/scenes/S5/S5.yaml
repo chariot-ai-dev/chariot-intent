@@ -1,0 +1,20 @@
+scene: S5
+title: curb vs ramp
+exercises: the route uses ramps only; a granted `go` into a curb is refused by wc's gate (DESIGN §3.5, spec/15 gating program)
+net: street
+dt: 0.5
+ticks: 70
+chair: {at: [44.5, 2.5], width: 0.7, length: 1.1}       # on sw_s at the curb, the goal straight across
+person:
+  - {t: 0, atom: "goal_reach(c44_11)"}
+  - {t: 1, atom: "consent(cross)"}
+inject:
+  # the test harness's fault: a `go` north granted at the curb (the straight line to the goal)
+  - {t: 3, command: "go(n)"}
+actors: []
+expect:
+  cards: [refusal, route]
+  refusal: {tick: 3, command: "go(n)", by: wc, reading: "curb(sw_s,road)", moved: false}
+  route: {zones: [sw_s, xw, sw_n], links: [ramp, ramp], why: "the planner's route over ramps and the crossing only"}
+  lane_only_in: xw
+  reached: {cell: c44_11, by_tick: 70}

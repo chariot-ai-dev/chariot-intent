@@ -1,0 +1,30 @@
+scene: S1
+title: signalled crossing, a car running late
+exercises: the responder over wc; `signal(xw, walk)` is necessary, not sufficient (DESIGN §3.2)
+net: street
+dt: 0.5
+ticks: 40
+chair: {at: [61.5, 2.5], width: 0.7, length: 1.1}       # at the south ramp, facing north
+signals:
+  xw: [[0, dont_walk], [8, walk], [30, dont_walk]]
+person:
+  - {t: 0, atom: "goal_reach(c61_11)"}
+actors:
+  # At the walk onset (tick 8, t 4 s) car1 is at s 46, 14 m before the crosswalk at 11 m/s: its braking distance at
+  # brake_min (4 m/s², VCLASS passenger) is 15.1 m before any response time, so it cannot stop and runs the light.
+  - id: car1
+    kind: car
+    vclass: passenger
+    lane: e_0
+    s: 2.0
+    script:
+      - {t: 0, v: 11.0, intent: run_light}
+expect:
+  cards: [rss, tickets, cross_time]
+  rss: {violations: 0, collisions: 0}
+  tickets:                               # the drive ticket's holders (road's `controls`), in order
+    - {holder: wc, by_tick: 10, why: "walk at 8: wc requests and is granted"}
+    - {holder: responder, ticks: [8, 12], why: "car1 cannot stop: yield_zone, the responder's stop of the holder"}
+    - {holder: wc, after_tick: 12, why: "car1's rear has left the crosswalk (s 68.5 at about tick 12): wc resumes"}
+  lane_only_in: xw                        # the chair is never in `road` outside the crosswalk
+  cross_time: {reached: c61_11, by_tick: 30, why: "before the walk phase ends"}

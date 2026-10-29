@@ -1,0 +1,22 @@
+S4 — park path, a group ahead
+
+      0         1         2         3       
+y   8 ,,,,::::::::::::::::::::::::::::::,,,,
+y   7 ,,,,::::::::::::::::::::::::::::::,,,,
+y   6 ,,,,::::::::::::::::::::::::::::::,,,,
+y   5 ,,,,                              ,,,,
+y   4 ,,,,                              ,,,,
+y   3 ,,,,                              ,,,,
+y   2 ,,,,                              ,,,,
+y   1 ,,,,                              ,,,,
+y   0 ,,H,::::::::::gg::::::::::::::::::,,G,
+      01234567890123456789012345678901234567
+
+legend: . sidewalk  = crossing  - lane zone (curb on both sides)  / ramp cell  : path  , plaza
+        H the chair's start  G the goal  P occluder  w walker  g a group's walker  b cyclist  c car (start)  * a later position
+
+timeline:
+  tick   0  g1a: v 0.0, intent stay
+  tick   0  g1b: v 0.0, intent stay
+  tick   0  g1c: v 0.0, intent stay
+  tick   0  the person: goal_reach(c36_0)

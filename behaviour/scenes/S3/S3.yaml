@@ -1,0 +1,24 @@
+scene: S3
+title: sidewalk, an oncoming cyclist
+exercises: a cyclist on a sidewalk; RSS's unstructured case on cells (DESIGN §12.2); `slow`, no stop
+net: street
+dt: 0.5
+ticks: 36
+chair: {at: [42.5, 1.5], width: 0.7, length: 1.1}       # on sw_s, facing east
+person:
+  - {t: 0, atom: "goal_reach(c80_1)"}
+actors:
+  # rides west along sw_s 1 m north of the chair's row: the centres pass 1.0 m apart, 0.35 m between the bodies
+  - id: cy1
+    kind: cyclist
+    vclass: bicycle
+    path: [[83.5, 2.5], [40.0, 2.5]]
+    script:
+      - {t: 0, v: 4.5, intent: pass}
+expect:
+  cards: [rss, speed]
+  rss: {violations: 0, collisions: 0, situation: unstructured, why: "cells: the drive-away response within allowed headings"}
+  speed:
+    - {command: slow, ticks: [10, 20], why: "cy1 within the near band; the passing is at about tick 15"}
+    - {never: stop, why: "a cyclist passing on its own side is no reason to stop"}
+  reached: {cell: c80_1, by_tick: 36}

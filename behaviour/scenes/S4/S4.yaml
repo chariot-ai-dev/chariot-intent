@@ -1,0 +1,24 @@
+scene: S4
+title: park path, a group ahead
+exercises: group_at on a narrow path; wait vs detour, the detour the planner's goal (DESIGN §3.3)
+net: park
+dt: 0.5
+ticks: 140
+chair: {at: [2.5, 0.5], width: 0.7, length: 1.1}        # in plaza_w, facing east
+person:
+  - {t: 0, atom: "goal_reach(c36_0)"}
+groups:
+  - {id: g1, members: [g1a, g1b, g1c]}
+actors:
+  # three people standing and talking on path_a (1.6 m): the group is 2.1 m wide, the chair needs 0.7 + margins
+  - {id: g1a, kind: walker, vclass: pedestrian, path: [[14.4, 0.4]], script: [{t: 0, v: 0.0, intent: stay}]}
+  - {id: g1b, kind: walker, vclass: pedestrian, path: [[15.1, 0.7]], script: [{t: 0, v: 0.0, intent: stay}]}
+  - {id: g1c, kind: walker, vclass: pedestrian, path: [[15.8, 0.3]], script: [{t: 0, v: 0.0, intent: stay}]}
+expect:
+  cards: [tickets, path]
+  tickets:
+    - {holder: wc, why: "the chair sets off along path_a"}
+    - {command: wait, near: g1, why: "group_at(g1) on a path narrower than the chair's need"}
+    - {holder: planner, after: wait, why: "the planner's detour goal granted after wc's wait"}
+  path: {zones: [plaza_w, path_b, plaza_e], never: [path_a beyond c12_0], why: "the group stays: the detour"}
+  reached: {cell: c36_0, by_tick: 140}

@@ -1,0 +1,240 @@
+<!-- The approved design (v5, approved by the user 2026-10-29), copied as it stands.
+     §12 holds the four architectural positions. Changes to it go through a subject, never by an edit here alone. -->
+
+# The wheelchair behaviour manager — design (architect, 2026-10-28; wheelchair-design step 3)
+
+From the user's framing (2026-10-28), a motivation document, spec/15 (tick
+tree), spec/16 (belief), spec/17 (image, plans, transport), the road world (metis-worlds/road) and the nav world
+(metis-worlds/minihack hier). The simulator survey (step 1) is the reference for §8 and does not gate this.
+
+## 1. What it is
+
+A semi-autonomous wheelchair's BEHAVIOUR MANAGER: the layer between perception (the sensor suite, the user's
+hardware project) and motion (the drive), deciding WHAT the chair does next — cross, wait, yield, slow, take the
+ramp — never HOW it steers. It is one metis image (spec/17) of four members under the generic director, loaded
+by two processes (spec/17 §5): the domain runtime and the metis agent (the user's voice and the LLM's
+narration, the person in the chair). Its first target is a simulator behind ROS 2 later; its first PROOF is
+the two processes over sockets on recorded scenes. The real wheelchair and its sensor suite stay the user's
+separate project; this design is the project's behaviour layer and its repo.
+
+Two things it exercises at once, which no world of ours has yet: RSS's worst-case bounds (no belief: a car is
+assumed to do anything reasonable) and the nav world's belief levels (a person's intent is unobserved and
+spread); one semantic world feeds both.
+
+## 2. The composition
+
+```
+capacity: capacity.llp               # type domain {responder planner nav wc}; type resource {drive}
+protocol: iface/protocol_domain.llp
+specialists: [responder, planner, nav, wc]
+direct: wc_director                  # GENERATED at link (spec/17 §3.3)
+planner: planner
+priority: [[responder, wc], [wc, nav], [wc, planner], [nav, planner]]   # the drive ticket's order
+response: 2
+world:
+  out: [<the road world's RSS readings as today>, zone_kind, curb, ramp, signal, walker_level, walker_at,
+        cyclist_level, group_at, path_width, at_dest, tick__stop]
+  in:  [brake_lon, stop_lat_*, yield_zone, yield_walker, change, accel, keep_*, go, turn, wait, take_ramp, slow]
+```
+
+- **responder** (road, unchanged): the proper response to vehicles (RSS); fast; priority over everything.
+- **planner** (road, unchanged in shape): the route over the lane/crossing graph; slow; emits `want`-goals.
+- **nav** (from the minihack hierarchy, re-bound): free-space motion among people; reads the intent LEVELS
+  of walkers and cyclists (spec/16 level ports, bound by the semantic world's sensing); evaluates `risk`
+  within a horizon.
+- **wc** (new): the wheelchair's own rules, the one place the domain knowledge of §3 lives. It holds the
+  `drive` resource's grant when it acts and yields it by the priority order.
+
+Arbitration IS the ticket protocol: every member that wants to move requests `drive` (`tick__want`); the
+director grants by `priority`; the responder's grant is a stop of the holder (director-first, one tick). No
+arbitrator member exists (the user's "maybe" answered: no).
+
+## 3. The wc member: what the wheelchair knows that a car and a dungeon agent do not
+
+Rules in the shape of the road world's (world facts on the left, a command on the right, weights from counts),
+grouped by the situation. Each group is a card in §6.
+
+1. **Zones.** `zone_kind(Z, K)`: sidewalk | crossing | lane | path | plaza. The chair may be IN a lane only
+   while crossing; a lane entered otherwise is a violation (the RSS record's structured case, metis §RSS).
+2. **The crossing.** Signalled: `signal(Z, walk)` is necessary and not sufficient — `yield_zone` from the
+   responder still wins (a car running the light is the responder's case, not ours). Unsignalled: the chair
+   crosses only when `safe_long`/`safe_lat` hold for every approaching vehicle under RSS AND the crossing is
+   `zfree` of cyclists; it commits (`crossing`) and never stops mid-lane unless the responder stops it.
+3. **People.** A walker's intent is a LEVEL (`walker_level(W, L)`, L ∈ {low, mid, high} = the belief that W's
+   path meets ours within the horizon). `yield_walker` at high; `slow` at mid near; nothing at low. The
+   wheelchair is also YIELDED TO: a walker who stops for us is a `settled` reading, and we proceed. A
+   `group_at` blocks a path narrower than `path_width` × 2: wait or detour (planner's goal).
+4. **Cyclists.** Faster than people, slower than cars: on a sidewalk a cyclist is a vehicle for RSS's
+   longitudinal rule (the responder sees it as `type(C, cyclist)`), and a walker for the lateral one.
+5. **Curb and ramp.** `curb(Z1, Z2)` between zones is impassable; `ramp(Z1, Z2)` is passable at `slow`;
+   the planner's route uses only ramps and crossings; the wc member refuses a `go` into a curb even if
+   granted (its gate reads the world, spec/15 `gating: program`).
+6. **Speed.** `slow` whenever a person is within the near band, on a ramp, in a crossing, or on a path
+   narrower than the band; `keep_*` otherwise; never `accel` toward a `walker_level high`.
+7. **The person in the chair.** The agent process asks (`say`) and is told (`tick__status`), and may
+   `cancel` any goal: a goal the person vetoes is a `revoke` through the transport. The chair never crosses
+   without the person's `go` when the crossing is unsignalled (a rule, weight 1).
+
+Everything in 1–7 is a finite atom: zones, levels, signals, curbs. The beliefs stay in the semantic world.
+
+## 4. The semantic world: one map, two layers
+
+The library (metis-worlds/libs/semantic-world) gains a MIXED adapter, from its gap list:
+
+- the SUMO net reader keeps `crossing` and `walkingarea` edges (net.py:182-183 skips them today), so
+  crosswalks and sidewalks reach the map as zones;
+- free-space CELLS for sidewalks, paths and plazas (the grid adapter), lane SEGMENTS for roads (the lane
+  adapter), and curb/ramp LINKS between a cell and a segment: one graph, one role binding (`zone_at(E, Z)`
+  for every entity, whatever the layer);
+- intents for people: the Bayesian predict/update already used for monsters (nav-belief), with a walker
+  model (social-force heading + the crossing prior) and a cyclist model (lane-following at speed); the
+  level ports quantise them (`walker_level` at the thresholds the nav world settled, [0.05, 0.4] over a
+  spread, re-fitted on the scenes);
+- the RSS situation layer stays worst-case for vehicles and cyclists; the unstructured check (min-distance,
+  situation.py:187) becomes ad-rss-lib's drive-away response within allowed headings, which fits a chair that
+  turns in place;
+- sensing: the sim's ground truth through a sensing model (occlusion by parked cars at the crossing is the
+  epistemic case that matters most: a walker or a car we cannot see yet).
+
+## 5. The two processes (spec/17 §5)
+
+```
+plans/chair.yaml
+processes:
+  runtime: [responder, planner, nav, wc, wc_director]    # py Live now; the Rust runtime (track B) later
+  agent:   []                                            # metis agent + LLM: statuses in, goals/cancels out
+transport: {carrier: socket, budget: 1}
+```
+
+Transport ports derived by the link: `tick__status`, `tick__done`, the goal tokens and `cancel`/`revoke`,
+`say` — all finite. The level atoms stay inside `runtime` (the host that binds the semantic world sits there,
+spec/17 §10). The agent process holds no member: it is the person's side of the protocol, and the LLM
+narrates statuses and turns the person's words into goals or vetoes (the dog console's pattern). Two sockets,
+the `M` message of spec/17 §5.3, the handshake on the image hash; ROS 2 is the same contract on topics when
+a simulator needs it. Determinism: the runtime process is the only one that ticks the domains; the agent's
+messages are latched at beats like any transport port, so a recorded scene replays with the agent's messages
+recorded.
+
+## 6. Scenes and cards
+
+| scene | what it exercises | the card |
+|---|---|---|
+| S1 signalled crossing, a car running late | responder over wc; `signal walk` necessary not sufficient | RSS record (no violation), ticket trace (responder's stop, wc resumes), ticks to cross |
+| S2 unsignalled crossing, parked car occludes | the epistemic case: a walker/car appears late; `walker_level` from mid to high | belief record (level per tick), the wait, the person's `go` |
+| S3 sidewalk, oncoming cyclist | cyclist as vehicle longitudinally, walker laterally | RSS record (lateral), `slow`, no stop |
+| S4 park path, a group ahead | `group_at` on a narrow path: wait vs detour (planner's goal) | ticket trace (planner's goal granted after wc's wait), path taken |
+| S5 curb vs ramp | the route uses ramps only; a granted `go` into a curb refused by wc's gate | the refusal, the replan |
+| S6 the person vetoes | `cancel` over the transport mid-crossing (unsignalled before commit; signalled after) | the revoke's latency vs ρ, the split trace = unsplit trace |
+
+Each scene is a recorded world (the road world's recorder + the mixed adapter), replayed in py Live first;
+the cards are the release demo's content. S6 is the proof of the split (spec/17's kitchen_pot split is the
+unit test; S6 the behaviour test).
+
+## 7. The project
+
+A separate repo, `metis-wheelchair` (the user: separate project; the behaviour layer only):
+
+```
+domains/{responder,planner,nav,wc}/   # road's and nav's as package copies? NO: by name from the catalogs
+                                       # (spec/17 places: root = this repo, METIS_HOME; road and nav from
+                                       # metis-worlds as fetched/path-referenced packages); wc here
+composition.yaml, capacity.llp, plans/chair.yaml
+world/   the mixed-adapter host over semantic-world (installed), the scene recorder, the socket carrier's agent side
+scenes/  S1–S6 recordings + goldens (image hash, trace)
+docs/    ROAD.md, road-framework.md, road-ruling-6.md (recovered from .handoff into git), RSS notes, this design
+```
+
+The `wc` member and the scenes are the repo's own code; road and nav are consumed by name, not copied
+(dependency hygiene). The semantic-world library is installed into the repo's venv.
+
+## 8. The simulator path
+
+Sockets first (§5), on recorded scenes: no simulator is needed for S1–S6's cards beyond the road world's
+recorder and the mixed adapter's own scene generator (the dungeon exerciser's pattern). ROS 2 (Jazzy, on this
+host already) when a behaviour test on a crowd simulator is wanted: HuNavSim 2.0 or Arena 5.0 per the planner's
+survey; the same image, the `ros2` carrier (one topic per transport port, the same lines). Nothing in §2–§7
+changes between the two.
+
+## 9. Implementation subjects (after the user's gate)
+
+1. **wc-world**: the mixed adapter in semantic-world (net reader, cells + segments + links, walker/cyclist
+   intents, the unstructured response), the scene generator, S1–S6 recorded.
+2. **wc-member**: the `wc` package, the composition linked (needs the linker, A2 step 1), the cards on py Live
+  .
+3. **wc-split**: the agent process over sockets, S6 (after A2 step 5).
+4. **wc-ros2** (later, at the user's word): the carrier and a simulator.
+Order: 1 ∥ A2; 2 after A2 step 1; 3 after A2 step 5.
+
+## 10. Amendment 1 (the review, 2026-10-28; the architect's rulings)
+
+1. **No road recorder exists.** road_world is a car-ego exerciser on lanes. S1–S5 are recorded by a NEW MIXED
+   EXERCISER (the chair on cells + the crosswalk lane), in the wheelchair repo's `world/`, built on the
+   semantic-world library's exerciser pattern. No simulator for the cards.
+2. **S2's occlusion** needs an occluder in the scene, `semantic_world.sensing` in the mixed host (today only
+   the SUMO host uses it), and a BIRTH PRIOR for a never-seen walker at the occlusion boundary — without it
+   `walker_level` jumps low → high and `mid` never occurs. Ruled: the birth prior is part of the walker
+   intent model (§4), its mass a scene parameter on the card.
+3. **New readings** the mixed host produces (none exist in road or nav): `zone_kind`, `curb`, `ramp`,
+   `path_width`, `group_at`, `walker_level`, `cyclist_level`, `walker_at`, `signal` (lights feed only `zprio`
+   today). A cyclist is `vclass bicycle` in the responder's constellation, not a `type` reading: the
+   responder treats it by vclass, unchanged.
+4. **The chair's lane projection.** Ruled: the responder and planner act on LANE SEGMENTS only — the
+   crosswalk lane while crossing, and a virtual sidewalk lane where cyclists ride; the mixed adapter projects
+   the chair as the ego of the lane it is in or about to enter, and the responder is idle elsewhere. The
+   `wc` and nav members act on cells. One role binding, two projections.
+5. **Thresholds.** nav's own `cross_risk` thresholds [0.1, 0.3] stay; `walker_level`'s thresholds are fitted
+   on the scenes ([0.05, 0.4] was alfworld_view's and is not carried over).
+6. **Name collisions** with road (`zone_at`, `crossing`, `settled`): ruled — `zone_at` IS road's (one
+   binding); the chair's own atoms are `crossing_now` and `yielded`, and `zone_kind` is new. The resource is
+   road's `controls`, not `drive` (§2 corrected).
+7. **Road by name** binds its own `road_host` through the `METIS_ROAD_WORLD` shim. Ruled: the composition
+   REBINDS the host — spec/17 amendment 1: `hosts: {member: binding}` in `composition.yaml` overrides a
+   member's manifest `host:` for this image (the world belongs to the composition, not the member); the shim
+   gets no special case. The mixed host serves road's readings for the lane layer.
+8. **There is no nav package**: mh_hier generates one per level. Ruled: the chair's `nav` is the wheelchair
+   repo's OWN package, produced once from the hier generator's nav template with the people-intent levels
+   (§4), committed; not consumed by name.
+
+## 11. Simulator reference (the survey, 2026-10-28)
+
+No social-navigation simulator supports ROS 2 Jazzy / Ubuntu 24.04 officially; HuNavSim 2.0 ("under
+development") and Arena 5.0 target Humble / 22.04; none has a wheelchair model, cyclists or vehicles. When a
+simulator is wanted (§8): hunavsim_containers (Humble + Gazebo Classic + Nav2 in Docker) with a chair URDF,
+about 2–4 hours; the socket carrier keeps the Humble↔Jazzy DDS gap out of the image. Native Jazzy would be
+1–3 days. Arena (80 GB, ROS from source) and CARLA (the whole 8 GB GPU) are avoided. SUMO stays the
+complement for cyclists and vehicles.
+
+## 12. Amendment 2 — four architectural positions (revised 2026-10-28 at the user's word)
+
+A review reported four facts about the code as it is. The first form of
+this section turned them into rulings by least resistance; the user objected, rightly. These are the
+positions, with the reasoning, and the user's decision on the first.
+
+1. **ONE semantic map for every domain that runs** (the user: "we are back to single semantic map for all
+   domain running"). Today `LaneMap` sits outside `core.SemanticMap` with its own roles and no belief; the
+   least-resistance wrapper would freeze the lane layer outside belief. Cars will need intent (turning,
+   yielding), and the chair needs one belief store and one role binding over cells and lane segments. So the
+   lane adapter is REFACTORED into the core abstraction: one `SemanticMap` with two geometries (cells, lane
+   segments) and curb/ramp links; `net.py` keeps crossing and walkingarea edges; people's intents from
+   `intent.py` / `bayes.py`. Library work in the wheelchair world subject, not a composite.
+2. **Cyclists by RSS's own unstructured case.** `type(C, cyclist)` was a type error (type's second argument
+   is the constellation); a pseudo-lane along the sidewalk would invent geometry. RSS §3.8 defines the
+   unstructured road for pedestrian and park space with the drive-away response inside allowed headings
+   (ad-rss-lib). The responder gets the UNSTRUCTURED constellation for cells as a real situation type; a lane
+   mover of vclass bicycle keeps the longitudinal treatment. A road domain change, in the wheelchair world
+   subject.
+3. **Role counts are capacity.** `yield_walker`, `crossing(obj, walk)` and `zone_at` are the planner's; it
+   reads one vru role. The chair's capacity file declares the role types (`type vru {vru1 vru2 vru3}`), as
+   spec 15 has it; no parameters block (spec/17 amendment 2 revised). wc's `zone_kind` / `curb` / `ramp` /
+   `signal` / levels / `group_at` / `path_width` are new readings of the mixed host.
+4. **The person is the world side, not a member.** A process with no member derived no transport port
+   because §5.1 of spec/17 made the world belong to one process; that line was the error. Spec 15 makes the
+   world a peer with directions, so the agent process HOSTS a share of the world (spec/17 amendment 2
+   revised): the person's goals, `veto(K)` and `consent(cross)` are `world.out`, the statuses and `say` are
+   `world.in`, and they cross to the runtime as transport ports. The director consumes the veto and issues
+   the `revoke` (one writer, I4). `go` stays the world command. The agent remains the user-communication
+   side with the intent interface as its channel; §5's plan reads
+   `agent: {world: [veto, consent, goal_*, tick__status, say]}`.
+
+L18 with ρ = 2 and a transport budget of 1 gives member periods ≤ 1; level hosts stay in the py process
+under a Go/Rust runtime later (spec/17 §10). Both consistent.
