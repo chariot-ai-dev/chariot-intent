@@ -64,7 +64,7 @@ def play(*spans, atoms=ATOMS):
     """SPANS: (ticks, readings added, readings dropped). → the record's ticks, a line each: (holder, [fired rules, member:rule])."""
     ticks = [(add, drop) for n, add, drop in spans for _ in range(n)]
     world, _, _ = live.play(atoms, remote=lambda sc: Script(sc, ticks))
-    return [(t["holder"], ["%s:%s" % (f[0], f[1].split("[")[0]) for f in t["fired"] if f[1].split("[")[0] not in ("decide", "back")])
+    return [(t["holder"], ["%s:%s" % (f[0], f[1].split("[")[0]) for f in t["fired"] if f[1].split("[")[0] not in ("decide", "back", "again")])
             for t in world.rec]
 
 
@@ -99,6 +99,18 @@ def test_a_crossing_ahead_takes_the_controls_from_a_yield_and_gives_them_back():
     assert served[0] < first_wc and last_wc < [k for k in served if k > first_wc][0]    # nothing of nav's while wc holds
     assert not [k for k in served if first_wc <= k <= last_wc]
     assert fired(rec, "nav:yield_done") == [30]
+
+
+def test_short_of_the_edge_wc_goes_on_only_while_the_way_is_free():
+    """A hold, not silence: with no command the dead-man would let the chair go on for two ticks. The reading is the local planner's: a
+    walker close that it names takes way_free away; a walker close it has not named does not (the test above goes to the edge with one)."""
+    rec = play((6, set(), set()),
+               (4, CROSSING, {"no_crossing_ahead"}),
+               (6, CROSSING | {"walker_close"}, {"no_crossing_ahead", "walker_gone", "way_free"}),
+               (4, CROSSING, {"no_crossing_ahead"}))
+    assert fired(rec, "wc:go_to_edge") == [8, 9] + [16, 17, 18, 19]
+    assert fired(rec, "wc:wait_crossing") == [10, 11, 12, 13, 14, 15]
+    assert not fired(rec, "wc:commit_unsignalled") and not fired(rec, "wc:commit_signalled")
 
 
 def test_the_responder_takes_the_controls_from_nav():

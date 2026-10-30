@@ -1,0 +1,11 @@
+case: "short of the edge: the chair goes on to it while the way is free, and waits while the local planner gives way to someone or is blocked; the commit keeps its own guards"
+boundaries:
+  - world: [zone_kind(ahead, crossing), short_of_edge, walker_top(low), cyclists_clear, unsignalled(ahead), consent(cross), pairs_safe, way_free, now]
+    expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_crossing]}
+  - grant: [controls]
+    deliver: [tick__grant(wc, controls)]
+    expect: {status: running, fired: [decide, go_to_edge, back, again]}
+  - world: [zone_kind(ahead, crossing), short_of_edge, walker_top(low), cyclists_clear, unsignalled(ahead), consent(cross), pairs_safe, way_free 0, now]
+    expect: {status: running, fired: [decide, back, wait_crossing, again]}
+  - world: [zone_kind(ahead, crossing), short_of_edge, walker_top(low), cyclists_clear, unsignalled(ahead), consent(cross), pairs_safe, way_free, now]
+    expect: {status: running, fired: [decide, go_to_edge, back, again]}
