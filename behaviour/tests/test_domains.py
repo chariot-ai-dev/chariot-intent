@@ -20,7 +20,7 @@ needs_metisc = pytest.mark.skipif(not METISC.is_file() or not (ROAD / "responder
 
 
 def env():
-    return {**os.environ, "METIS_HOME": str(ROAD), "METIS_CATALOG": str(ROOT)}
+    return {**os.environ, "METIS_HOME": str(ROAD), "METIS_CATALOG": str(ROOT)}   # the root: the bases' place is the home
 
 
 def manifest(p):
@@ -74,9 +74,16 @@ def test_the_composition_links():
     r = subprocess.run([str(METISC), "--link", "composition.yaml", "--check"], cwd=DOMAINS, capture_output=True, text=True,
                        env=env())
     assert r.returncode == 0, r.stdout + r.stderr
+    assert "image chair v-%s\n" % (DOMAINS / "image.golden").read_text().strip() in r.stdout
 
 
 def test_the_chair_talks_to_the_mover_through_one_function():
     text = (ROOT / "world" / "chair.py").read_text()
     calls = set(re.findall(r"self\.m\.(\w+)\(", text))
     assert calls <= {"interpret", "advance", "route", "band", "pose", "cell", "_toward"}, calls   # MOTION §2
+
+
+def test_the_plans_bridge_list_is_the_worlds_ports_that_cross():
+    comp = manifest(DOMAINS / "composition.yaml")
+    plan = manifest(DOMAINS / "plans" / "chair.yaml")                    # a port left out never crosses, and no error says so
+    assert sorted(plan["processes"]["bridge"]["world"]) == sorted(comp["world"]["in"] + ["arrived", "blocked", "moving"])

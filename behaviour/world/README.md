@@ -14,8 +14,8 @@ python -m world.record --check            # record into a scratch directory, com
 
 ## Running the image
 
-`python -m world.record` plays S1–S5 by the image; it needs `metis` and `metis_agent` importable, `metisc`, and
-`WC_ROAD_DOMAINS` at metis-worlds `road/domains` at the pin. S6 stays on the stand-in until the committed action lands.
+`python -m world.record` plays S1–S6 by the image; it needs `metis` and `metis_agent` importable, `metisc`, and
+`WC_ROAD_DOMAINS` at metis-worlds `road/domains` at the pin. `world/toolchain.pin` names the commits of all three.
 
 ## What it reads
 

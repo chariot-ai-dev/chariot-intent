@@ -3,10 +3,22 @@
  "cards": [
   {
    "actual": {
+    "chair_latency": 7,
+    "chair_stop": 15,
     "director_revoke": "wc-split",
-    "entered_crossing": 1,
-    "standin_latency": 5,
-    "standin_stop": 13,
+    "entered_crossing": 3,
+    "holders": [
+     [
+      "wc",
+      1,
+      15
+     ],
+     [
+      "planner",
+      16,
+      17
+     ]
+    ],
     "stopped_at": "c61_10",
     "stopped_in": "sw_n",
     "veto": 8
@@ -22,7 +34,7 @@
    },
    "not_played": "latency to the director's revoke (wc-split)",
    "ok": true,
-   "owner": "stand-in + wc-split"
+   "owner": "wc-member + wc-split"
   },
   {
    "actual": null,
@@ -34,6 +46,7 @@
    "owner": "wc-split"
   }
  ],
- "driver": "stand-in",
+ "driver": "wc-member",
+ "image": "0ad7c7765e3a",
  "scene": "S6b"
 }

@@ -1,13 +1,13 @@
 case: "a signalled crossing: at dont_walk wc waits at the edge, at walk with the pairs safe it commits, goes on and hands back once across"
 boundaries:
-  - world: [zone_kind(here, sidewalk), walker_gone, at_ease, path_open, walker_top(low), cyclists_clear, now, zone_kind(ahead, crossing), zone_signal(ahead, dont_walk), pairs_safe]
+  - world: [zone_kind(here, sidewalk), walker_gone, at_ease, path_open, walker_top(low), cyclists_clear, now, zone_kind(ahead, crossing), at_edge, zone_signal(ahead, dont_walk), pairs_safe]
     expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_crossing]}
   - grant: [controls]
     deliver: [tick__grant(wc, controls)]
     expect: {status: running, fired: [decide, wait_crossing, back]}
-  - world: [zone_kind(here, sidewalk), walker_gone, at_ease, path_open, walker_top(low), cyclists_clear, now, zone_kind(ahead, crossing), zone_signal(ahead, walk), pairs_safe]
-    expect: {status: running, fired: [go_signalled]}
+  - world: [zone_kind(here, sidewalk), walker_gone, at_ease, path_open, walker_top(low), cyclists_clear, now, zone_kind(ahead, crossing), at_edge, zone_signal(ahead, walk), pairs_safe]
+    expect: {out: [tick__committed(wc, controls)], status: running, fired: [commit_signalled, decide, go_crossing, back]}
   - world: [zone_kind(here, crossing), zone_kind(ahead, sidewalk), walker_gone, at_ease, path_open, walker_top(low), cyclists_clear, now]
     expect: {status: running, fired: [entered, decide, go_on_crossing, back]}
   - world: [zone_kind(here, sidewalk), walker_gone, at_ease, path_open, walker_top(low), cyclists_clear, now]
-    expect: {out: [tick__done(wc), tick__release(wc, controls)], status: success, fired: [cleared, decide, back]}
+    expect: {out: [tick__done(wc), tick__release(wc, controls), tick__yield(wc, controls)], status: success, fired: [cleared, decide, back]}

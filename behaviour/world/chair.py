@@ -31,11 +31,11 @@ DEAD_MAN = 2                           # ticks with no command the mover goes on
 OBJ_ROLES = ("lead", "follower", "leadleft", "followleft", "leadright", "followright", "a1", "a2", "a3", "vru1", "vru2",
              "vru3")
 RANK = {"low": 0, "mid": 1, "high": 2}
-GO = {"accel": "go", "keep_limit": "go", "keep_gap": "go", "keep_lead": "go", "go_signalled": "go", "go_unsignalled": "go",
-      "go_crossing": "go", "go_on_crossing": "go", "slow": "slow", "go": "slow"}
+GO = {"accel": "go", "keep_limit": "go", "keep_gap": "go", "keep_lead": "go",
+      "go_crossing": "go", "go_to_edge": "go", "go_on_crossing": "go", "slow": "slow", "go": "slow"}
 HOLD = {"brake_lon": "brake", "brake_follow": "hold", "yield_zone": "hold", "yield_walker": "hold", "yield_merge": "hold",
         "wait_crossing": "wait", "wait_group": "wait", "stop_lat_left": "hold", "stop_lat_right": "hold"}
-COMMIT = ("go_signalled", "go_unsignalled")
+COMMIT = ("commit_signalled", "commit_unsignalled")
 
 RUNS = {}                              # the run's key → its Chair (every member's host of a run shares it)
 
@@ -99,6 +99,7 @@ class Chair:
         self.consent = False
         self.committed = False
         self.waiting = None                    # the tick the wait at a group began
+        self.vetoed, self.exit, self.stop_due = None, None, False
         self.commands = {}                     # member → (rule, ticks it still lasts)
         self.fired = []
         self.refused = []
@@ -137,10 +138,22 @@ class Chair:
     def _person(self):
         for a in self.scene.ticks[self.k]:
             p, args = parse(a)
-            if p == "goal_reach":
+            if p == "goal_reach" and self.vetoed is None:
                 self.goal = args[0]
+            elif p == "veto" and self.vetoed is None:
+                self._veto()
             elif p == "consent" and args == ("cross",):
                 self.consent = True
+
+    def _veto(self):
+        """The person's stop (§14.4): the goal is cancelled at once. A committed crossing completes, to the first cell past
+        it; otherwise the chair stops where it is. The director is told by the runner (stop_due)."""
+        self.vetoed, self.stop_due = self.k, True
+        route = self.m.route(self.goal)
+        if self.committed:
+            on = [i for i, c in enumerate(route) if self.h.kind_of(c) == "crossing"]
+            self.exit = next((c for c in route[(on[0] if on else 0):] if self.h.kind_of(c) != "crossing"), route[-1])
+        self.goal = self.exit
 
     # ── the readings, over the roles ──
     def _ahead(self, route):
@@ -191,6 +204,8 @@ class Chair:
             out["zone_kind(here,%s)" % kind(here)] = 1
         if ahead:
             out["zone_kind(ahead,%s)" % kind(ahead)] = 1
+            if kind(ahead) == "crossing":
+                out["at_edge" if self.h.zone_of(route[1]) == ahead else "short_of_edge"] = 1
             if ahead in self.h.signalled:
                 phase = next((a[len("signal(%s," % ahead):-1] for a in src if a.startswith("signal(%s," % ahead)), None)
                 if phase:
@@ -342,7 +357,7 @@ class Chair:
         self.rec.append({"tick": self.k, "chair": self.pose, "command": word or ("go" if self.moved else "stop"), "by": member,
                          "rule": rule,
                          "fired": self.fired, "route": self.route[:standin.BAND_AHEAD + 1], "goal": self.goal,
-                         "consent": self.consent, "vetoed": None, "exit": None, "refused": self.refused,
+                         "consent": self.consent, "vetoed": self.vetoed, "exit": self.exit, "refused": self.refused,
                          "detours": list(self.detours), "moved": bool(self.moved), "holder": self.holder(),
                          "read": sorted(a for a in self.facts if not a.startswith(("type(", "safe_", "resp", "settled"))),
                          **self.r})

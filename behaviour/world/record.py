@@ -61,7 +61,7 @@ def expect_of(scene_dir, v):
     return exp
 
 
-WC_MEMBER = ("S1", "S2", "S3", "S4", "S5")     # S6 stays on the stand-in until the committed action lands (step 1b)
+WC_MEMBER = ("S1", "S2", "S3", "S4", "S5", "S6a", "S6b")     # every scene; the stand-in stays for the library's own re-records
 
 
 def play_image(v, atoms):

@@ -224,7 +224,10 @@ def evaluate(sc, expect, ticks, driver="stand-in"):
                  zs == bounds["zones"] and links == bounds.get("links", links))
         elif name == "revoke":
             veto = first(ticks, lambda t: any(parse(a)[0] == "veto" for a in sc.ticks[t["tick"]]))
-            stop = first(ticks, lambda t: t["vetoed"] is not None and t["command"] in ("stop",))
+            if wc:
+                stop = first(ticks, lambda t: t["vetoed"] is not None and not t["moved"])
+            else:
+                stop = first(ticks, lambda t: t["vetoed"] is not None and t["command"] in ("stop",))
             last = ticks[-1]["chair"]
             entered = first(ticks, lambda t: kind.get(t["chair"]["zone"]) == "crossing")
             actual = {"veto": veto, "standin_stop": stop, "stopped_in": last["zone"], "stopped_at": last["cell"],
@@ -235,8 +238,12 @@ def evaluate(sc, expect, ticks, driver="stand-in"):
                 ok = ok and (entered is None) and kind.get(last["zone"]) == "sidewalk"
             else:                                      # S6b: after the commit, it clears to the far sidewalk
                 ok = ok and kind.get(last["zone"]) == "sidewalk" and last["zone"] != ticks[0]["chair"]["zone"]
-            out.append({"card": name, "owner": "stand-in + wc-split", "expect": bounds, "actual": actual, "ok": ok,
-                        "not_played": "latency to the director's revoke (wc-split)"})
+            if wc:
+                actual["chair_stop"] = actual.pop("standin_stop")
+                actual["chair_latency"] = actual.pop("standin_latency")
+                actual["holders"] = holders(ticks)
+            out.append({"card": name, "owner": "wc-member + wc-split" if wc else "stand-in + wc-split", "expect": bounds,
+                        "actual": actual, "ok": ok, "not_played": "latency to the director's revoke (wc-split)"})
         elif name == "tickets" and wc:
             spans = holders(ticks)
             rows = [_ticket_row(r, spans, ticks) for r in bounds]

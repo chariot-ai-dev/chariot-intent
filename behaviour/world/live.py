@@ -73,6 +73,9 @@ def play(atoms, seed=1):
         world.holder_of = holder
         t0 = time.perf_counter()
         while not world.closed:
+            if world.stop_due:                     # the veto is the person's stop, the director's to act on (§14.4)
+                world.stop_due = False
+                lv.stop_hierarchy()
             lv.tick()                              # the members read tick k and command
             world.step()                           # the chair moves by them; tick k + 1 is read
         wall = time.perf_counter() - t0
