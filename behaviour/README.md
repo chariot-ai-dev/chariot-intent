@@ -53,7 +53,7 @@ The behaviour runs: S1–S6 are played by the linked image on py Live, in one pr
 stand-in's route and motion, standing for Nav2 (docs/MOTION.md); the person's atoms come from the scene file (the agent
 process is wc-split).
 
-**Image `chair v-ed0273a72c73`** (`domains/image.golden`; CI fails on a changed image and names the hash). It last moved with the library pin, for road-sync: road's planner rules changed. `accel` now reads a crossing reading, and `keep_cross` and `brake_cross` are new. No zone is ever ahead of the chair's planner, because the crossing is wc's, so the host always says `cross_settled` and the two new commands never fire; no tick of S1–S6 changed.
+**Image `chair v-92e092d68090`** (`domains/image.golden`; CI fails on a changed image and names the hash). It last moved for wc-motion (MOTION §7): the person's goal and stop reach the mover as `reach(dest)`, the crossing's gate as `commit(Z)`, wc reads the local planner's `blocked_by(R)`, `blocked(Z)` and `way_free`, and rules that are not commands no longer carry a command's name (`slowing_done`, nav's `slow_by`). The goal now takes one tick to reach the mover, so the chair's start is one tick later where a scene asks at tick 0; every bound still holds. The planner's image reading stands: no zone is ever ahead of the chair's planner, because the crossing is wc's, so the host always says `cross_settled`.
 
 ## The cards
 
@@ -68,8 +68,8 @@ The responder over wc; `signal(xw, walk)` is necessary, not sufficient (DESIGN �
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S1 | rss | 0 violations, 0 collisions | 0, 0; not_relevant, xing_ego_prio, xing_obj_prio; brake_min at 0–12 | pass |
-| S1 | tickets | wc requests by 10, granted after responder; responder at [8, 12]; wc after tick 12 | responder 1–13, wc 14–28, planner 29–30 | pass |
+| S1 | rss | 0 violations, 0 collisions | 0, 0; not_relevant, xing_ego_prio, xing_obj_prio; brake_min at 1–12 | pass |
+| S1 | tickets | wc requests by 10, granted after responder; responder at [8, 12]; wc after tick 12 | planner 1–1, responder 2–13, wc 14–28, planner 29–30 | pass |
 | S1 | lane_only_in | in a lane only in xw | xw; no tick in a lane zone | pass |
 | S1 | cross_time | c61_11 by tick 30 | tick 30 | pass |
 
@@ -79,7 +79,7 @@ The epistemic case; a walker appears late from behind a parked car; walker_level
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S2 | belief | mid at [0, 7]; high at [9, 24]; low at [30, 43] | mid 0–7, high 8–30, low 31–43 | pass |
+| S2 | belief | mid at [0, 7]; high at [9, 24]; low at [30, 43] | low 0–0, mid 1–7, high 8–30, low 31–43 | pass |
 | S2 | wait | on sw_s until tick 25 | left at tick 32 | pass |
 | S2 | consent | at tick 2, before the entry | consent 2, entry 32 | pass |
 | S2 | rss | 0 violations, 0 collisions | 0, 0; unstructured; continue at 21–34 | pass |
@@ -121,9 +121,9 @@ The route uses ramps only; a granted `go` into a curb is refused by wc's gate (D
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S6a | revoke | veto at 6: the chair stops on sw_s, never enters xw | stopped at tick 6, at c58_1 on sw_s; holders planner 1–3, wc 4–5, planner 7–39 | pass |
+| S6a | revoke | veto at 6: the chair stops on sw_s, never enters xw | stopped at tick 6, at c58_1 on sw_s; holders planner 1–3, wc 4–5, wc 7–8, planner 9–39 | pass |
 | S6a | split | the split trace equals the unsplit one | not played here: wc-split's | – |
-| S6b | revoke | veto at 8: the chair clears the lane to sw_n and stops there (§3.2: never stops mid-lane unless the responder stops it) | stopped at tick 15, at c61_10 on sw_n; holders wc 1–15, planner 16–17 | pass |
+| S6b | revoke | veto at 8: the chair clears the lane to sw_n and stops there (§3.2: never stops mid-lane unless the responder stops it) | stopped at tick 16, at c61_10 on sw_n; holders planner 1–1, wc 2–16, planner 17–18 | pass |
 | S6b | split | the split trace equals the unsplit one | not played here: wc-split's | – |
 
 <!-- /cards -->

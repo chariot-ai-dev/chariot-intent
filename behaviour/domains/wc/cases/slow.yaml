@@ -7,4 +7,4 @@ boundaries:
     expect: {status: running, fired: [decide, slow, back]}
   - lines: ["-slow_for(person)"]
     world: [zone_kind(here, sidewalk), walker_gone, at_ease, path_open, walker_top(low), cyclists_clear, now]
-    expect: {out: [tick__done(wc), tick__release(wc, controls)], status: success, fired: [slow_done, decide, back]}
+    expect: {out: [tick__done(wc), tick__release(wc, controls)], status: success, fired: [slowing_done, decide, back]}

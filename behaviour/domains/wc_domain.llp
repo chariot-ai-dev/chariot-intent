@@ -9,6 +9,8 @@
 %                             yield to a walker at high.
 %   the blocked lane (§14.1)  a group ahead on a narrow path: wait a bounded time, then ask the host for a detour.
 %   curb and ramp (§3.5)      the gate: a `go` asked into a curb is refused, even with the controls held.
+%   the mover (MOTION §2, §7) the person's goal and stop reach it as `reach`, the crossing's gate as `commit`; the local
+%                             planner's `blocked_by(R)` and `blocked(Z)` start the wait, and no commit while it gives way.
 % The veto is the director's (§14.4): it reaches wc as the stop's cancel. The crossing is a COMMITTED ACTION (spec/15
 % amendment 9): it runs on tokens no goal holds (`commit`, `on_crossing`, `uncommitted`), so a cancel takes the goal and the
 % commitment completes; the director's revoke comes on tick__yield.
@@ -16,7 +18,7 @@ catalog wc_domain 1.
 provenance text "the wheelchair's own rules: the crossing, people, the blocked lane, the curb" "2026-10-30".
 layers (dyn).
 stages (act fallback).
-types (zrole zkind phase level dir cause person_act).   % completed by the instance (capacity.llp)
+types (zrole zkind phase level dir cause person_act veto_kind dest obj).   % completed by the instance (capacity.llp)
 include "iface/protocol_domain.llp".
 
 namespace wc produce (dyn).
@@ -25,6 +27,7 @@ pred zone_kind(zrole, zkind) : wc.
 pred unsignalled(zrole) : wc.
 pred zone_signal(zrole, phase) : wc.
 pred consent(person_act) : wc.         % the person's: the host latches it until the chair has crossed
+pred no_crossing_ahead : wc.           % no crossing is next on the route, or there is no route
 pred at_edge : wc.                     % the next step of the route is onto the crossing ahead
 pred short_of_edge : wc.               % … it is ahead, not yet the next step
 pred pairs_safe : wc.                  % the crosswalk's structured pairs: none dangerous, the fold asks no brake
@@ -42,6 +45,11 @@ pred group_in(zrole) : wc.             % … the zone it is in, what a detour ke
 pred arrived(zrole) : wc.              % the mover's readings, keyed by zone so a stale copy is never a new one (MOTION §2)
 pred blocked(zrole) : wc.
 pred moving(zrole) : wc.
+pred gives_way(obj) : wc.              % the local planner is slowing or going round this track: it says what it does (MOTION §2)
+pred blocked_by(obj) : wc.             % … it cannot get on for this track
+pred way_free : wc.                    % … neither, for any track
+pred goal_reach(dest) : wc.            % the person's, hosted with this process (MOTION §7.2)
+pred veto(veto_kind) : wc.             % … likewise
 pred asked_go(dir) : wc.               % a `go` asked of the chair (a fault of the harness; one tick)
 pred curb_dir(dir) : wc.               % the step in that direction crosses a curb
 pred open_dir(dir) : wc.               % … it does not
@@ -62,6 +70,10 @@ below_high(low).
 below_high(mid).
 
 stage act {
+  %% The person asks for {D}: it is the mover's destination.
+  reach [dyn] : goal_reach(D) -o ().
+  %% The person says stop: the mover has no destination.
+  reach_none [dyn] : veto(K) -o ().
   %% The gate: going {D} from here crosses a curb. I refuse.
   refuse_go [dyn] : asked_go(D) * $curb_dir(D) -o ().
   %% Going {D} is open; the route is the mover's, so it needs nothing of me.
@@ -70,6 +82,10 @@ stage act {
   to_crossing [dyn] : idle * $uncommitted * $zone_kind(ahead, crossing) -o approach * tick__active(wc) * tick__want(wc, controls).
   %% A group blocks the narrow path ahead: I take the controls to wait.
   to_blocked [dyn] : idle * $uncommitted * $group_ahead -o holding * tick__active(wc) * tick__want(wc, controls).
+  %% The way is blocked by {R}: I take the controls to wait.
+  to_blocked_by [dyn] : idle * $uncommitted * $blocked_by(R) -o holding * tick__active(wc) * tick__want(wc, controls).
+  %% The mover cannot get on in {Z}, and it names no one: I take the controls to wait.
+  to_blocked_still [dyn] : idle * $uncommitted * $blocked(Z) -o holding * tick__active(wc) * tick__want(wc, controls).
   %% A walker close ahead means to meet me: I take the controls to yield.
   to_yield [dyn] : idle * $uncommitted * $walker_close -o yielding * tick__active(wc) * tick__want(wc, controls).
   %% I have a reason to go slowly ({C}): I take the controls.
@@ -89,15 +105,19 @@ stage act {
   cancel_none [dyn] : idle * tick__cancel(wc) -o idle.   % the race: its done and the stop in one director beat (path_pop, stop_cancel: the sampled order)
   % <<< generated
   %% While slowing I come to a crossing's edge.
-  slow_to_crossing [dyn] : slowing * $zone_kind(ahead, crossing) -o approach.
+  slowing_to_crossing [dyn] : slowing * $zone_kind(ahead, crossing) -o approach.
   %% While slowing I come to the group.
-  slow_to_blocked [dyn] : slowing * $group_ahead -o holding.
+  slowing_to_blocked [dyn] : slowing * $group_ahead -o holding.
+  %% While slowing the way is blocked by {R}.
+  slowing_to_blocked_by [dyn] : slowing * $blocked_by(R) -o holding.
   %% While slowing a walker comes close.
-  slow_to_yield [dyn] : slowing * $walker_close -o yielding.
+  slowing_to_yield [dyn] : slowing * $walker_close -o yielding.
+  %% No crossing is next any more (the person has stopped me, the route has changed): the plan has the controls again.
+  approach_off [dyn] : approach * $uncommitted * $no_crossing_ahead -o idle * tick__done(wc) * tick__release(wc, controls).
   %% Walk, the crosswalk's pairs safe, no walker at high: I commit to the crossing.
-  commit_signalled [dyn] : $approach * uncommitted * $at_edge * $tick__grant(wc, controls) * $zone_signal(ahead, walk) * $pairs_safe * $walker_top(L) * $below_high(L) -o commit * tick__committed(wc, controls).
+  commit_signalled [dyn] : $approach * uncommitted * $at_edge * $tick__grant(wc, controls) * $zone_signal(Z, walk) * $pairs_safe * $way_free * $walker_top(L) * $below_high(L) -o commit * tick__committed(wc, controls).
   %% Unsignalled, the person has consented, the pairs safe, no cyclist, no walker I cannot rule out: I commit to the crossing.
-  commit_unsignalled [dyn] : $approach * uncommitted * $at_edge * $tick__grant(wc, controls) * $unsignalled(ahead) * $consent(cross) * $pairs_safe * $cyclists_clear * $walker_top(low) -o commit * tick__committed(wc, controls).
+  commit_unsignalled [dyn] : $approach * uncommitted * $at_edge * $tick__grant(wc, controls) * $unsignalled(Z) * $consent(cross) * $pairs_safe * $way_free * $cyclists_clear * $walker_top(low) -o commit * tick__committed(wc, controls).
   %% I am on the crossing.
   entered [dyn] : commit * $zone_kind(here, crossing) -o on_crossing.
   %% I am off the crossing: the commitment is over and the plan has the controls again.
@@ -105,11 +125,13 @@ stage act {
   %% I am off the crossing, stopped on the way: the commitment is over, and the director's owed revoke frees the controls.
   cleared_stopped [dyn] : on_crossing * $idle * $zone_kind(here, sidewalk) -o uncommitted * tick__yield(wc, controls).
   %% The reason to go slowly has passed: the plan has the controls again.
-  slow_done [dyn] : slowing * $at_ease -o idle * tick__done(wc) * tick__release(wc, controls).
+  slowing_done [dyn] : slowing * $at_ease -o idle * tick__done(wc) * tick__release(wc, controls).
   %% The walker has gone: the plan has the controls again.
   yield_done [dyn] : yielding * $walker_gone -o idle * tick__done(wc) * tick__release(wc, controls).
   %% I have waited long enough at the group in {Z}: I ask for a detour and give the plan the controls.
   detour [dyn] : holding * $tick__grant(wc, controls) * $waited * $group_in(Z) * now -o detouring * tick__done(wc) * tick__release(wc, controls).
+  %% The way has opened by itself: the plan has the controls again.
+  hold_done [dyn] : holding * $way_free * $path_open -o idle * tick__done(wc) * tick__release(wc, controls).
   %% The route has left the group.
   detoured [dyn] : detouring * $path_open -o idle.
 }

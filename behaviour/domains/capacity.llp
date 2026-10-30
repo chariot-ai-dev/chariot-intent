@@ -25,3 +25,4 @@ type dir {n e s w}.
 type cause {person narrow}.
 type person_act {cross}.
 type veto_kind {reach}.
+type dest {d0 d1 none}.

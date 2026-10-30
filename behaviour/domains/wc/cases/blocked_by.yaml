@@ -1,0 +1,10 @@
+case: "MOTION §2: the local planner names a track it cannot get past: wc takes the controls and waits; the way opens by itself and it gives them back"
+boundaries:
+  - world: [zone_kind(here, sidewalk), walker_gone, at_ease, walker_top(low), cyclists_clear, now, blocked_by(vru1)]
+    expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_blocked_by]}
+  - grant: [controls]
+    deliver: [tick__grant(wc, controls)]
+    expect: {status: running, fired: [decide, wait_group, back]}
+  - lines: ["-blocked_by(vru1)"]
+    world: [zone_kind(here, sidewalk), walker_gone, at_ease, walker_top(low), cyclists_clear, now, way_free, path_open]
+    expect: {out: [tick__done(wc), tick__release(wc, controls)], status: success, fired: [hold_done, decide, back]}

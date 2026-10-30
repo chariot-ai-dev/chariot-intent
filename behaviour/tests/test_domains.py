@@ -78,12 +78,20 @@ def test_the_composition_links():
 
 
 def test_the_chair_talks_to_the_mover_through_one_function():
-    text = (ROOT / "world" / "chair.py").read_text()
+    text = (ROOT / "world" / "motion.py").read_text()
     calls = set(re.findall(r"self\.m\.(\w+)\(", text))
-    assert calls <= {"interpret", "advance", "route", "band", "pose", "cell", "_toward"}, calls   # MOTION §2
+    assert calls <= {"interpret", "advance", "causes", "route", "band", "pose", "cell", "_toward"}, calls   # MOTION §2
 
 
-def test_the_plans_bridge_list_is_the_worlds_ports_that_cross():
+def test_the_behaviour_side_reaches_the_motion_side_through_its_one_way_in():
+    text = (ROOT / "world" / "chair.py").read_text()
+    calls = set(re.findall(r"self\.world\.(\w+)\(", text)) | set(re.findall(r"\bw\.(\w+)\(", text))
+    assert calls <= {"tick", "read", "over", "refusal"}, calls
+    assert not re.findall(r"self\.m\.\w+\(|self\.h\.\w+\(", text)
+
+
+def test_the_plans_motion_list_is_the_worlds_ports_that_cross():
     comp = manifest(DOMAINS / "composition.yaml")
     plan = manifest(DOMAINS / "plans" / "chair.yaml")                    # a port left out never crosses, and no error says so
-    assert sorted(plan["processes"]["bridge"]["world"]) == sorted(comp["world"]["in"] + ["arrived", "blocked", "moving"])
+    hosted = {"consent", "asked_go", "goal_reach", "veto"}               # the person's: nothing of them crosses (MOTION §7.2)
+    assert sorted(plan["processes"]["motion"]["world"]) == sorted(comp["world"]["in"] + [p for p in comp["world"]["out"] if p not in hosted])
