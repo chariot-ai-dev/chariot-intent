@@ -4,7 +4,8 @@
 %   the crossing (§3.2, §13)  entered only by a commit. Signalled: walk, every crosswalk pair safe, no walker at high.
 %                             Unsignalled: the person's consent, every pair safe, no cyclist about, no walker at mid or
 %                             high. Once on it the chair goes on, slowly with a person near (§16.1); only the responder's
-%                             preemption stops it.
+%                             preemption stops it. Short of the edge it goes on only while the local planner gives way to
+%                             no one (`way_free`), else it waits.
 %   curb and ramp (§3.5)      the gate: a `go` asked into a curb is refused, even with the controls held.
 %   the mover (MOTION §2, §7) the person's goal and stop reach it as `reach`, the crossing's gate as `commit`; no commit while
 %                             it gives way.
@@ -14,7 +15,7 @@
 catalog wc_domain 1.
 provenance text "the wheelchair's own rules: the person's goal, the crossing, the curb" "2026-10-31".
 layers (dyn).
-stages (act fallback).
+stages (act fallback last).
 types (zrole zkind phase level dir cause person_act veto_kind dest).   % completed by the instance (capacity.llp)
 include "iface/protocol_domain.llp".
 
@@ -83,10 +84,8 @@ stage act {
 %% Nothing changes my state this beat, and the controls are mine: what I do is the fallback's.
 qui decide [dyn] : act * $tick__grant(wc, controls) * now -o fallback * left.
 stage fallback {
-  %% I go on to the crossing's edge.
-  go_to_edge [dyn] : $approach * $uncommitted * $short_of_edge * left -o ().
-  %% Not yet: I wait at the crossing's edge.
-  wait_crossing [dyn] : $approach * $uncommitted * $at_edge * left -o ().
+  %% I go on to the crossing's edge: the way is free.
+  go_to_edge [dyn] : $approach * $uncommitted * $short_of_edge * $way_free * left -o ().
   %% I go on over the crossing.
   go_crossing [dyn] : $commit * left -o ().
   %% I go on over the crossing.
@@ -94,5 +93,11 @@ stage fallback {
   %% I go on over the crossing, slowly: a person is near (§16.1).
   slow_on_crossing [dyn] : $on_crossing * $slow_for(person) * left -o ().
 }
+%% No command yet: the last of the fallback's.
+qui back [dyn] : fallback -o last.
+stage last {
+  %% Not yet: I wait, at the crossing's edge or short of it. Whatever goes on has taken `left`, so this is "the way is not free" too.
+  wait_crossing [dyn] : $approach * $uncommitted * left -o ().
+}
 %% The beat's command is given.
-qui back [dyn] : fallback -o act.
+qui again [dyn] : last -o act.
