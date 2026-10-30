@@ -42,6 +42,10 @@ Parameters (each one is stated in its module):
   the front of a group along a path.
 - The chair's speed is the scene's (`chair.speed`, 1.2 m/s, from the states header); the stand-in's meets band is
   8 route cells and their neighbours.
+- Strips (DESIGN amendment 4): each sidewalk, path and bike zone is also lanes, from its net `rect` and its width. Two
+  halves unless the zone is narrow; then one lane for both ways. The axis runs east or north; keep right. A cyclist on
+  them is a mover (`opp_dir` in the other half, lemma 4 deciding); a walker stays unstructured. The chair's vClass is
+  `wheelchair`, whose numbers are placeholders until the hardware project measures them.
 
 ## The goldens
 

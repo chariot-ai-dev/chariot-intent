@@ -1,6 +1,6 @@
 scene: S3
 title: sidewalk, an oncoming cyclist
-exercises: a cyclist on a sidewalk; RSS's unstructured case on cells (DESIGN §12.2); `slow`, no stop
+exercises: a cyclist on a sidewalk, a mover in the other half (DESIGN amendment 4); `slow`, no stop
 net: street
 dt: 0.5
 ticks: 84                              # the reached bound (74) and a margin; step 1 had 36, too short at any pace
@@ -18,7 +18,7 @@ actors:
       - {t: 0, v: 4.5, intent: pass}
 expect:
   cards: [rss, speed]
-  rss: {violations: 0, collisions: 0, situation: unstructured, why: "cells: the drive-away response within allowed headings"}
+  rss: {violations: 0, collisions: 0, situation: opp_dir, why: "amendment 4: the cyclist in the other half is laterally safe (lemma 4)"}
   speed:
     - {command: slow, ticks: [10, 20], why: "cy1 within the near band; the passing is at about tick 15"}
     - {never: stop, why: "a cyclist passing on its own side is no reason to stop"}

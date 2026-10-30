@@ -1,32 +1,21 @@
 {
- "adapter": "metis-worlds@f1e4a5deac02",
+ "adapter": "metis-worlds@a11b5b3aa629",
  "cards": [
   {
    "actual": {
     "collisions": [],
-    "responses": {
-     "resp_lon:brake_min": [
-      10,
-      19,
-      10
-     ],
-     "resp_unst:brake": [
-      10,
-      19,
-      10
-     ]
-    },
+    "responses": {},
     "situations": [
-     "unstructured"
+     "opp_dir"
     ],
     "violations": []
    },
    "card": "rss",
    "expect": {
     "collisions": 0,
-    "situation": "unstructured",
+    "situation": "opp_dir",
     "violations": 0,
-    "why": "cells: the drive-away response within allowed headings"
+    "why": "amendment 4: the cyclist in the other half is laterally safe (lemma 4)"
    },
    "ok": true,
    "owner": "adapter"
@@ -35,7 +24,6 @@
    "actual": {
     "standin_commands": [
      "arrived",
-     "brake",
      "go"
     ]
    },
@@ -59,7 +47,7 @@
   },
   {
    "actual": {
-    "tick": 73
+    "tick": 63
    },
    "card": "reached",
    "expect": {

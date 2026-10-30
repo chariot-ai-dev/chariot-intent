@@ -12,6 +12,8 @@ mixed host's readings. It scripts DESIGN §3 items 2, 5 and 7, and of items 3, 4
   person's level is high (unsignalled: none is mid either — the crossing free of people the chair cannot rule out,
   the birth prior's walker among them). Inside the crossing it goes on unless the fold brakes it (the responder's
   stop of the holder);
+- RSS on a strip (DESIGN amendment 4): a cyclist's opposite-direction pair that asks a response holds the chair; passing
+  in the other half asks none;
 - RSS on cells: the fold's resp_unst brake holds the chair; drive_away moves it one step in drive_away_sector's
   heading when that point is on a cell the chair's cell connects to, else holds it; and, items 3 and 4's stop, after
   a brake or a drive-away the chair HOLDS while a person whose pair asked it is at level high (without it, the chair
@@ -140,6 +142,8 @@ class StandIn:
             return "brake", ["resp_unst(brake)"]
         if fold.get("resp_unst") == "drive_away":
             return "away", ["resp_unst(drive_away)", "drive_away_sector(s%s)" % fold.get("drive_away_sector")]
+        if self.h.kind_of(here) != "crossing" and any(p["type"] == "opp_dir" and p["resp_lon"] != "none" for p in r["pairs"]):
+            return "brake", ["resp_lon(%s)" % fold["resp_lon"]]      # a mover head-on on the chair's strip, unsafe across
         if self.held and self.h.kind_of(here) != "crossing":
             return "hold", ["walker_level(%s,high) after its pair's response" % t for t in sorted(self.held)]
         nxt = route[1] if len(route) > 1 else None
