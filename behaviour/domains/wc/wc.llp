@@ -1,0 +1,9 @@
+% wc — the wheelchair's member over the role vocabulary (wc-member step 2): the base, the capacity, the protocol.
+catalog wc 1.
+provenance text "the wheelchair's own rules over roles: the host binds the world onto them each tick" "2026-10-30".
+include "../wc_domain.llp".
+include "../capacity.llp".
+include "../tick_types.llp".
+#init idle 1
+#steps 8
+#seeds 1

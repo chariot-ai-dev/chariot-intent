@@ -1,30 +1,12 @@
-# SKETCH: the chair's composition, as DESIGN §2 and its amendments put it. Nothing links it yet. wc-member writes the
-# real one with the wc package; road's members come by name from metis-worlds; nav is this repo's own package
-# (amendment 1.8).
-#
-# The corrections over §2's first form:
-#   - amendment 1.6: the resource is road's `controls`, not `drive`;
-#   - amendment 1.7: the composition REBINDS road's host to the mixed host (spec/17 amendment 1: `hosts:`);
-#   - §12.3: the role types live in capacity.llp (type vru {vru1 vru2 vru3});
-#   - §12.4: the person is the world side. The agent process hosts veto/consent/goal_* (world.out) and
-#     tick__status/say (world.in), and the director issues the revoke.
+# composition — the chair as one image (wc-member step 2; DESIGN §2, §12, §14): road's responder and planner (road's
+# rules by name, through METIS_HOME = metis-worlds road/domains), this repo's nav (a copy, modified) and wc, under the generated
+# director. The world is the mixed host (world/mixed_host.py). Built with:
+#   METIS_HOME=<metis-worlds>/road/domains METIS_CATALOG=<this repo> metisc build domains
+name: chair
 capacity: capacity.llp
 protocol: iface/protocol_domain.llp
 specialists: [responder, planner, nav, wc]
-direct: wc_director                  # generated at link (spec/17 §3.3)
-planner: planner
-priority: [[responder, wc], [wc, nav], [wc, planner], [nav, planner]]   # the `controls` ticket's order
-response: 2
-hosts:                               # spec/17 amendment 1: the world belongs to the composition (the name: step 2's)
-  responder: world.mixed_host:make
-  planner: world.mixed_host:make
-world:
-  out: [<road's RSS readings as today>, zone_kind, curb, ramp, signal, walker_level, walker_at, cyclist_level,
-        group_at, path_width, at_dest, tick__stop, veto, consent, goal_reach]
-  in:  [brake_lon, stop_lat_*, yield_zone, yield_walker, change, accel, keep_*, go, turn, wait, take_ramp, slow,
-        tick__status, say]
-# plans/chair.yaml (§5 with §12.4):
-#   processes:
-#     runtime: [responder, planner, nav, wc, wc_director]
-#     agent:   {world: [veto, consent, goal_reach, tick__status, say]}
-#   transport: {carrier: socket, budget: 1}
+direct: chair_director
+priority: [[responder, wc], [wc, nav], [wc, planner], [nav, planner]]
+response: 3
+world: {out: [type, safe_long, safe_lat, dangerous, safe_before, resp, safe_lat_left, safe_lat_right, resp_side, xing_case, xing_before, resp_lon, resp_lat, resp_lat_left, resp_lat_right, changing, settled, signalled, settled_to, now, resp_unst, drive_away_sector, adjacent, below_limit, at_limit, lead_slow, lead_ok, accel_ok, accel_no, keep_ok, keep_no, at_dest, zone_at, zprio, can_stop, late, zfree, zbusy, zclear, conflict, share, turn, wait_turn, holder, crossing, tick__stop, person_on_plaza, plaza_clear, zone_kind, unsignalled, zone_signal, consent, pairs_safe, walker_top, cyclists_clear, slow_for, at_ease, walker_close, walker_gone, group_ahead, waited, path_open, group_in, asked_go, curb_dir, open_dir, arrived, blocked, moving], in: [brake_lon, stop_lat_left, stop_lat_right, drive_away, yield_zone, yield_walker, yield_merge, change, accel, keep_limit, keep_gap, keep_lead, brake_follow, go, slow, wait, detour]}

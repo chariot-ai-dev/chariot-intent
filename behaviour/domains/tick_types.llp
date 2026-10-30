@@ -1,0 +1,5 @@
+% tick_types — the chair's specialists and its one resource, road's controls (DESIGN §10 ruling 6).
+catalog chair_tick_types 1.
+provenance text "the chair's members and the controls" "2026-10-30".
+type domain {responder planner nav wc}.
+type resource {controls}.

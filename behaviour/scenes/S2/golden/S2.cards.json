@@ -72,7 +72,7 @@
     "zone": "sw_s"
    },
    "ok": true,
-   "owner": "stand-in"
+   "owner": "wc-member"
   },
   {
    "actual": {
@@ -85,7 +85,7 @@
     "tick": 2
    },
    "ok": true,
-   "owner": "stand-in"
+   "owner": "wc-member"
   },
   {
    "actual": {
@@ -111,6 +111,7 @@
    "owner": "adapter"
   }
  ],
- "driver": "stand-in",
+ "driver": "wc-member",
+ "image": "c7a4a32f5412",
  "scene": "S2"
 }

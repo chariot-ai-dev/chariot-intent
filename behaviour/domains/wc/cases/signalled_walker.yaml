@@ -1,0 +1,7 @@
+case: "§13, signalled: walk and safe pairs, but a walker at high: wc does not commit"
+boundaries:
+  - world: [zone_kind(here, sidewalk), walker_gone, at_ease, path_open, walker_top(high), cyclists_clear, now, zone_kind(ahead, crossing), zone_signal(ahead, walk), pairs_safe]
+    expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_crossing]}
+  - grant: [controls]
+    deliver: [tick__grant(wc, controls)]
+    expect: {status: running, fired: [decide, wait_crossing, back]}

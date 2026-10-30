@@ -1,0 +1,89 @@
+"""live — a scene played by the IMAGE on py Live (wc-member step 2; DESIGN §5, one process, plan `runtime` only;
+the agent process is wc-split): road_tree's runner, with no model and no person's turn. The person's atoms enter from the
+scene file as the agent side's world.out (world/chair.py). Needs metis_agent and metis importable, and METIS_HOME at road's
+domains for the build ($WC_ROAD_DOMAINS, the worlds checkout at the pin)."""
+import json
+import os
+import tempfile
+import time
+from pathlib import Path
+
+from . import chair
+from .reader import read
+
+ROOT = Path(__file__).resolve().parent.parent
+DOMAINS = ROOT / "domains"
+NAMES = ("responder", "planner", "nav", "wc")
+
+
+class NoModel:
+    BOOK = ("begin_dialog", "inject")
+
+    def sibling(self, n):
+        return self
+
+    def __getattr__(self, name):
+        if name in self.BOOK:
+            return lambda *a, **k: 0
+        raise RuntimeError("the model is not loaded (%s)" % name)
+
+
+def environ():
+    road = os.environ.get("WC_ROAD_DOMAINS") or os.environ.get("METIS_HOME")
+    if not road:
+        raise SystemExit("live: set WC_ROAD_DOMAINS to metis-worlds road/domains at the pin")
+    os.environ["METIS_HOME"] = str(road)
+    os.environ["METIS_CATALOG"] = str(ROOT)
+
+
+def image():
+    from metis.catalog import image as I
+    environ()
+    return I.image(DOMAINS)
+
+
+def play(atoms, seed=1):
+    """Plays one scene → (the Chair with its records, the image, the wall time in seconds)."""
+    from metis_agent import service as S
+    img = image()
+    sc = read(atoms)
+    agent = Path(S.__file__).resolve().parents[1]
+    with tempfile.TemporaryDirectory(prefix="wc-live-") as wd:
+        key = "%s-%f" % (sc.name, time.time())
+        world = chair.Chair(sc, wd)
+        chair.RUNS[key] = world
+        os.environ["WC_RUN"] = key
+        cfg = S.load_config(agent / "config.live.yaml")
+        cfg["intent"] = {"grammar": str(agent.parent / "go" / "grammar" / "e11-next.gbnf")}
+        cfg["v3"].update(journal=str(Path(wd) / "journal.jsonl"), catalog=[], loaded=[img.direct] + list(NAMES),
+                         image=str(img.dir))
+        cfg["domains"].update(narrate=None, consult=False, records=None, quiet=[img.direct] + list(NAMES), pairs=[], seed=seed,
+                              tick=True)
+        for k in ("names", "clocks"):
+            cfg["domains"].pop(k, None)
+        lv = S.Live(cfg, NoModel())
+        for ag in lv.agents.agents.values():
+            ag.watch.blind = True                  # a world that moves by itself: no surprise from its motion
+        lv.handle_due = lambda beat, due: None     # no person's turn in this process: the agent's side is wc-split
+        director = lv.agents.agents[img.direct]
+
+        def holder():
+            return next((a[len("holder("):].split(",")[0] for a, n in director.repl.counts.items()
+                         if n > 0 and a.startswith("holder(")), None)
+        world.holder_of = holder
+        t0 = time.perf_counter()
+        while not world.closed:
+            lv.tick()                              # the members read tick k and command
+            world.step()                           # the chair moves by them; tick k + 1 is read
+        wall = time.perf_counter() - t0
+        chair.RUNS.pop(key, None)
+    return world, img, wall
+
+
+if __name__ == "__main__":
+    import sys
+    w, img, wall = play(ROOT / "scenes" / sys.argv[1][:2] / ("%s.atoms" % sys.argv[1]))
+    print("image", img.name, img.hash, "wall %.2f s" % wall, "ticks", len(w.rec))
+    for t in w.rec:
+        print(json.dumps([t["tick"], t["chair"]["cell"], t["command"], t["by"], t["rule"], t["holder"], t["moved"],
+                          [f[1] for f in t["fired"]]]))

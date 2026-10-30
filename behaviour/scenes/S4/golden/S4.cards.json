@@ -2,12 +2,103 @@
  "adapter": "metis-worlds@f29837840174",
  "cards": [
   {
-   "actual": null,
+   "actual": {
+    "holders": [
+     [
+      "planner",
+      1,
+      5
+     ],
+     [
+      "wc",
+      6,
+      32
+     ],
+     [
+      "planner",
+      33,
+      33
+     ],
+     [
+      "wc",
+      34,
+      55
+     ],
+     [
+      "planner",
+      56,
+      126
+     ]
+    ],
+    "rows": [
+     {
+      "ok": true,
+      "row": {
+       "holder": "planner",
+       "why": "the planner decides, the chair sets off along path_a (DESIGN \u00a714.3)"
+      },
+      "spans": [
+       [
+        "planner",
+        1,
+        5
+       ],
+       [
+        "planner",
+        33,
+        33
+       ],
+       [
+        "planner",
+        56,
+        126
+       ]
+      ]
+     },
+     {
+      "ok": true,
+      "row": {
+       "command": "wait",
+       "near": "g1",
+       "why": "group_at(g1) on a path narrower than the chair's need"
+      },
+      "ticks": [
+       24,
+       31
+      ]
+     },
+     {
+      "ok": true,
+      "row": {
+       "after": "wait",
+       "holder": "planner",
+       "why": "the planner's detour goal granted after wc's wait"
+      },
+      "spans": [
+       [
+        "planner",
+        1,
+        5
+       ],
+       [
+        "planner",
+        33,
+        33
+       ],
+       [
+        "planner",
+        56,
+        126
+       ]
+      ]
+     }
+    ]
+   },
    "card": "tickets",
    "expect": [
     {
-     "holder": "wc",
-     "why": "the chair sets off along path_a"
+     "holder": "planner",
+     "why": "the planner decides, the chair sets off along path_a (DESIGN \u00a714.3)"
     },
     {
      "command": "wait",
@@ -20,15 +111,19 @@
      "why": "the planner's detour goal granted after wc's wait"
     }
    ],
-   "ok": null,
+   "ok": true,
    "owner": "wc-member"
   },
   {
    "actual": {
-    "end": "c11_0",
+    "end": "c36_0",
+    "past_never": [],
     "zones": [
      "plaza_w",
-     "path_a"
+     "path_a",
+     "plaza_w",
+     "path_b",
+     "plaza_e"
     ]
    },
    "card": "path",
@@ -43,23 +138,23 @@
      "plaza_e"
     ]
    },
-   "ok": null,
+   "ok": true,
    "owner": "wc-member"
   },
   {
    "actual": {
-    "tick": null
+    "tick": 126
    },
    "card": "reached",
    "expect": {
     "by_tick": 140,
     "cell": "c36_0"
    },
-   "ok": null,
-   "owner": "wc-member",
-   "why": "the detour over path_b is the planner's goal (DESIGN \u00a73.3); the stand-in waits at the group"
+   "ok": true,
+   "owner": "wc-member"
   }
  ],
- "driver": "stand-in",
+ "driver": "wc-member",
+ "image": "c7a4a32f5412",
  "scene": "S4"
 }

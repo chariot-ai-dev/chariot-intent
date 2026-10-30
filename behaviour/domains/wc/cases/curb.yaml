@@ -1,0 +1,4 @@
+case: "§3.5, the gate: a go asked into a curb is refused, with no controls held and nothing moved"
+boundaries:
+  - world: [zone_kind(here, sidewalk), walker_gone, at_ease, path_open, walker_top(low), cyclists_clear, now, asked_go(n), curb_dir(n), open_dir(e)]
+    expect: {status: running, fired: [refuse_go]}

@@ -1,0 +1,9 @@
+case: "§13, unsignalled: consent and safe pairs, but a walker at mid (the birth prior's, unseen): wc waits; at low it commits"
+boundaries:
+  - world: [zone_kind(here, sidewalk), walker_gone, at_ease, path_open, walker_top(mid), cyclists_clear, now, zone_kind(ahead, crossing), unsignalled(ahead), pairs_safe, consent(cross)]
+    expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_crossing]}
+  - grant: [controls]
+    deliver: [tick__grant(wc, controls)]
+    expect: {status: running, fired: [decide, wait_crossing, back]}
+  - world: [zone_kind(here, sidewalk), walker_gone, at_ease, path_open, walker_top(low), cyclists_clear, now, zone_kind(ahead, crossing), unsignalled(ahead), pairs_safe, consent(cross)]
+    expect: {status: running, fired: [go_unsignalled]}

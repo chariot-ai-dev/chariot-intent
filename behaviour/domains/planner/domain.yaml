@@ -1,0 +1,11 @@
+# planner — road's planner as the chair's member (wc-member step 2): the behaviour decision, every tick (a holder refreshes its command every tick it moves: the mover's dead-man, MOTION §2). The rules come from road's base by
+# name; `shared` is road's, held equal to it by tests/test_domains.py.
+display: the planner
+line: "the road's plan: lane choice, zone entry and yield, the zipper, the walker, on to the destination"
+voice: third
+program: planner.llp
+host: chair_host.py:make
+clock: {beats: 3, period: 1}
+shared: {safe_long: world-private, safe_lat: world-private, adjacent: world-private, changing: world-private, settled: world-private, below_limit: world-private, at_limit: world-private, lead_slow: world-private, lead_ok: world-private, accel_ok: world-private, accel_no: world-private, keep_ok: world-private, keep_no: world-private, at_dest: world-private, zone_at: world-private, zprio: world-private, can_stop: world-private, late: world-private, zfree: world-private, zbusy: world-private, zclear: world-private, conflict: world-private, share: world-private, turn: world-private, wait_turn: world-private, holder: world-private, crossing: world-private, now: world-private, tick__want: out, tick__release: out, tick__active: out, tick__done: out, tick__grant: in, tick__cancel: in, controls: resource}
+status: {success: [tick__done], failure: []}
+gating: program

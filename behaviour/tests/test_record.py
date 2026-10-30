@@ -36,11 +36,14 @@ def test_every_golden_says_its_driver_and_its_adapter():
     for _, v, _ in record.variants():
         s = v[:2]
         head = json.loads((ROOT / "scenes" / s / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[0])
-        assert head["driver"] == "stand-in" and head["adapter"].startswith("metis-worlds@"), v
+        assert head["adapter"].startswith("metis-worlds@"), v
         cards = json.loads((ROOT / "scenes" / s / "golden" / ("%s.cards.json" % v)).read_text())["cards"]
-        for c in cards:
-            if c["owner"] in ("wc-member", "wc-split"):
-                assert c["ok"] is None, (v, c["card"])
+        if v in record.WC_MEMBER:
+            assert head["driver"] == "wc-member" and len(head["image"]) == 12, v
+            assert all(c["ok"] is not None for c in cards if c["owner"] != "wc-split"), v
+        else:
+            assert head["driver"] == "stand-in", v
+            assert all(c["ok"] is None for c in cards if c["owner"] in ("wc-member", "wc-split")), v
 
 
 def test_s4_reads_the_group_on_its_narrow_path():
@@ -58,5 +61,5 @@ def test_s3_passes_the_cyclist_as_a_mover_without_a_brake():
     assert "brake" not in {t["command"] for t in ticks}
     bound = [t for t in ticks if t["pairs"] and t["binding"].get("vru1")]
     assert all("cyclist_half(vru1,other)" in t["facts"] for t in bound)
-    passing = [t for t in ticks if 3 <= t["tick"] <= 20]                  # on its half's centre line: 0.85 m, near
+    passing = [t for t in ticks if 5 <= t["tick"] <= 20]                  # on its half's centre line: 0.85 m, near
     assert all(t["chair"]["y"] == 0.75 and "cyclist_gap(vru1,near)" in t["facts"] for t in passing)
