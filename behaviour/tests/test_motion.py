@@ -79,13 +79,13 @@ def test_no_line_no_plan():
 
 
 # ── over the semantic world, with no image ──
-def go_always(v, ticks=None, mover_commands=("go",)):
+def go_always(v, ticks=None, wall=False):
     pytest.importorskip("semantic_world.occupancy")
     from world import base, motion
     from world.reader import read
     sc = read(ROOT / "scenes" / v[:2] / ("%s.atoms" % v))
     with tempfile.TemporaryDirectory() as wd:
-        w = motion.Motion(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt))
+        w = motion.Motion(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt), wall=wall)
         goal = [("reach", "d0")]
         for _ in range(ticks or sc.header["ticks"]):
             w.read()
@@ -107,6 +107,13 @@ def test_s3_it_says_it_gives_way_and_keeps_moving():
     w = go_always("S3", 30)
     assert any(f.startswith("gives_way(") for t in w.log for f in t["facts"])
     assert not [t["tick"] for t in w.log[3:] if not t["moved"]]
+
+
+def test_the_rss_set_as_a_wall_stops_the_chair_longer_and_is_no_safer_on_s2():
+    from world import cards
+    floor, wall = (cards.motion_cards(go_always("S2", 60, wall=x).log) for x in (False, True))
+    assert wall["time_to_goal"] > floor["time_to_goal"] + 10
+    assert wall["min_distance"] <= floor["min_distance"]
 
 
 def test_a_command_past_the_dead_man_holds():
