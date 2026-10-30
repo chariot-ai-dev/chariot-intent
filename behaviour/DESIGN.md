@@ -297,3 +297,16 @@ The simulator host has the motion model (Nav2 on the simulator) and the behaviou
 boundary between them is designed in `docs/MOTION.md` (the mover's ports, the perception line to the host, one
 socket pair, the exported net of the sim world, three stages) and built under the subject wc-motion. §9 item 4's
 bridge is no longer "later"; the ROS 2 carrier for the image's own ports still is.
+
+## 16. Amendment 6 — speed in a crossing; Z as a role (wc-member step 2, 2026-10-30)
+
+1. §3 item 6 read "`slow` in a crossing". A committed crossing under a signal's deadline must clear the lane
+   (S1: walk ends at tick 30); so in a crossing the speed is `keep` unless a person is within the near band
+   or the chair is on a ramp, where `slow` stands. Item 6 is amended accordingly.
+2. The zone argument of `detour`, `arrived`, `blocked`, `moving` is a zone ROLE of the capacity (`here`,
+   `ahead`), bound per tick by the host and, in wc-motion, by the bridge by the same rule (docs/MOTION.md §2).
+3. S1's first ticket row reads "wc requests by tick 10, granted when the responder stands down": the fold
+   asks a brake from tick 0 for the car running the light, so the responder holds first by priority.
+4. The levels' thresholds stay the host's (`world/host.py`) in this subject, rules reading the host's folded
+   `walker_top(L)`; the spec/16 level-port form of `walker_level` is a follow-up once the host exposes the
+   belief as a wire port.

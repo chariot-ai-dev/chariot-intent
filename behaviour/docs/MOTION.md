@@ -33,8 +33,11 @@ sector S then hold (Nav2's backup / drive-on-heading, not a planned goal).
 What crosses, bridge → runtime, are the mover's readings as world `out` atoms KEYED BY ZONE, so a stale copy
 cannot be mistaken for a new one (the library's finding 7): `arrived(Z)`, `blocked(Z)`, `moving(Z)`; `at_dest`
 stays. A missing message past the budget is folded by the endpoint into `blocked(Z)` (a world peer has no
-member for `tick__stuck`; a sentence in spec/17 closes it). Z ranges over ZONES only (finite, small);
-cells and poses live in the bridge's table (finding 6).
+member for `tick__stuck`; a sentence in spec/17 closes it). Z ranges over ZONE ROLES (`here`, `ahead`, …: the capacity's finite type, bound per tick), never over a
+net's zone names, so the scenes and the sim share one image (the step 2 finding). The host binds the roles
+from the route and the chair's pose; the bridge, holding the same route and pose, binds them by the SAME
+deterministic rule, and both write the binding (role → zone name) per tick into the trace, so a replay checks
+they agree. Cells and poses live in the bridge's table (finding 6).
 
 **The dead-man.** A Nav2 goal is latched and would outlive a revoke or a socket loss. So motion continues
 only while the holder's command is refreshed every tick (a holder fires its command each tick as it does
