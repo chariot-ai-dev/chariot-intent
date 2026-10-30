@@ -290,3 +290,10 @@ The stand-in driver of wc-world step 2 scripted this rule; the `wc` member state
    This is spec/15 amendment 9 and a change of the standard director unit, both runtimes, goldens.
    The goal is cancelled at once (stop_cancel), the commitment completes (S6b clears to sw_n), the revoke's
    latency is measured to the director's revoke. wc does not produce `tick__stop`.
+
+## 15. Amendment 5 — the motion boundary (the user, 2026-10-30)
+
+The simulator host has the motion model (Nav2 on the simulator) and the behaviour policy is wc-member's composition; the
+boundary between them is designed in `docs/MOTION.md` (the mover's ports, the perception line to the host, one
+socket pair, the exported net of the sim world, three stages) and built under the subject wc-motion. §9 item 4's
+bridge is no longer "later"; the ROS 2 carrier for the image's own ports still is.
