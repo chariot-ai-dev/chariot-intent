@@ -64,7 +64,7 @@ def play(*spans, atoms=ATOMS):
     """SPANS: (ticks, readings added, readings dropped). → the record's ticks, a line each: (holder, [fired rules, member:rule])."""
     ticks = [(add, drop) for n, add, drop in spans for _ in range(n)]
     world, _, _ = live.play(atoms, remote=lambda sc: Script(sc, ticks))
-    return [(t["holder"], ["%s:%s" % (f[0], f[1].split("[")[0]) for f in t["fired"] if f[1].split("[")[0] not in ("decide", "back")])
+    return [(t["holder"], ["%s:%s" % (f[0], f[1].split("[")[0]) for f in t["fired"] if f[1].split("[")[0] not in ("decide", "back", "drop", "again")])
             for t in world.rec]
 
 
@@ -201,6 +201,20 @@ def test_a_reason_that_passes_while_wc_holds_costs_nav_two_ticks_of_the_controls
     assert holders(rec) == ["planner", "wc", "nav", "planner"]
     assert [k for k, (h, _) in enumerate(rec) if h == "nav"] == [21, 22]
     assert not any(f for h, f in rec if h == "nav")
+
+
+def test_a_member_given_the_controls_with_nothing_to_do_leaves_no_burst_behind():
+    """A review, finding 3 (script E3): nav holds idle for two ticks after a reason that passed. Its beats' tokens go with the beats, so
+    the next time it acts it fires one command a tick."""
+    rec = play((6, set(), set()),
+               (6, CROSSING, NOT_AHEAD),
+               (2, CROSSING | {"slow_for(person)"}, NOT_AHEAD | {"at_ease", "person_clear"}),
+               (6, CROSSING, NOT_AHEAD),
+               (4, set(), set()),
+               (8, {"walker_close"}, {"walker_gone"}),
+               (6, set(), set()))
+    assert fired(rec, "nav:yield_walker")
+    assert max(f.count("nav:yield_walker") for _, f in rec) == 1
 
 
 def test_a_stop_cancels_nav_and_frees_the_controls():

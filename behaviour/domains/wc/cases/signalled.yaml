@@ -4,10 +4,10 @@ boundaries:
     expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_crossing]}
   - grant: [controls]
     deliver: [tick__grant(wc, controls)]
-    expect: {status: running, fired: [decide, wait_crossing, back]}
+    expect: {status: running, fired: [decide, wait_crossing, back, again]}
   - world: [zone_kind(here, sidewalk), walker_top(low), cyclists_clear, now, zone_kind(ahead, crossing), at_edge, zone_signal(ahead, walk), pairs_safe, way_free]
-    expect: {out: [tick__committed(wc, controls)], status: running, fired: [commit_signalled, decide, go_crossing, back]}
+    expect: {out: [tick__committed(wc, controls)], status: running, fired: [commit_signalled, decide, go_crossing, back, again]}
   - world: [zone_kind(here, crossing), zone_kind(ahead, sidewalk), person_clear, walker_top(low), cyclists_clear, now, no_crossing_ahead]
-    expect: {status: running, fired: [entered, decide, go_on_crossing, back]}
+    expect: {status: running, fired: [entered, decide, go_on_crossing, back, again]}
   - world: [zone_kind(here, sidewalk), person_clear, walker_top(low), cyclists_clear, now, no_crossing_ahead]
-    expect: {out: [tick__done(wc), tick__release(wc, controls), tick__yield(wc, controls)], status: success, fired: [cleared, decide, back]}
+    expect: {out: [tick__done(wc), tick__release(wc, controls), tick__yield(wc, controls)], status: success, fired: [cleared, decide, back, drop, again]}

@@ -5,4 +5,4 @@ boundaries:
   - grant: [controls]
     deliver: [tick__grant(wc, controls)]
     world: [at_edge, zone_kind(ahead, crossing), way_free 0, way_held, walker_top(low), cyclists_clear, unsignalled(ahead), consent(cross), pairs_safe, now]
-    expect: {status: running, fired: [decide, wait_crossing, back]}
+    expect: {status: running, fired: [decide, wait_crossing, back, again]}

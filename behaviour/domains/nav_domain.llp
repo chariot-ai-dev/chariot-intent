@@ -10,7 +10,7 @@
 catalog nav_domain 1.
 provenance text "the chair's people member: slowing, yielding, waiting and the detour, over the road's vocabulary" "2026-10-31".
 layers (dyn).
-stages (act fallback).
+stages (act fallback spent).
 types (zrole cause obj).   % completed by the instance (capacity.llp)
 include "iface/protocol_domain.llp".
 
@@ -88,5 +88,11 @@ stage fallback {
   %% I wait at the group.
   wait_group [dyn] : $holding * left -o ().
 }
-%% The beat's command is given.
-qui back [dyn] : fallback -o act.
+%% The fallback has had its turn.
+qui back [dyn] : fallback -o spent.
+stage spent {
+  %% No command took the beat's token: it goes with the beat.
+  drop [dyn] : left -o ().
+}
+%% The beat is over.
+qui again [dyn] : spent -o act.

@@ -4,6 +4,6 @@ boundaries:
     expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_crossing]}
   - grant: [controls]
     deliver: [tick__grant(wc, controls)]
-    expect: {status: running, fired: [decide, go_to_edge, back]}
+    expect: {status: running, fired: [decide, go_to_edge, back, again]}
   - world: [short_of_edge, zone_kind(ahead, crossing), way_free 0, way_held, walker_top(low), cyclists_clear, unsignalled(ahead), consent(cross), pairs_safe, now]
-    expect: {out: [tick__done(wc), tick__release(wc, controls)], status: success, fired: [decide, wait_way, back]}
+    expect: {out: [tick__done(wc), tick__release(wc, controls)], status: success, fired: [decide, wait_way, back, again]}
