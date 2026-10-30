@@ -24,6 +24,14 @@ def test_the_golden_is_the_recorders(v):
             assert (Path(t) / s / f).read_text() == (ROOT / "scenes" / s / "golden" / f).read_text(), f
 
 
+def test_every_golden_is_of_the_pinned_library():
+    pin = (ROOT / "world" / "semantic-world.pin").read_text().strip()
+    assert len(pin) == 40
+    for _, v, _ in record.variants():
+        head = json.loads((ROOT / "scenes" / v[:2] / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[0])
+        assert pin.startswith(head["adapter"].split("@")[1]), (v, head["adapter"], pin)
+
+
 def test_every_golden_says_its_driver_and_its_adapter():
     for _, v, _ in record.variants():
         s = v[:2]

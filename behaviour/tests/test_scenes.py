@@ -13,7 +13,6 @@ sys.path.insert(0, str(ROOT / "tools"))
 import scene  # noqa: E402
 
 RUNS = scene.render(write=False)
-NOMINAL = 1.0                     # m/s: the chair's nominal speed for the timing arguments below (not a parameter)
 
 
 def states(rn):
@@ -72,8 +71,20 @@ def test_S3_the_cyclist_passes_close_on_the_sidewalk():
         assert cells[(int(b["x"]), int(b["y"]))] == "sw_s"            # on the sidewalk the whole way
     lateral = abs(ts[0]["bodies"]["cy1"]["y"] - head["chair"]["y"]) - (0.6 + head["chair"]["width"]) / 2
     assert 0 < lateral < 0.5                                         # close enough for RSS's lateral case
-    meet = (ts[0]["bodies"]["cy1"]["x"] - head["chair"]["x"]) / (4.5 + NOMINAL) / 0.5
+    meet = (ts[0]["bodies"]["cy1"]["x"] - head["chair"]["x"]) / (4.5 + head["chair"]["speed"]) / 0.5
     assert 10 <= meet <= 20
+    assert ts[-1]["bodies"]["cy1"]["v"] == 0                            # at its path's end it stands
+
+
+def test_S3_reached_is_the_chairs_speed_and_the_slow_band():
+    s = scene.load("S3")[0][1]
+    r = s["expect"]["reached"]
+    x0 = s["chair"]["at"][0]
+    assert r["travel_m"] == int(r["cell"][1:].split("_")[0]) - x0      # to the goal cell's west edge
+    travel = math.ceil(r["travel_m"] / (s["chair"]["speed"] * s["dt"]))
+    band = r["band"][1] - r["band"][0] + 1
+    assert r["by_tick"] == travel + band and r["band"] == s["expect"]["speed"][0]["ticks"]
+    assert r["by_tick"] < s["ticks"]
 
 
 def test_S4_the_group_blocks_the_narrow_path_not_the_wide_one():
@@ -101,6 +112,6 @@ def test_S6_the_veto_falls_before_the_commit_in_a_and_after_it_in_b():
     (_, sa), (_, sb) = a, b
     veto = lambda s: next(e["t"] for e in s["person"] if e["atom"].startswith("veto("))  # noqa: E731
     to_ramp = math.hypot(60.0 - sa["chair"]["at"][0], 3.0 - sa["chair"]["at"][1])
-    assert veto(sa) * sa["dt"] * NOMINAL < to_ramp                    # a: still on sw_s
-    y = sb["chair"]["at"][1] + veto(sb) * sb["dt"] * NOMINAL
+    assert veto(sa) * sa["dt"] * sa["chair"]["speed"] < to_ramp       # a: still on sw_s
+    y = sb["chair"]["at"][1] + veto(sb) * sb["dt"] * sb["chair"]["speed"]
     assert 3.0 < y < 10.0 and sb["signals"]["xw"][0] == [0, "walk"]  # b: mid-crossing, on the walk signal

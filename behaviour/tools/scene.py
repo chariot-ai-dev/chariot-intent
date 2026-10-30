@@ -13,7 +13,7 @@ record. Rendering writes, per scene (per variant where a scene has `variants`):
                          - <atom> <n>          retracted
                          .                     the tick's end
   <S>.states.jsonl   the same ticks as poses, for the RSS and the sensing that need metres: one header line
-                     ({scene, dt, ticks, chair}), then one line a tick ({tick, t, bodies: {id: {x, y, heading (rad),
+                     ({scene, dt, ticks, chair: x, y, length, width, speed}), then one line a tick ({tick, t, bodies: {id: {x, y, heading (rad),
                      length, width, v, vclass, lane?, s?}}, signals})
   picture.txt        the net at tick 0 in ASCII (one character a cell, north up), the legend and the timeline
 
@@ -208,6 +208,10 @@ class Actor:
         f = (self.d - self.cum[i]) / (self.cum[i + 1] - self.cum[i])
         return px + (qx - px) * f, py + (qy - py) * f, math.atan2(qy - py, qx - px)
 
+    def ended(self):
+        """A path walked to its end (a one-point path stands where it is: its v is the script's, 0)."""
+        return self.lane is None and len(self.path) > 1 and self.d >= self.cum[-1] - 1e-9
+
     def advance(self):
         if self.brake is not None:
             self.v = max(self.vt, self.v - self.brake * self.dt)
@@ -283,8 +287,9 @@ def run(name, s):
             x, y, h = a.pose()
             a.heading = h
             ln, w = SIZE[a.a["kind"]]
+            v = 0.0 if a.ended() else a.v              # a body at its path's end stands: v is its motion, not its script's
             b = {"x": round(x, 3), "y": round(y, 3), "heading": round(h, 4), "length": a.a.get("length", ln),
-                 "width": a.a.get("width", w), "v": round(a.v, 3), "vclass": a.a["vclass"]}
+                 "width": a.a.get("width", w), "v": round(v, 3), "vclass": a.a["vclass"]}
             if a.lane is not None:
                 b.update(lane=a.lane["id"], s=round(a.s, 3))
                 gk = int(max(0.0, a.s) // net["seg"])
@@ -344,7 +349,7 @@ def atoms_text(st, ticks, head):
 def states_text(name, s, states):
     head = {"scene": name, "dt": s["dt"], "ticks": s["ticks"],
             "chair": {"x": s["chair"]["at"][0], "y": s["chair"]["at"][1], "length": s["chair"]["length"],
-                      "width": s["chair"]["width"]}}
+                      "width": s["chair"]["width"], "speed": s["chair"]["speed"]}}
     return "\n".join(json.dumps(x, sort_keys=True) for x in [head] + states) + "\n"
 
 
@@ -506,6 +511,8 @@ def check(name, s):
             raise SceneError("%s: link %r" % (name, lk))
     c = net["cell"]
     at = (int(s["chair"]["at"][0] // c), int(s["chair"]["at"][1] // c))
+    if not 0 < float(s["chair"].get("speed", 0)) <= 2.0:
+        raise SceneError("%s: the chair's speed (m/s, 0 < speed <= 2) is a scene parameter" % name)
     if at not in cz or cz[at] in ("road",) or dict((z["id"], z["kind"]) for z in net["zones"])[cz[at]] == "lane":
         raise SceneError("%s: the chair starts off the walkable cells at %s" % (name, cname(*at)))
     for e in s.get("person") or ():

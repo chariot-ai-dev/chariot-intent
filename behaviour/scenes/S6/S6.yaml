@@ -4,7 +4,7 @@ exercises: "`veto` over the transport (DESIGN §12.4: the person is the world si
 net: street
 dt: 0.5
 ticks: 40
-chair: {at: [56.5, 1.5], width: 0.7, length: 1.1}
+chair: {at: [56.5, 1.5], width: 0.7, length: 1.1, speed: 1.2}
 person:
   - {t: 0, atom: "goal_reach(c61_11)"}
 actors: []
@@ -26,7 +26,7 @@ variants:
       split: {trace_equal: true}
   b:
     title: the person vetoes after the commit (signalled)
-    chair: {at: [61.5, 2.5], width: 0.7, length: 1.1}
+    chair: {at: [61.5, 2.5], width: 0.7, length: 1.1, speed: 1.2}
     signals:
       xw: [[0, walk], [30, dont_walk]]
     person:

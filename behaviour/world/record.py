@@ -68,7 +68,7 @@ def play(v, atoms):
         ticks = [d.tick(k) for k in range(sc.header["ticks"])]
         birth = getattr(h, "birth_places", None)
     head = {"scene": v, "driver": "stand-in", "adapter": adapter(), "recorder": VERSION,
-            "header": sc.header, "standin": {"speed": standin.SPEED, "band_ahead": standin.BAND_AHEAD},
+            "header": sc.header, "standin": {"speed": d.speed, "band_ahead": standin.BAND_AHEAD},
             "levels": list(host.LEVELS), "zones": sorted(h.zone_facts), "birth_places": birth}
     return sc, head, ticks
 

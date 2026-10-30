@@ -4,7 +4,7 @@ exercises: group_at on a narrow path; wait vs detour, the detour the planner's g
 net: park
 dt: 0.5
 ticks: 140
-chair: {at: [2.5, 0.5], width: 0.7, length: 1.1}        # in plaza_w, facing east
+chair: {at: [2.5, 0.5], width: 0.7, length: 1.1, speed: 1.2}        # in plaza_w, facing east
 person:
   - {t: 0, atom: "goal_reach(c36_0)"}
 groups:

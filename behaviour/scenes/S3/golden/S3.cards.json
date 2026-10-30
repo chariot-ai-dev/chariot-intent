@@ -34,6 +34,7 @@
   {
    "actual": {
     "standin_commands": [
+     "arrived",
      "brake",
      "go"
     ]
@@ -58,14 +59,19 @@
   },
   {
    "actual": {
-    "tick": null
+    "tick": 73
    },
    "card": "reached",
    "expect": {
-    "by_tick": 36,
-    "cell": "c80_1"
+    "band": [
+     10,
+     20
+    ],
+    "by_tick": 74,
+    "cell": "c80_1",
+    "travel_m": 37.5
    },
-   "ok": false,
+   "ok": true,
    "owner": "stand-in"
   }
  ],

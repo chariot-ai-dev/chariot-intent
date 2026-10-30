@@ -6,7 +6,7 @@ dt: 0.5
 ticks: 44
 params:
   birth_prior: 0.2                       # amendment 1.2: a never-seen walker's mass at the occlusion boundary
-chair: {at: [61.5, 2.5], width: 0.7, length: 1.1}
+chair: {at: [61.5, 2.5], width: 0.7, length: 1.1, speed: 1.2}
 occluders:
   # parked at the north curb of w_0, just east of the crosswalk: it hides the north sidewalk east of x ≈ 65 from
   # the chair's start (the walker is first in line of sight at the tick `tools/scene.py picture` prints)

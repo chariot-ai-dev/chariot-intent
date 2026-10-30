@@ -21,14 +21,14 @@ mixed host's readings. It scripts DESIGN §3 items 2, 5 and 7, and of items 3, 4
 - item 7, the person: veto(K) revokes the goal; outside the crossing the chair stops where it is; inside it (committed)
   it goes on to the first cell past the crossing on its route and stops there (the architect's S6b ruling).
 
-The chair moves at SPEED along its route through the cells' centres; the speed is the stand-in's (a powered
-wheelchair's walking pace), not a rule's: item 6's slow / keep are wc-member's."""
+The chair moves at the scene's chair speed (the states header's chair.speed, a scene parameter: 1.2 m/s, a powered
+wheelchair's walking pace) along its route through the cells' centres; not a rule's: item 6's slow / keep are
+wc-member's."""
 import heapq
 import math
 
 from .reader import parse
 
-SPEED = 1.2                            # m/s
 SECTORS = 8
 BAND_AHEAD = 8                         # the route cells ahead that meets' target sweeps (with their neighbours)
 DIRS = {"n": (0, 1), "s": (0, -1), "e": (1, 0), "w": (-1, 0)}
@@ -39,6 +39,7 @@ class StandIn:
         self.h = host
         sc = host.scene
         self.x, self.y = float(sc.chair["x"]), float(sc.chair["y"])
+        self.speed = float(sc.chair["speed"])          # m/s, the scene's
         self.heading, self.v = None, 0.0
         self.goal = None
         self.consent = False
@@ -193,7 +194,7 @@ class StandIn:
         return math.atan2(y - self.y, x - self.x)
 
     def move(self, cmd, route, r):
-        step = SPEED * self.h.scene.dt
+        step = self.speed * self.h.scene.dt
         if cmd == "go":
             pts = [self.h.xy(c) for c in route]
             if len(pts) > 1:
@@ -225,7 +226,7 @@ class StandIn:
             nx, ny = self.x + step * math.cos(h), self.y + step * math.sin(h)
             here, to = self.cell(), self.h.cell_at(nx, ny)
             if to is not None and (to == here or to in self.h.neighbours(here)):
-                self.x, self.y, self.heading, self.v = nx, ny, h, SPEED
+                self.x, self.y, self.heading, self.v = nx, ny, h, self.speed
                 return True
         self.v = 0.0
         return False

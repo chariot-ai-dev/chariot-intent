@@ -4,7 +4,7 @@ These are the six scenes of DESIGN §6, kept as data. `tools/scene.py` renders e
 mixed adapter (wc-world step 2):
 
 - `<S>.atoms`: the flat atom form;
-- `<S>.states.jsonl`: the poses in metres;
+- `<S>.states.jsonl`: the poses in metres. A body that has reached its path's end stands, with `v` 0;
 - `picture.txt`: an ASCII picture with a timeline.
 
 S6 has two variants, S6a and S6b. The renders are committed, and CI checks that the generator still writes them byte
@@ -14,11 +14,16 @@ for byte.
 |---|---|---|---|
 | S1 | street | 40 | Walk from tick 8. car1 on e_0 at 11 m/s is 14 m from the crosswalk at that moment and cannot stop: its footprint is in the crosswalk at ticks 11–12. |
 | S2 | street | 44 | Unsignalled. parked1 at the north curb hides walker w1 from the chair's start until tick 8. w1 crosses at x 62.5, next to the chair's line, and leaves west. The person consents at tick 2. Birth prior 0.2. |
-| S3 | street | 36 | Cyclist cy1 rides west on sw_s at 4.5 m/s, 1 m beside the chair's row (0.35 m between the bodies). |
+| S3 | street | 84 | Cyclist cy1 rides west on sw_s at 4.5 m/s, 1 m beside the chair's row (0.35 m between the bodies). `reached` by tick 74: 63 ticks of travel at the chair's 1.2 m/s, plus the slow band [10, 20] held whole. |
 | S4 | park | 140 | A group of three (g1) stands on the 1.6 m path_a. The 3 m path_b is the detour, 12 m longer. |
 | S5 | street | 70 | The goal is straight across the curb. An injected `go(n)` at tick 3 must be refused by wc's gate. The route is over the ramps. |
 | S6a | street | 40 | Unsignalled. Consent at tick 2, then `veto(reach)` at tick 6 while the chair is still on the sidewalk. |
-| S6b | street | 40 | Signalled walk. `veto(reach)` at tick 8, mid-crossing. |
+| S6b | street | 40 | Signalled walk. `veto(reach)` at tick 8, mid-crossing. The chair clears the lane to sw_n and stops there (the architect's ruling). |
+
+**S6's revoke latency against ρ moves to wc-split.** The latency is measured to the director's revoke, and there is
+no director here. The stand-in revokes the goal itself, so the S6 goldens' `revoke` card checks only the stand-in's
+part: where the chair stops. The latency against ρ = 2, and the split trace equal to the unsplit one, are wc-split's
+cards (`ok: null` here).
 
 ## The schema
 
@@ -37,7 +42,7 @@ A scene (`<S>/<S>.yaml`) has these keys:
 | `scene`, `title`, `exercises` | its name, and what it exercises (DESIGN §6) |
 | `net`, `dt`, `ticks` | the net, the seconds per tick, and the number of ticks |
 | `params` | the scene's parameters, written into the atoms file's header (S2's `birth_prior`) |
-| `chair` | `at` [x, y] (the start; the chair then moves by the domains), `width`, `length` |
+| `chair` | `at` [x, y] (the start; the chair then moves by the domains), `width`, `length`, `speed` (m/s; 1.2 in every scene, read by the stand-in) |
 | `signals` | `{zone: [[tick, walk \| dont_walk], ...]}`: the phases |
 | `occluders` | static bodies: `id`, `x`, `y`, `heading` (degrees), `length`, `width`, `vclass` |
 | `person` | `[{t, atom}]`. `goal_reach(X)` holds from its tick on; `consent(cross)` and `veto(K)` last one tick. These are the world side of the person (DESIGN §12.4). |

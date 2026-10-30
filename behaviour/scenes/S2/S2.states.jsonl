@@ -1,4 +1,4 @@
-{"chair": {"length": 1.1, "width": 0.7, "x": 61.5, "y": 2.5}, "dt": 0.5, "scene": "S2", "ticks": 44}
+{"chair": {"length": 1.1, "speed": 1.2, "width": 0.7, "x": 61.5, "y": 2.5}, "dt": 0.5, "scene": "S2", "ticks": 44}
 {"bodies": {"parked1": {"heading": 3.141592653589793, "length": 4.5, "static": true, "v": 0.0, "vclass": "passenger", "width": 1.8, "x": 66.75, "y": 9.0}, "w1": {"heading": 3.1416, "length": 0.5, "v": 1.3, "vclass": "pedestrian", "width": 0.5, "x": 70.0, "y": 11.5}}, "signals": {}, "t": 0.0, "tick": 0}
 {"bodies": {"parked1": {"heading": 3.141592653589793, "length": 4.5, "static": true, "v": 0.0, "vclass": "passenger", "width": 1.8, "x": 66.75, "y": 9.0}, "w1": {"heading": 3.1416, "length": 0.5, "v": 1.3, "vclass": "pedestrian", "width": 0.5, "x": 69.35, "y": 11.5}}, "signals": {}, "t": 0.5, "tick": 1}
 {"bodies": {"parked1": {"heading": 3.141592653589793, "length": 4.5, "static": true, "v": 0.0, "vclass": "passenger", "width": 1.8, "x": 66.75, "y": 9.0}, "w1": {"heading": 3.1416, "length": 0.5, "v": 1.3, "vclass": "pedestrian", "width": 0.5, "x": 68.7, "y": 11.5}}, "signals": {}, "t": 1.0, "tick": 2}

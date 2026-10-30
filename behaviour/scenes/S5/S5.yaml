@@ -4,7 +4,7 @@ exercises: the route uses ramps only; a granted `go` into a curb is refused by w
 net: street
 dt: 0.5
 ticks: 70
-chair: {at: [44.5, 2.5], width: 0.7, length: 1.1}       # on sw_s at the curb, the goal straight across
+chair: {at: [44.5, 2.5], width: 0.7, length: 1.1, speed: 1.2}       # on sw_s at the curb, the goal straight across
 person:
   - {t: 0, atom: "goal_reach(c44_11)"}
   - {t: 1, atom: "consent(cross)"}

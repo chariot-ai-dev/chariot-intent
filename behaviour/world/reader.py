@@ -28,7 +28,7 @@ class Scene:
     static: list                          # the I atoms, in file order
     ticks: list                           # [{atom: n}] the world at tick k (cumulative over the T blocks)
     states: list                          # [{tick, t, bodies, signals}] the poses at tick k
-    chair: dict                           # the states header's chair: x, y, width, length
+    chair: dict                           # the states header's chair: x, y, width, length, speed
     net: dict                             # scenes/nets/<net>.yaml as committed
     root: Path = field(default=None)
 

@@ -6,7 +6,7 @@ mixed adapter (metis-worlds `libs/semantic-world`, `semantic_world.mixed`) and w
 `scenes/<S>/golden`.
 
 ```
-pip install -e <metis-worlds>/libs/semantic-world    # or PYTHONPATH=<metis-worlds>/libs/semantic-world
+pip install -e <metis-worlds>/libs/semantic-world    # at world/semantic-world.pin (CI checks out exactly that)
 python -m world.record                    # record every scene (S1 … S5, S6a, S6b)
 python -m world.record S2                 # one scene
 python -m world.record --check            # record into a scratch directory, compare with the goldens (exit 1 on a difference)
@@ -21,8 +21,8 @@ It reads step 1's renders as they are committed:
 - `scenes/nets/<net>.yaml`, for the lane centre lines. The atoms name the segments but not the lines they lie on. The
   architect ruled that reading the committed input is fine (2026-10-30); no format changes.
 
-A body's speed is its displacement over the tick. The states' `v` is the scripted speed, and it stays at that value
-after a path's end, where the body no longer moves (S2's walker, S3's cyclist). This is noted on the subject.
+A body's speed is its displacement over the tick. Since step 3 the states' `v` is also 0 once a body has reached its
+path's end. That changed no golden: the reader never used `v`.
 
 ## What runs
 
@@ -38,7 +38,8 @@ Parameters (each one is stated in its module):
 - `LEVELS` (0.02, 0.5) quantise meets into low, mid or high. They were fitted on the scenes (amendment 1.5): the birth
   prior's mass of 0.2 makes S2's unseen walker about 0.03. At wc-member they become the wc manifest's `at:`.
 - `NARROW` = 2 m sets `path_width(Z, narrow)`. `GROUP` = 3 sets `group_at`.
-- The stand-in's `SPEED` is 1.2 m/s; its meets band is 8 route cells and their neighbours.
+- The chair's speed is the scene's (`chair.speed`, 1.2 m/s, from the states header); the stand-in's meets band is
+  8 route cells and their neighbours.
 
 ## The goldens
 
