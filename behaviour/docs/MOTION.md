@@ -41,7 +41,7 @@ local planner's search, as geometry, and nothing else:
 | go | the allowed zones = the route's zones up to the next decision point (a crossing entry, a ramp); the crossing's cells allowed only while wc's commit holds (the gate) |
 | slow / keep | the speed cap (on top of the per-zone speeds: ramp, narrow path, crossing by amendment 6) |
 | wait, brake_lon, stop_lat_* | zero velocity, hold |
-| take_ramp | the ramp cell as the next waypoint under the ramp's speed |
+
 | detour(Z) | Z's cells forbidden; the host re-routes on the zone graph; Nav2's global path replanned |
 | drive_away(S) | one body length into sector S, then hold (Nav2's backup / drive-on-heading behaviour) |
 
@@ -104,3 +104,24 @@ is a number.
 Discovery between the three implementers is expected to reshape 2–3; the architect folds what they find into
 this document before each step is briefed. Later: the real chair's tracker in place of the simulator's truth;
 the discovery process for the maps; the ROS 2 carrier for the image's own ports.
+
+## 7. Rulings on the step 3 and step 2 designs (the architect, 2026-10-31)
+
+1. **The commit crosses as a command.** wc's crossing commit is its own state; the motion side needs the gate
+   opened. So wc fires `commit(Z)` (a rule named `commit_*`, Z the crossing's role) when it commits, and the
+   gate closes on its yield; the image hash moves, the goldens are re-recorded with that reason.
+2. **The person's atoms.** `veto(K)` and `consent(cross)` stay hosted with wc's process (the agent's world
+   share in wc-split; the scene file or the console before that): nothing of them crosses, as spec/17 §5.3
+   allows no non-port atom in a message. The GOAL crosses as wc's command `reach(dest)`: wc turns the person's
+   `goal_reach(X)` into the mover's destination, and a veto's cancel reaches the mover in tick order through
+   the stop path (the dead-man and `wait`), never as an injected line.
+3. **`gives_way(R)`**, not `yielding(R)`, for the planner's reading: `yield_*` is wc's own vocabulary.
+4. **`take_ramp` dropped** from the table in §2: a ramp is a zone kind with its speed in the mask; `go` suffices.
+5. **The occupancy per track** (`occ.tracks[t]` with pose and class), the 0.5 m cell for the sim nets, and
+   the library's reading of `hard` up to about ρ and `soft` as a cost beyond it are adopted: a wall at every k
+   freezes the chair, and RSS's own answer is a response time, not a horizon. The hard floor never grows with
+   time (the measurement on S4's group). `blocked` is read from realised motion, not from the plan.
+6. **A sixth card**: floor stops, the collision monitor's interventions, counted per run; the target is zero.
+7. For the tracker, from the planner's design: a pure tracker (RPP, no obstacle critics) under the local planner's path;
+   `/speed_limit` for the cap, a cut path plus cancel for hold; the collision monitor's stop as a reading;
+   python 3.10 on the simulator host against metispy's 3.12 is a packaging fact to settle in step 1.
