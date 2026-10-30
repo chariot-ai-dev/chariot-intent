@@ -5,105 +5,102 @@ behaviour policy is the wc-member composition; a cross-area subject coordinates 
 of that boundary. It supersedes DESIGN §9 item 4's "later" for the bridge; the ROS 2 carrier for the image's
 own ports stays later.
 
-## 1. The split
+## 1. The split (v3, the user's remarks 2026-10-31)
 
-- **Behaviour** = the image (responder, planner, nav, wc, the director) over the semantic world, in py Live:
-  on the behaviour host first, on the simulator host when one host is wanted. It decides WHAT: go on, slow, wait, commit to a
-  crossing, detour, stop. Its route is SEMANTIC: zones, crossings, ramps, strips, over the zone graph the host
-  builds from the net (the stand-in's route today).
-- **Motion** = Nav2 on the simulator host: global planner, controller, costmaps, recoveries. It decides HOW: the metric
-  path inside a zone and between waypoints, the velocity profile under a limit, obstacle avoidance at the
-  controller's rate.
-- Neither reasons in the other's terms. The behaviour never plans in metres; Nav2 never decides whether to
-  cross. The semantic map lives with the behaviour; Nav2's costmap is the motion's own and is never a port.
+Four parts, not two:
 
-## 2. The boundary: the image's own commands cross (v2, after the library's spec/17 review)
+- **Behaviour** = the image (responder, planner, nav, wc, the director) over the semantic world's READINGS.
+  It decides WHAT: go on, slow, wait, commit to a crossing, detour, drive away, stop. Its route is semantic
+  (zones, crossings, ramps, strips).
+- **The semantic world** = the dynamic model, ONE object on the MOTION side: the zones, cells and strips of
+  the map, bijective with the metric map (§4); the tracks of people and vehicles with their beliefs over
+  cells, intents, the predict step, `meets`, and the RSS structured and unstructured envelopes. It hosts the
+  world's reading side (levels, RSS readings, zone facts) and renders, over a short horizon, a TIME-INDEXED
+  occupancy for the local planner. It is fed by the simulator's truth now (the HuNavSim agents' state topic,
+  vehicles when the world has them, through the occlusion model) and by a tracker on the real chair later.
+- **The semantic local planner** = HOW over moving things, ours, python on the motion side. Every tick it
+  chooses a short local path and velocity profile within the behaviour's constraints, against the semantic
+  world's predicted occupancy, preferring Nav2's global path: keep right, slow early for a crossing walker,
+  let a group pass, never freeze. The user's rule: moving objects from the start; Nav2 alone sees a person as
+  a static cell and anything cooperative bolted on later fights that snapshot.
+- **Nav2** = what it is good at: the global path on the metric map (within the semantic mask), path tracking
+  of the local planner's path (`FollowPath`), the sensor costmaps and localisation on the real chair, the
+  recoveries, and the COLLISION MONITOR as the safety floor under everything.
 
-The world's COMMAND side is hosted by the bridge process; its READING side by the behaviour's host. The link
-derives the transport ports from the plan (spec/17 §5.2, amendment 2); nothing is translated into a second
-vocabulary. What crosses, runtime → bridge, is the image's `world.in` as the members fire it: road's verbs
-(`brake_lon`, `stop_lat_*`, `yield_zone`, `yield_walker`, `change`, `accel`, `keep_*`, `go`, `turn`, `wait`,
-`take_ramp`, `slow`, the responder's `drive_away(S)`) and wc-member's `detour(Z)`. The bridge is the mover:
-it holds the SEMANTIC ROUTE over the exported net (DESIGN amendment 4 item 3: geometry in the host) and the
-zone → pose table, and interprets each command against them: `go` = the next zone of the route as a Nav2
-goal, `slow` = a speed limit, `wait`/`brake_lon`/`stop_lat_*` = cancel and hold, `take_ramp` = the ramp's
-pose at `slow`, `detour(Z)` = a keep-out around Z and a replan, `drive_away(S)` = one body length into
-sector S then hold (Nav2's backup / drive-on-heading, not a planned goal).
+The robot model is the Roomba of both simulators (HuNavSim now, Arena 5.0 next): differential drive like
+the chair; the chair's footprint and speeds are parameters of the semantic world and the local planner.
 
-What crosses, bridge → runtime, are the mover's readings as world `out` atoms KEYED BY ZONE, so a stale copy
-cannot be mistaken for a new one (the library's finding 7): `arrived(Z)`, `blocked(Z)`, `moving(Z)`; `at_dest`
-stays. A missing message past the budget is folded by the endpoint into `blocked(Z)` (a world peer has no
-member for `tick__stuck`; a sentence in spec/17 closes it). Z ranges over ZONE ROLES (`here`, `ahead`, …: the capacity's finite type, bound per tick), never over a
-net's zone names, so the scenes and the sim share one image (the step 2 finding). The host binds the roles
-from the route and the chair's pose; the bridge, holding the same route and pose, binds them by the SAME
-deterministic rule, and both write the binding (role → zone name) per tick into the trace, so a replay checks
-they agree. Cells and poses live in the bridge's table (finding 6).
+## 2. The mapping from decision to motion
 
-**The dead-man.** A Nav2 goal is latched and would outlive a revoke or a socket loss. So motion continues
-only while the holder's command is refreshed every tick (a holder fires its command each tick as it does
-today; a committed crossing keeps its grant under a stop, amendment 9, so it keeps refreshing); the bridge
-cancels the goal when no refresh arrives within the budget: the stop is bounded by budget + 1 ticks, 1 s at
-dt 0.5, about 1.2 m at 1.2 m/s before Nav2's own braking. A socket loss mid-crossing therefore STOPS the
-chair in the lane: the responder is blind either way, and a blind chair clearing a crossing is no safer (the
+The behaviour's commands are the image's own `world.in` (road's verbs, `drive_away(S)`, wc's `detour(Z)`),
+crossing to the motion process by the plan (spec/17 §5.2, amendment 2). There they are CONSTRAINTS on the
+local planner's search, as geometry, and nothing else:
+
+| decision | constraint on the local planner |
+|---|---|
+| go | the allowed zones = the route's zones up to the next decision point (a crossing entry, a ramp); the crossing's cells allowed only while wc's commit holds (the gate) |
+| slow / keep | the speed cap (on top of the per-zone speeds: ramp, narrow path, crossing by amendment 6) |
+| wait, brake_lon, stop_lat_* | zero velocity, hold |
+| take_ramp | the ramp cell as the next waypoint under the ramp's speed |
+| detour(Z) | Z's cells forbidden; the host re-routes on the zone graph; Nav2's global path replanned |
+| drive_away(S) | one body length into sector S, then hold (Nav2's backup / drive-on-heading behaviour) |
+
+What flows back, as world readings keyed by zone role (`arrived(Z)`, `blocked(Z)`, `moving(Z)`) and by
+track role (`yielding(R)`, `blocked_by(R)`), is the COLLISION-AVOIDANCE PROPAGATION: the local planner says
+what it is doing about a moving thing, and the wc domain decides wait, detour or drive-away over it, beside
+the levels and RSS readings it already reads. The planner never decides to cross; the domain never decides a
+path. Z ranges over zone ROLES bound per tick by the same route on both sides (§2 v2), never a net's names.
+
+The dead-man stands: motion continues only while the holder's command is refreshed each tick; a missed
+refresh past the budget is a cancel and hold; a socket loss mid-crossing stops the chair in the lane (the
 architect's ruling, for the user to overturn).
-
-Perception is not a port: the chair's pose and the people's poses (HuNavSim's agents) go to the HOST on a
-SEPARATE connection as the recorder's `states` record, one JSON line per tick, `P tick=<n> <json>`, the shape
-of `scenes/<S>/<S>.states.jsonl`. The host runs `mixed.perceive` on it as on a scene, and beliefs, levels and
-RSS readings come out as atoms on the world's `out` as today. §8's rule holds: the transport carries only
-finite atoms.
 
 ## 3. Transport and plan
 
-```yaml
-processes:
-  runtime: [responder, planner, nav, wc, wc_director]
-  bridge:  {world: [brake_lon, stop_lat_left, stop_lat_right, yield_zone, yield_walker, change, accel,
-                    keep_speed, keep_lane, go, turn, wait, take_ramp, slow, drive_away, detour,
-                    arrived, blocked, moving]}
-transport: {carrier: socket, budget: 1}
-```
+One socket pair between the behaviour process and the motion process; the §5.3 lines; the behaviour clocks
+(lockstep receive); `response: 3`; the `H` handshake first; the plan names the motion process as the world
+endpoint hosting the command side AND the reading side (`motion: {world: [<commands>, <readings>]}`); the
+plan list kept in step with the composition by a test; a command rule named for its command. Perception
+never crosses: it is the motion process's own input. The behaviour may run on the behaviour host (py Live) or on
+the simulator host; the split that matters is behaviour ↔ motion through the semantic world, and the LLM agent remote
+(wc-split) stays as designed.
 
-`world:` sits INSIDE the process entry (a top-level key is ignored by the linker, deriving no ports). The
-composition carries `response: 3` from wc-member step 2 on: ρ ≥ 2 + budget (L18), and `response` is in the
-image hash, so the scenes and the sim share one image. The §5.4 handshake is the bridge's first line,
-`H image= plan= lock= process=bridge`, so the bridge is started with the three hashes and refuses a mismatch.
-The carrier is a PAIR of connections per direction pair: the bridge both listens and connects (the library's
-loopback facts, steps/step0-carrier-facts.md on the subject), so "server" above means the bridge's
-listening side only. The perception connection is SEPARATE and REQUIRED: a `P` line on the carrier's stream
-kills its reader silently. A world port left out of the plan's list never crosses and raises no error, while
-a name that is not a world port is refused: the list is kept in step with the composition by a test in
-wc-member (and a linker warning, the library's follow-up). The host sees a command under its RULE'S NAME, so wc's
-`detour(Z)` is a rule named `detour` or `detour_*` with Z bound. The atoms travel as §5.3 messages (`M … from=bridge tick=<n>`, `+`/`-` lines, `.`); the BEHAVIOUR CLOCKS:
-the bridge answers tick n when it receives tick n (the carrier's lockstep receive), Nav2 free underneath.
-Copy semantics (amendment 4): the bridge applies tick n's commands after its own tick n−1; the behaviour
-reads the bridge's message for tick n at its tick n+1. L18 bounds the transport's latency plan-wide; the
-command → Nav2 reaction latency is NOT bounded by the link and is step 3's measured card.
+## 4. The two maps: bijective, and from discovery
 
-## 4. The semantic map of a simulated world
+The sim world's geometry is exported once to the scene generator's net format in Nav2's `map` frame (the
+map_server's origin), semantic cells on a coarse grid aligned to the metric grid by an integer factor. The
+INVARIANT, a test: every semantic zone cell is free in the metric map, and every free metric cell the chair
+may use belongs to a zone; unzoned free space is not drivable (the semantic mask). The semantic map is the
+authority on WHERE the chair may go, Nav2 on HOW to get there. Both maps come, in the end, from a discovery
+process (metric SLAM plus zone extraction into the semantic world): a later subject. In the simulator both
+are prepopulated, and this step teaches the non-road geometry (sidewalks, plazas, paths, a crossing) and the
+tracking of the simulator's people and vehicles into the semantic world, with changes of the world tracked
+as they happen.
 
-The sim world's geometry (walls, paths, plazas, a street if the world has one) is exported once to the scene
-generator's net format, `scenes/nets/sim_<world>.yaml` (zones as polygons with kinds, strips with width and
-direction, links curb/ramp/join, cell size). Both sides read it: the host builds the mixed map from it; the
-bridge takes the pose of a zone or cell from it. No second map format.
+## 5. Measuring rigid against cooperative
 
-## 5. Stages
+The first scenes: a walker crossing the chair's path (S2's point) and a group on a path (S4's point), each run
+twice: Nav2 alone, people as obstacles; and the semantic local planner. Cards: collisions, freezes (ticks at
+zero velocity with a free route), path deviation, time to goal, the person's minimum distance. The difference
+is a number.
 
-1. **The bridge**: a ROS 2 Humble node `wc_bridge` (python, ~300 lines): the TCP server;
-   per tick a `P` line (robot pose from tf/odom, agents from HuNavSim's state topic, vclass pedestrian) and
-   an `M` line with `mover_state`; the five commands onto Nav2 (NavigateToPose, SpeedLimit, cancel, a keep-out
-   costmap filter + replan). A scripted loopback client (no metis) drives goto/speed/stop/detour on the
-   HuNavSim example world and prints what comes back; the geometry export of that world to
-   `scenes/nets/sim_<world>.yaml`. Idempotent install, evidence, nothing left running.
-2. **The sim endpoint**: `world/sim.py`: the recorder's world replaced by the socket (`P`
-   lines in place of `states.jsonl`; the mover's commands out through the one function; `mover_state` in);
-   the same mixed map from the exported net; a RECORDED run (the `P`/`M` log) replays offline as a scene with
-   `driver: wc-member`, `world: sim`, so CI never needs the simulator host.
-3. **The run**: behaviour on the behaviour host, Nav2 on the simulator host over the LAN. First scene: a group on a
-   narrow path in the HuNavSim world (S4's point: `group_at`, wait, `detour`, the planner on the new route);
-   second: an occluded walker (S2's belief), if the world has an occluder. Cards: the bounds, the latency
-   command → Nav2 reaction and tick → `P` against ρ, the split trace equal to a py-only replay of the same
-   log. The log is committed as a scene golden.
+## 6. Stages and owners
 
-Prerequisites: wc-sim step 2 (HuNavSim up), wc-member step 2 (the wc package and the planner/mover boundary).
-Later, at the user's word: the behaviour on the simulator host itself; the ROS 2 carrier (one topic per transport port).
+1. **The motion base**: Nav2 on the Roomba in the HuNavSim world: map_server, AMCL or
+   ground-truth localisation, global planner, `FollowPath`, the collision monitor; the people state topic;
+   the geometry export to `scenes/nets/sim_<world>.yaml` in the map frame and the bijection test; the socket
+   endpoint skeleton (listen + connect, `H`, §5.3 lines). Then Arena 5.0 beside it (wc-sim).
+2. **The predicted occupancy** (semantic-world): the predict step rendered over a horizon as a
+   time-indexed grid on the map's cells (per track: belief × intent × dynamics; the RSS unstructured sets as
+   the hard envelope); a rasteriser of zones and kinds to a grid; nothing Nav2-shaped in the library; tests on
+   S2 and S4's recordings.
+3. **The semantic local planner and the endpoint** (python, motion side): constraints from the commands,
+   the predicted occupancy, Nav2's global path; a short local path + velocity profile each tick to
+   `FollowPath`; the readings back; `world/motion.py` as the endpoint; an offline replay of a recorded run as a
+   scene in CI (no simulator needed).
+4. **The run**: the §5 comparison in the HuNavSim world; the LAN split (behaviour on
+   the behaviour host) once; the log committed as a scene golden; the latencies.
+
+Discovery between the three implementers is expected to reshape 2–3; the architect folds what they find into
+this document before each step is briefed. Later: the real chair's tracker in place of the simulator's truth;
+the discovery process for the maps; the ROS 2 carrier for the image's own ports.
