@@ -27,7 +27,7 @@ Four parts, not two:
   of the local planner's path (`FollowPath`), the sensor costmaps and localisation on the real chair, the
   recoveries, and the COLLISION MONITOR as the safety floor under everything.
 
-The robot model is the Roomba of both simulators (HuNavSim now, Arena 5.0 next): differential drive like
+The robot model is PAL's PMB2 in both simulators (HuNavSim now, Arena 5.0 next): differential drive like
 the chair; the chair's footprint and speeds are parameters of the semantic world and the local planner.
 
 ## 2. The mapping from decision to motion
