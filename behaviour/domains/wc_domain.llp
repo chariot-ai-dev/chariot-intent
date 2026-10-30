@@ -1,24 +1,21 @@
-% wc_domain — what the wheelchair knows that a car and a dungeon agent do not (wc-member step 2; DESIGN §3 with
-% amendments 3 and 4). World facts on the left, a command on the right; every number stays in the host, the rules read
-% classes. The member holds road's controls only while it acts: the crossing, slowing, waiting. Otherwise road's planner
-% decides and the mover goes on along the route (§14.3).
+% wc_domain — the chair's own concerns: what the wheelchair knows that a car and a dungeon agent do not (wc-member step 2;
+% DESIGN §3 with amendments 3, 4 and 7). World facts on the left, a command on the right; every number stays in the host, the
+% rules read classes. The member holds road's controls only while it acts at a crossing; people in free space are nav's.
 %   the crossing (§3.2, §13)  entered only by a commit. Signalled: walk, every crosswalk pair safe, no walker at high.
 %                             Unsignalled: the person's consent, every pair safe, no cyclist about, no walker at mid or
-%                             high. Once on it the chair goes on; only the responder's preemption stops it.
-%   people (§3.3, §3.6)       slow while a person is in the near band or the path is narrow, on a crossing too (§16.1);
-%                             yield to a walker at high.
-%   the blocked lane (§14.1)  a group ahead on a narrow path: wait a bounded time, then ask the host for a detour.
+%                             high. Once on it the chair goes on, slowly with a person near (§16.1); only the responder's
+%                             preemption stops it.
 %   curb and ramp (§3.5)      the gate: a `go` asked into a curb is refused, even with the controls held.
-%   the mover (MOTION §2, §7) the person's goal and stop reach it as `reach`, the crossing's gate as `commit`; the local
-%                             planner's `blocked_by(R)` and `blocked(Z)` start the wait, and no commit while it gives way.
+%   the mover (MOTION §2, §7) the person's goal and stop reach it as `reach`, the crossing's gate as `commit`; no commit while
+%                             it gives way.
 % The veto is the director's (§14.4): it reaches wc as the stop's cancel. The crossing is a COMMITTED ACTION (spec/15
 % amendment 9): it runs on tokens no goal holds (`commit`, `on_crossing`, `uncommitted`), so a cancel takes the goal and the
 % commitment completes; the director's revoke comes on tick__yield.
 catalog wc_domain 1.
-provenance text "the wheelchair's own rules: the crossing, people, the blocked lane, the curb" "2026-10-30".
+provenance text "the wheelchair's own rules: the person's goal, the crossing, the curb" "2026-10-31".
 layers (dyn).
 stages (act fallback).
-types (zrole zkind phase level dir cause person_act veto_kind dest obj).   % completed by the instance (capacity.llp)
+types (zrole zkind phase level dir cause person_act veto_kind dest).   % completed by the instance (capacity.llp)
 include "iface/protocol_domain.llp".
 
 namespace wc produce (dyn).
@@ -34,20 +31,8 @@ pred pairs_safe : wc.                  % the crosswalk's structured pairs: none 
 pred walker_top(level) : wc.           % the highest walker level over the bound roles (low with none bound)
 pred cyclists_clear : wc.              % no cyclist at mid or high
 pred slow_for(cause) : wc.             % a reason to go slowly here
-pred at_ease : wc.                     % … none
 pred person_clear : wc.                % no person in the near band (narrow or not)
-pred walker_close : wc.                % a walker at high in the near band ahead, and off any crossing
-pred walker_gone : wc.                 % … none
-pred group_ahead : wc.                 % a group on the narrow path ahead, within the wait distance
-pred waited : wc.                      % the host's: the bounded wait is over
-pred path_open : wc.                   % no group on the route ahead (a detour has left it)
-pred group_in(zrole) : wc.             % … the zone it is in, what a detour keeps out of
-pred arrived(zrole) : wc.              % the mover's readings, keyed by zone so a stale copy is never a new one (MOTION §2)
-pred blocked(zrole) : wc.
-pred moving(zrole) : wc.
-pred gives_way(obj) : wc.              % the local planner is slowing or going round this track: it says what it does (MOTION §2)
-pred blocked_by(obj) : wc.             % … it cannot get on for this track
-pred way_free : wc.                    % … neither, for any track
+pred way_free : wc.                    % the local planner's: it gives way to no track and none blocks it (MOTION §2)
 pred goal_reach(dest) : wc.            % the person's, hosted with this process (MOTION §7.2)
 pred veto(veto_kind) : wc.             % … likewise
 pred asked_go(dir) : wc.               % a `go` asked of the chair (a fault of the harness; one tick)
@@ -60,10 +45,6 @@ pred approach : wc.                    % it holds the controls at a crossing's e
 pred uncommitted : wc.                 % no committed action runs (the instance's start)
 pred commit : wc.                      % committed, still before the crossing
 pred on_crossing : wc.                 % committed and on it
-pred slowing : wc.
-pred yielding : wc.
-pred holding : wc.
-pred detouring : wc.                   % the detour asked for, the route not yet read back
 pred left : wc.                        % no decision this beat: the fallback's (the planner's `go`)
 bwd below_high(level).
 below_high(low).
@@ -80,38 +61,12 @@ stage act {
   ignore_go [dyn] : asked_go(D) * $open_dir(D) -o ().
   %% A crossing is next: I take the controls at its edge.
   to_crossing [dyn] : idle * $uncommitted * $zone_kind(ahead, crossing) -o approach * tick__active(wc) * tick__want(wc, controls).
-  %% A group blocks the narrow path ahead: I take the controls to wait.
-  to_blocked [dyn] : idle * $uncommitted * $group_ahead -o holding * tick__active(wc) * tick__want(wc, controls).
-  %% The way is blocked by {R}: I take the controls to wait.
-  to_blocked_by [dyn] : idle * $uncommitted * $blocked_by(R) -o holding * tick__active(wc) * tick__want(wc, controls).
-  %% The mover cannot get on in {Z}, and it names no one: I take the controls to wait.
-  to_blocked_still [dyn] : idle * $uncommitted * $blocked(Z) -o holding * tick__active(wc) * tick__want(wc, controls).
-  %% A walker close ahead means to meet me: I take the controls to yield.
-  to_yield [dyn] : idle * $uncommitted * $walker_close -o yielding * tick__active(wc) * tick__want(wc, controls).
-  %% I have a reason to go slowly ({C}): I take the controls.
-  to_slow [dyn] : idle * $uncommitted * $slow_for(C) -o slowing * tick__active(wc) * tick__want(wc, controls).
   % >>> generated by metis.catalog.protocol_stub: the stop's cancels (regenerate, do not edit)
   %% Stopped: I drop my goal.
   cancel [dyn] : tick__cancel(wc) * approach -o idle.
-  %% Stopped: I drop my goal.
-  cancel_detouring [dyn] : tick__cancel(wc) * detouring -o idle.
-  %% Stopped: I drop my goal.
-  cancel_holding [dyn] : tick__cancel(wc) * holding -o idle.
-  %% Stopped: I drop my goal.
-  cancel_slowing [dyn] : tick__cancel(wc) * slowing -o idle.
-  %% Stopped: I drop my goal.
-  cancel_yielding [dyn] : tick__cancel(wc) * yielding -o idle.
   %% Stopped as I finished: nothing left to drop.
   cancel_none [dyn] : idle * tick__cancel(wc) -o idle.   % the race: its done and the stop in one director beat (path_pop, stop_cancel: the sampled order)
   % <<< generated
-  %% While slowing I come to a crossing's edge.
-  slowing_to_crossing [dyn] : slowing * $zone_kind(ahead, crossing) -o approach.
-  %% While slowing I come to the group.
-  slowing_to_blocked [dyn] : slowing * $group_ahead -o holding.
-  %% While slowing the way is blocked by {R}.
-  slowing_to_blocked_by [dyn] : slowing * $blocked_by(R) -o holding.
-  %% While slowing a walker comes close.
-  slowing_to_yield [dyn] : slowing * $walker_close -o yielding.
   %% No crossing is next any more (the person has stopped me, the route has changed): the plan has the controls again.
   approach_off [dyn] : approach * $uncommitted * $no_crossing_ahead -o idle * tick__done(wc) * tick__release(wc, controls).
   %% Walk, the crosswalk's pairs safe, no walker at high: I commit to the crossing.
@@ -124,16 +79,6 @@ stage act {
   cleared [dyn] : on_crossing * approach * $zone_kind(here, sidewalk) -o idle * uncommitted * tick__done(wc) * tick__yield(wc, controls) * tick__release(wc, controls).
   %% I am off the crossing, stopped on the way: the commitment is over, and the director's owed revoke frees the controls.
   cleared_stopped [dyn] : on_crossing * $idle * $zone_kind(here, sidewalk) -o uncommitted * tick__yield(wc, controls).
-  %% The reason to go slowly has passed: the plan has the controls again.
-  slowing_done [dyn] : slowing * $at_ease -o idle * tick__done(wc) * tick__release(wc, controls).
-  %% The walker has gone: the plan has the controls again.
-  yield_done [dyn] : yielding * $walker_gone -o idle * tick__done(wc) * tick__release(wc, controls).
-  %% I have waited long enough at the group in {Z}: I ask for a detour and give the plan the controls.
-  detour [dyn] : holding * $tick__grant(wc, controls) * $waited * $group_in(Z) * now -o detouring * tick__done(wc) * tick__release(wc, controls).
-  %% The way has opened by itself: the plan has the controls again.
-  hold_done [dyn] : holding * $way_free * $path_open -o idle * tick__done(wc) * tick__release(wc, controls).
-  %% The route has left the group.
-  detoured [dyn] : detouring * $path_open -o idle.
 }
 %% Nothing changes my state this beat, and the controls are mine: what I do is the fallback's.
 qui decide [dyn] : act * $tick__grant(wc, controls) * now -o fallback * left.
@@ -148,12 +93,6 @@ stage fallback {
   go_on_crossing [dyn] : $on_crossing * $person_clear * left -o ().
   %% I go on over the crossing, slowly: a person is near (§16.1).
   slow_on_crossing [dyn] : $on_crossing * $slow_for(person) * left -o ().
-  %% I go slowly ({C}).
-  slow [dyn] : $slowing * $slow_for(C) * left -o ().
-  %% I yield to the walker.
-  yield_walker [dyn] : $yielding * left -o ().
-  %% I wait at the group.
-  wait_group [dyn] : $holding * left -o ().
 }
 %% The beat's command is given.
 qui back [dyn] : fallback -o act.

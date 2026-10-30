@@ -23,7 +23,7 @@ The design is [DESIGN.md](DESIGN.md), approved 2026-10-29.
 | `scenes/` | S1–S6 as data (yaml), the nets they share, and their renders: the flat atom form, the poses, a picture. See [scenes/README.md](scenes/README.md). |
 | `tools/scene.py` | the scene generator: `check`, `render`, `sizes`, `picture S` |
 | `tools/cards_readme.py` | writes the cards below from the goldens |
-| `domains/` | the image's composition and members: `wc`, a modified copy of `nav`, and road's responder and planner by name. See [domains/README.md](domains/README.md). |
+| `domains/` | the image's composition and members: `wc`, `nav`, and road's responder and planner by name. See [domains/README.md](domains/README.md). |
 | `world/` | the chair's world on py Live, the faked mover, the mixed host over semantic-world, and the recorder. See [world/README.md](world/README.md). |
 | `tests/` | each scene holds the situation the design names for it; the goldens replay; the packages hold their rules |
 
@@ -53,7 +53,7 @@ The behaviour runs: S1–S6 are played by the linked image on py Live, in one pr
 stand-in's route and motion, standing for Nav2 (docs/MOTION.md); the person's atoms come from the scene file (the agent
 process is wc-split).
 
-**Image `chair v-92e092d68090`** (`domains/image.golden`; CI fails on a changed image and names the hash). It last moved for wc-motion (MOTION §7): the person's goal and stop reach the mover as `reach(dest)`, the crossing's gate as `commit(Z)`, wc reads the local planner's `blocked_by(R)`, `blocked(Z)` and `way_free`, and rules that are not commands no longer carry a command's name (`slowing_done`, nav's `slow_by`). The goal now takes one tick to reach the mover, so the chair's start is one tick later where a scene asks at tick 0; every bound still holds. The planner's image reading stands: no zone is ever ahead of the chair's planner, because the crossing is wc's, so the host always says `cross_settled`.
+**Image `chair v-197f005c35f6`** (`domains/image.golden`; CI fails on a changed image and names the hash). It last moved for wc-nav (DESIGN amendment 7): the people rules moved from wc to nav, and the director runs on the priority's closure, so the responder preempts nav and the planner directly; no chair's pose or command changed in S1–S6. Before that, for wc-motion (MOTION §7): the person's goal and stop reach the mover as `reach(dest)`, the crossing's gate as `commit(Z)`, wc reads the local planner's `blocked_by(R)`, `blocked(Z)` and `way_free`, and rules that are not commands no longer carry a command's name (`slowing_done`, nav's `slow_by`). The goal now takes one tick to reach the mover, so the chair's start is one tick later where a scene asks at tick 0; every bound still holds. The planner's image reading stands: no zone is ever ahead of the chair's planner, because the crossing is wc's, so the host always says `cross_settled`.
 
 ## The cards
 
@@ -100,7 +100,7 @@ Group_at on a narrow path; wait vs detour, the detour the planner's goal (DESIGN
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S4 | tickets | planner; wc `wait`; planner after the wait | planner 1–5, wc 6–32, planner 33–33, wc 34–55, planner 56–126 | pass |
+| S4 | tickets | planner; nav; planner after the wait | planner 1–5, nav 6–32, planner 33–33, nav 34–55, planner 56–126 | pass |
 | S4 | path | ends plaza_w, path_b, plaza_e; never path_a beyond c12_0 | plaza_w, path_a, plaza_w, path_b, plaza_e; ends at c36_0 | pass |
 | S4 | reached | c36_0 by tick 140 | tick 126 | pass |
 
@@ -130,7 +130,7 @@ The route uses ramps only; a granted `go` into a curb is refused by wc's gate (D
 
 Three things here are not what a real chair would show. The near band's distances are fitted to S3, and the `slow` pace and
 the chair's lateral dynamics are placeholders. `slow` on a ramp (DESIGN §16.1) is not built, because it would cost S1 its
-deadline. `nav` is linked and holds the controls in no scene: no plaza has a person near the chair.
+deadline. `nav` holds the controls where a people decision is taken off a crossing (S3, S4).
 
 ## Running
 

@@ -77,6 +77,42 @@ def test_the_composition_links():
     assert "image chair v-%s\n" % (DOMAINS / "image.golden").read_text().strip() in r.stdout
 
 
+def rules(member):
+    """A member's rules, {name: the atoms' names on both sides}, and the world readings it declares (the preds above its own)."""
+    text = (DOMAINS / ("%s_domain.llp" % member)).read_text()
+    found = {m[0]: set(re.findall(r"\$?(\w+)(?:\([^)]*\))?\s*(?:\*|-o|$)", "%s -o %s" % (m[1], m[2]))) - {"o"}
+             for m in re.findall(r"^\s*(?:qui )?(\w+) \[dyn\] : (.*?) -o (.*?)\.(?:\s*%.*)?$", text, flags=re.M)}
+    head = text[text.index("namespace"):text.index("% the member's own")]
+    return found, set(re.findall(r"^pred (\w+)", head, flags=re.M))
+
+
+@pytest.mark.parametrize("member", ["nav", "wc"])
+def test_a_members_shared_list_is_what_its_rules_read_and_emit(member):
+    found, declared = rules(member)
+    atoms = set().union(*found.values())
+    shared = manifest(DOMAINS / member / "domain.yaml")["shared"]
+    assert {a for a, d in shared.items() if d == "world-private"} == declared == atoms & declared
+    assert {a for a, d in shared.items() if d == "out"} == {a for a in atoms if a.startswith("tick__") and a not in ("tick__grant", "tick__cancel")}
+
+
+def test_people_are_navs_and_the_crossing_is_wcs():
+    wc, nav = rules("wc")[0], rules("nav")[0]
+    assert not set().union(*wc.values()) & {"group_ahead", "group_in", "blocked", "blocked_by", "walker_close", "walker_gone", "at_ease",
+                                            "waited", "path_open", "slowing", "yielding", "holding", "detouring"}
+    assert not set().union(*nav.values()) & {"zone_kind", "zone_signal", "unsignalled", "at_edge", "short_of_edge", "no_crossing_ahead",
+                                             "consent", "pairs_safe", "walker_top", "cyclists_clear", "person_clear", "goal_reach", "veto",
+                                             "asked_go", "approach", "commit", "on_crossing", "uncommitted"}
+    assert {"to_slow", "to_yield", "to_blocked", "to_blocked_by", "to_blocked_still", "slow", "yield_walker", "wait_group", "detour"} <= set(nav)
+    assert not set(wc) & set(nav) - {"decide", "back", "cancel", "cancel_none"}
+
+
+def test_a_world_reading_no_member_reads_is_a_reading_for_the_cards():
+    comp = manifest(DOMAINS / "composition.yaml")
+    read = set().union(*({a for a, d in manifest(DOMAINS / m / "domain.yaml")["shared"].items() if d == "world-private"} for m in comp["specialists"]))
+    # the mover's: no rule reads them, the record and step 4's cards do (the architect on wc-motion step 3); the stop is the director's
+    assert set(comp["world"]["out"]) - read == {"arrived", "moving", "gives_way", "tick__stop"}
+
+
 def test_the_chair_talks_to_the_mover_through_one_function():
     text = (ROOT / "world" / "motion.py").read_text()
     calls = set(re.findall(r"self\.m\.(\w+)\(", text))

@@ -1,6 +1,6 @@
 case: "MOTION §7.2: the person's goal reaches the mover as `reach`, and the person's stop as `reach_none`; neither takes the controls"
 boundaries:
-  - world: [goal_reach(d0), zone_kind(here, sidewalk), walker_gone, at_ease, path_open, way_free, walker_top(low), cyclists_clear]
+  - world: [goal_reach(d0), zone_kind(here, sidewalk), way_free, walker_top(low), cyclists_clear]
     expect: {status: running, fired: [reach]}
-  - world: [veto(reach), zone_kind(here, sidewalk), walker_gone, at_ease, path_open, way_free, walker_top(low), cyclists_clear]
+  - world: [veto(reach), zone_kind(here, sidewalk), way_free, walker_top(low), cyclists_clear]
     expect: {status: running, fired: [reach_none]}

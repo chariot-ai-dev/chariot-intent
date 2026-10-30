@@ -1,0 +1,15 @@
+case: "the director's preempt (wc comes first; tests/test_tickets.py has the composition's trace): a revoke takes the body and keeps the goal: nav stays yielding, silent, and yields again on the next grant"
+boundaries:
+  - world: [walker_close, at_ease, path_open, way_free, now]
+    expect: {out: [tick__active(nav), tick__want(nav, controls)], status: running, fired: [to_yield]}
+  - grant: [controls]
+    deliver: [tick__grant(nav, controls)]
+    expect: {status: running, fired: [decide, yield_walker, back]}
+  - lines: ["-tick__grant(nav,controls)"]
+    revoke: [controls]
+    world: [walker_close, at_ease, path_open, way_free, now]
+    expect: {status: idle, fired: []}
+  - grant: [controls]
+    deliver: [tick__grant(nav, controls)]
+    world: [walker_close, at_ease, path_open, way_free, now]
+    expect: {status: running, fired: [decide, yield_walker, back]}
