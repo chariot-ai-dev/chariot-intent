@@ -1,0 +1,39 @@
+{
+ "adapter": "metis-worlds@d33413f2a65d",
+ "cards": [
+  {
+   "actual": {
+    "director_revoke": "wc-split",
+    "entered_crossing": null,
+    "standin_latency": 0,
+    "standin_stop": 6,
+    "stopped_at": "c59_2",
+    "stopped_in": "sw_s",
+    "veto": 6
+   },
+   "card": "revoke",
+   "expect": {
+    "latency_ticks": {
+     "max": 2,
+     "rho": 2
+    },
+    "then": "the chair stops on sw_s, never enters xw",
+    "veto_tick": 6
+   },
+   "not_played": "latency to the director's revoke (wc-split)",
+   "ok": true,
+   "owner": "stand-in + wc-split"
+  },
+  {
+   "actual": null,
+   "card": "split",
+   "expect": {
+    "trace_equal": true
+   },
+   "ok": null,
+   "owner": "wc-split"
+  }
+ ],
+ "driver": "stand-in",
+ "scene": "S6a"
+}

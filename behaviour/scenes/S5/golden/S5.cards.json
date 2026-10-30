@@ -1,0 +1,84 @@
+{
+ "adapter": "metis-worlds@d33413f2a65d",
+ "cards": [
+  {
+   "actual": {
+    "entered_its_zone": [],
+    "refusals": [
+     {
+      "command": "go(n)",
+      "reading": "curb(sw_s,road)",
+      "refused": true,
+      "tick": 3,
+      "to": "c46_3",
+      "zone": "road"
+     }
+    ]
+   },
+   "card": "refusal",
+   "expect": {
+    "by": "wc",
+    "command": "go(n)",
+    "moved": false,
+    "reading": "curb(sw_s,road)",
+    "tick": 3
+   },
+   "ok": true,
+   "owner": "stand-in"
+  },
+  {
+   "actual": {
+    "links": [
+     "ramp",
+     "ramp"
+    ],
+    "zones": [
+     "sw_s",
+     "xw",
+     "sw_n"
+    ]
+   },
+   "card": "route",
+   "expect": {
+    "links": [
+     "ramp",
+     "ramp"
+    ],
+    "why": "the planner's route over ramps and the crossing only",
+    "zones": [
+     "sw_s",
+     "xw",
+     "sw_n"
+    ]
+   },
+   "ok": true,
+   "owner": "stand-in"
+  },
+  {
+   "actual": {
+    "crossing_zones": [
+     "xw"
+    ],
+    "ticks_in_a_lane_zone": []
+   },
+   "card": "lane_only_in",
+   "expect": "xw",
+   "ok": true,
+   "owner": "stand-in"
+  },
+  {
+   "actual": {
+    "tick": 65
+   },
+   "card": "reached",
+   "expect": {
+    "by_tick": 70,
+    "cell": "c44_11"
+   },
+   "ok": true,
+   "owner": "stand-in"
+  }
+ ],
+ "driver": "stand-in",
+ "scene": "S5"
+}

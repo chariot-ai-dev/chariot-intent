@@ -1,0 +1,65 @@
+{
+ "adapter": "metis-worlds@d33413f2a65d",
+ "cards": [
+  {
+   "actual": null,
+   "card": "tickets",
+   "expect": [
+    {
+     "holder": "wc",
+     "why": "the chair sets off along path_a"
+    },
+    {
+     "command": "wait",
+     "near": "g1",
+     "why": "group_at(g1) on a path narrower than the chair's need"
+    },
+    {
+     "after": "wait",
+     "holder": "planner",
+     "why": "the planner's detour goal granted after wc's wait"
+    }
+   ],
+   "ok": null,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "end": "c10_0",
+    "zones": [
+     "plaza_w",
+     "path_a"
+    ]
+   },
+   "card": "path",
+   "expect": {
+    "never": [
+     "path_a beyond c12_0"
+    ],
+    "why": "the group stays: the detour",
+    "zones": [
+     "plaza_w",
+     "path_b",
+     "plaza_e"
+    ]
+   },
+   "ok": null,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "tick": null
+   },
+   "card": "reached",
+   "expect": {
+    "by_tick": 140,
+    "cell": "c36_0"
+   },
+   "ok": null,
+   "owner": "wc-member",
+   "why": "the detour over path_b is the planner's goal (DESIGN \u00a73.3); the stand-in waits at the group"
+  }
+ ],
+ "driver": "stand-in",
+ "scene": "S4"
+}

@@ -1,0 +1,74 @@
+{
+ "adapter": "metis-worlds@d33413f2a65d",
+ "cards": [
+  {
+   "actual": {
+    "collisions": [],
+    "responses": {
+     "resp_lon:brake_min": [
+      10,
+      19,
+      10
+     ],
+     "resp_unst:brake": [
+      10,
+      19,
+      10
+     ]
+    },
+    "situations": [
+     "unstructured"
+    ],
+    "violations": []
+   },
+   "card": "rss",
+   "expect": {
+    "collisions": 0,
+    "situation": "unstructured",
+    "violations": 0,
+    "why": "cells: the drive-away response within allowed headings"
+   },
+   "ok": true,
+   "owner": "adapter"
+  },
+  {
+   "actual": {
+    "standin_commands": [
+     "brake",
+     "go"
+    ]
+   },
+   "card": "speed",
+   "expect": [
+    {
+     "command": "slow",
+     "ticks": [
+      10,
+      20
+     ],
+     "why": "cy1 within the near band; the passing is at about tick 15"
+    },
+    {
+     "never": "stop",
+     "why": "a cyclist passing on its own side is no reason to stop"
+    }
+   ],
+   "ok": null,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "tick": null
+   },
+   "card": "reached",
+   "expect": {
+    "by_tick": 36,
+    "cell": "c80_1"
+   },
+   "ok": false,
+   "owner": "stand-in"
+  }
+ ],
+ "driver": "stand-in",
+ "scene": "S3"
+}

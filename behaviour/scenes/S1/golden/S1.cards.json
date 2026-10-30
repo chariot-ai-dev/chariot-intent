@@ -1,0 +1,83 @@
+{
+ "adapter": "metis-worlds@d33413f2a65d",
+ "cards": [
+  {
+   "actual": {
+    "collisions": [],
+    "responses": {
+     "resp_lon:brake_min": [
+      0,
+      12,
+      13
+     ]
+    },
+    "situations": [
+     "not_relevant",
+     "xing_ego_prio",
+     "xing_obj_prio"
+    ],
+    "violations": []
+   },
+   "card": "rss",
+   "expect": {
+    "collisions": 0,
+    "violations": 0
+   },
+   "ok": true,
+   "owner": "adapter"
+  },
+  {
+   "actual": null,
+   "card": "tickets",
+   "expect": [
+    {
+     "by_tick": 10,
+     "holder": "wc",
+     "why": "walk at 8: wc requests and is granted"
+    },
+    {
+     "holder": "responder",
+     "ticks": [
+      8,
+      12
+     ],
+     "why": "car1 cannot stop: yield_zone, the responder's stop of the holder"
+    },
+    {
+     "after_tick": 12,
+     "holder": "wc",
+     "why": "car1's rear has left the crosswalk (s 68.5 at about tick 12): wc resumes"
+    }
+   ],
+   "ok": null,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "crossing_zones": [
+     "xw"
+    ],
+    "ticks_in_a_lane_zone": []
+   },
+   "card": "lane_only_in",
+   "expect": "xw",
+   "ok": true,
+   "owner": "stand-in"
+  },
+  {
+   "actual": {
+    "tick": 28
+   },
+   "card": "cross_time",
+   "expect": {
+    "by_tick": 30,
+    "reached": "c61_11",
+    "why": "before the walk phase ends"
+   },
+   "ok": true,
+   "owner": "stand-in"
+  }
+ ],
+ "driver": "stand-in",
+ "scene": "S1"
+}
