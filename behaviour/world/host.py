@@ -18,7 +18,10 @@ only builds the map, places the chair and projects it on the crosswalk.
 - The birth prior (§10 ruling 2), where the scene states `birth_prior`: one track `birth1` at tick 0, uniform over the
   occlusion boundary — the people's cells (sidewalk, crossing, path, plaza) hidden from the chair that touch a seen
   one — its existence the scene's mass.
-- The readings a tick: the zones' (zone_kind, curb, ramp, path_width: static), signal(Z, S), the people's
+- The strips (DESIGN amendment 4): each sidewalk, path and bike zone is also lanes, `_strip_of`'s, so the chair and a
+  cyclist on them are movers with the road's structured RSS; the chair's vClass is mixed.CHAIR, `wheelchair`.
+- The readings a tick: the zones' (zone_kind, curb, ramp, path_width: static), signal(Z, S), the chair's and the
+  cyclists' on a strip (chair_half, chair_dir, chair_lat, cyclist_half, cyclist_dir, cyclist_gap), the people's
   (walker_at, cyclist_at, group_at), meets for every track with a belief, and the levels walker_level(R, L) /
   cyclist_level(R, L) over the bound roles at LEVELS; RSS: the pairs (the people's unstructured, the crosswalk lane's
   structured), each pair's state and the fold (Situation, its memory kept across ticks), and its facts.
@@ -27,13 +30,14 @@ The host's parameters (the library has no default for them; a Host may be given 
 - LEVELS, the thresholds that quantise meets into low | mid | high, FITTED on the scenes (amendment 1.5): at wc-member
   they are the wc manifest's `at:` (the architect's condition (2): the library computes the belief only);
 - the narrow-path threshold, the scene chair's width × 2 + NARROW_MARGIN (DESIGN §3.3; 1.9 m for the scenes);
-- GROUP_BAND, how close the standing tracks of a group_at are (the front of a group is what sensing sees)."""
+- GROUP_BAND, how close the standing tracks of a group_at are (the front of a group is what sensing sees);
+- LAT_LIMIT, LAT_COMFORT and CHAIR_MU, chair to bicycle (DESIGN amendment 4 item 1)."""
 import math
 import os
 import tempfile
 
 from semantic_world import mixed, situation
-from semantic_world.lane import Lane, LaneMap, Zone, dynamics_for
+from semantic_world.lane import Lane, LaneMap, Zone, dynamics_for, link_neighbours
 from semantic_world.sensing import Body, Sensor
 
 from .reader import parse
@@ -41,7 +45,12 @@ from .reader import parse
 LEVELS = (0.02, 0.5)                   # meets < 0.02 low, < 0.5 mid, else high (fitted on S1–S6; the wc manifest's at:)
 NARROW_MARGIN = 0.5                    # path_width(Z, narrow) under the chair's width × 2 + this (m; §3.3)
 GROUP_BAND = 2.0                       # group_at(Z): two tracks standing within this of each other (m), Z narrow
+# chair to bicycle (the user, DESIGN amendment 4 item 1): the bodies' lateral gap, m. Under LAT_LIMIT dangerous, under
+# LAT_COMFORT `slow`, over it nothing. CHAIR_MU sizes lemma 4's need to the limit (the chair's own lateral is neglected):
+# the cyclist's lane-keeping 0.375 + (CHAIR_MU + its mu 0.2) / 2 = 0.5, which Host holds at build
+LAT_LIMIT, LAT_COMFORT, CHAIR_MU = 0.5, 1.0, 0.05
 PEOPLE_KINDS = ("sidewalk", "crossing", "path", "plaza")
+STRIP_KINDS = ("sidewalk", "path", "bike")
 LINK = {"curb": "curb", "ramp": "ramp", "join": "open"}
 CLASS = {"pedestrian": "pedestrian", "bicycle": "bicycle"}
 
@@ -62,21 +71,7 @@ def _lanes(scene):
         (x0, y0), (x1, y1) = ln["from"], ln["to"]
         out[ln["id"]] = Lane(ln["id"], math.hypot(x1 - x0, y1 - y0), width=float(ln["width"]), speed=float(ln["speed"]),
                              shape=[(float(x0), float(y0)), (float(x1), float(y1))])
-    for a in out.values():
-        ax, ay = a.shape[1][0] - a.shape[0][0], a.shape[1][1] - a.shape[0][1]
-        for b in out.values():
-            if b is a:
-                continue
-            bx, by = b.shape[1][0] - b.shape[0][0], b.shape[1][1] - b.shape[0][1]
-            ox, oy = b.shape[0][0] - a.shape[0][0], b.shape[0][1] - a.shape[0][1]
-            off = (ax * oy - ay * ox) / a.length                 # > 0: b lies to a's left
-            if abs(abs(off) - (a.width + b.width) / 2) > 1e-6:
-                continue
-            opp = ax * bx + ay * by < 0
-            if off > 0:
-                a.left, a.left_opposite = b.id, opp
-            else:
-                a.right, a.right_opposite = b.id, opp
+    link_neighbours(list(out.values()))
     zones, walks = [], {}
     for z in scene.net.get("zones") or ():
         if z["kind"] != "crossing":
@@ -103,6 +98,18 @@ def _lanes(scene):
     return out, zones, walks
 
 
+def _strip_of(z, narrow):
+    """A sidewalk's, path's or bike lane's strip (DESIGN amendment 4): its long axis through the rect's middle, running
+    east or north, its stated width or the rect's short side, two halves unless it is narrow."""
+    x0, y0, x1, y1 = (float(v) for v in z["rect"])
+    if x1 - x0 >= y1 - y0:
+        axis, side = [[x0, (y0 + y1) / 2], [x1, (y0 + y1) / 2]], y1 - y0
+    else:
+        axis, side = [[(x0 + x1) / 2, y0], [(x0 + x1) / 2, y1]], x1 - x0
+    width = float(z.get("width", side))
+    return {"axis": axis, "width": width, "halves": 1 if width < narrow else 2}
+
+
 def _s(ln, x, y):
     (x0, y0), (x1, y1) = ln.shape
     return ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ln.length
@@ -122,6 +129,11 @@ class Host:
         self.levels = tuple(levels)
         self.narrow = round(float(scene.chair["width"]) * 2 + narrow_margin, 6)
         self.group_band = group_band
+        chair, cyclist = dynamics_for(mixed.CHAIR, ego=True), dynamics_for("bicycle")
+        chair.mu = CHAIR_MU
+        if abs(situation.safe_lat_dist(chair, cyclist) - LAT_LIMIT) > 1e-9:
+            raise ValueError("lemma 4's need %.3f m is not the limit %.3f m" % (situation.safe_lat_dist(chair, cyclist),
+                                                                                LAT_LIMIT))
         self.dir = workdir or tempfile.mkdtemp(prefix="wc-host-")
         cell = scene.header["cell"]
         cells = {}
@@ -133,6 +145,8 @@ class Host:
         zones = {}
         for z, k in scene.of("zone_kind"):
             zones[z] = {"kind": k}
+            if k in STRIP_KINDS and z in net_zone:
+                zones[z]["strip"] = _strip_of(net_zone[z], self.narrow)
             if k == "lane":
                 zones[z]["lanes"] = list(net_zone.get(z, {}).get("lanes") or ())
             if k == "crossing":
@@ -166,6 +180,9 @@ class Host:
 
     def xy(self, c):
         return self.m.xy(c)
+
+    def strip_of(self, c):
+        return (self.m.load()["zones"].get(self.m.zone_of(c)) or {}).get("strip")
 
     # ── one tick ──
     def truth(self, k):
@@ -202,7 +219,7 @@ class Host:
         dets, visible = mixed.perceive(self.m, self.sensor, body, self.truth(k))
         if not self.born and self.scene.header.get("birth_prior"):
             self._birth(visible, float(self.scene.header["birth_prior"]))
-        ego = {"x": chair["x"], "y": chair["y"], "speed": chair["v"], "path": sorted(band)}
+        ego = {"x": chair["x"], "y": chair["y"], "heading": chair["heading"], "speed": chair["v"], "path": sorted(band)}
         proj = self._projection(chair, route)
         if proj is not None:
             ego.update(proj)
@@ -217,6 +234,7 @@ class Host:
         tracks = sorted(t for t in d["belief"] if d["belief"].get(t))
         meets = {t: r4(self.m.meets(t, d=d)) for t in tracks}
         facts = dict(self.m.people_facts(self.narrow, self.group_band))
+        facts.update(self.m.lane_facts(LAT_LIMIT, LAT_COMFORT))
         for r, t in sorted(binding.items()):
             th = d["things"].get(t) or {}
             if th.get("layer") == "people" and t in meets:
@@ -224,9 +242,9 @@ class Host:
                                            level(meets[t], self.levels))] = 1
         for z, s in sorted(lights.items()):
             facts["signal(%s,%s)" % (z, s)] = 1
-        pairs = self.m.pairs()
+        pairs = self.m.pairs(chair_mu=CHAIR_MU)
         states = self.sit.check(pairs)
-        ego_dyn = dynamics_for("pedestrian", v=chair["v"], ego=True)
+        ego_dyn = dynamics_for(mixed.CHAIR, v=chair["v"], ego=True)
         fold = situation.Situation.fold(states, ego_dyn)
         facts.update(situation.Situation.facts(states, fold, detail=True))
         return {

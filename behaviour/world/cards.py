@@ -55,12 +55,12 @@ def collisions(sc, ticks):
 
 
 def violations(ticks):
-    """Ticks the chair went on (`go`) though the fold asked a brake (resp_lon brake_min, resp_unst brake) or a drive
+    """Ticks the chair went on (`go`) though the fold asked a brake (resp_lon, resp_unst brake) or a drive
     away: the stand-in not following the proper response."""
     out = []
     for t in ticks:
         f = t["fold"]
-        asked = f["resp_lon"] == "brake_min" or f.get("resp_unst") in ("brake", "drive_away")
+        asked = f["resp_lon"] in ("brake_min", "brake_min_correct") or f.get("resp_unst") in ("brake", "drive_away")
         if asked and t["command"] == "go" and t["moved"]:
             out.append(t["tick"])
     return out

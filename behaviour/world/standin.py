@@ -12,6 +12,8 @@ mixed host's readings. It scripts DESIGN §3 items 2, 5 and 7, and of items 3, 4
   person's level is high (unsignalled: none is mid either — the crossing free of people the chair cannot rule out,
   the birth prior's walker among them). Inside the crossing it goes on unless the fold brakes it (the responder's
   stop of the holder);
+- RSS on a strip (DESIGN amendment 4): a cyclist's opposite-direction pair that asks a response holds the chair; passing
+  in the other half asks none;
 - RSS on cells: the fold's resp_unst brake holds the chair; drive_away moves it one step in drive_away_sector's
   heading when that point is on a cell the chair's cell connects to, else holds it; and, items 3 and 4's stop, after
   a brake or a drive-away the chair HOLDS while a person whose pair asked it is at level high (without it, the chair
@@ -23,7 +25,9 @@ mixed host's readings. It scripts DESIGN §3 items 2, 5 and 7, and of items 3, 4
 
 The chair moves at the scene's chair speed (the states header's chair.speed, a scene parameter: 1.2 m/s, a powered
 wheelchair's walking pace) along its route through the cells' centres; not a rule's: item 6's slow / keep are
-wc-member's."""
+wc-member's. On a strip of two halves it is a LANE KEEPER (DESIGN amendment 4, the architect's S3 ruling): going along
+the strip it closes on the centre line of the half its direction keeps, at LINE_SLOPE, and leaves the line for the cells'
+centres LINE_LEAVE cells before the strip ends or its goal comes (a ramp, a crossing, a goal off the line)."""
 import heapq
 import math
 
@@ -31,6 +35,8 @@ from .reader import parse
 
 SECTORS = 8
 BAND_AHEAD = 8                         # the route cells ahead that meets' target sweeps (with their neighbours)
+LINE_SLOPE = 0.2                       # on a strip the chair closes on its half's centre line at most this m across per m
+LINE_LEAVE = 3                         # … and leaves it this many route cells before the strip's end or its goal
 DIRS = {"n": (0, 1), "s": (0, -1), "e": (1, 0), "w": (-1, 0)}
 
 
@@ -140,6 +146,8 @@ class StandIn:
             return "brake", ["resp_unst(brake)"]
         if fold.get("resp_unst") == "drive_away":
             return "away", ["resp_unst(drive_away)", "drive_away_sector(s%s)" % fold.get("drive_away_sector")]
+        if self.h.kind_of(here) != "crossing" and any(p["type"] == "opp_dir" and p["resp_lon"] != "none" for p in r["pairs"]):
+            return "brake", ["resp_lon(%s)" % fold["resp_lon"]]      # a mover head-on on the chair's strip, unsafe across
         if self.held and self.h.kind_of(here) != "crossing":
             return "hold", ["walker_level(%s,high) after its pair's response" % t for t in sorted(self.held)]
         nxt = route[1] if len(route) > 1 else None
@@ -193,9 +201,42 @@ class StandIn:
         x, y = self.h.xy(c)
         return math.atan2(y - self.y, x - self.x)
 
+    def _along_strip(self, route):
+        """(the strip, the sign of the way along its axis) while the chair keeps a line on ROUTE; else None."""
+        st = self.h.strip_of(route[0])
+        if not st or st["halves"] != 2 or len(route) < 2:
+            return None
+        z = self.h.zone_of(route[0])
+        end = next((i - 1 for i, c in enumerate(route) if self.h.zone_of(c) != z), len(route) - 1)
+        (x0, y0), (x1, y1) = st["axis"]
+        ux, uy = (x1 - x0) / math.hypot(x1 - x0, y1 - y0), (y1 - y0) / math.hypot(x1 - x0, y1 - y0)
+        (ax, ay), (bx, by) = self.h.xy(route[0]), self.h.xy(route[end])
+        way = (bx - ax) * ux + (by - ay) * uy
+        if end <= LINE_LEAVE or abs(way) <= LINE_LEAVE:
+            return None
+        return st, (1.0 if way > 0 else -1.0)
+
+    def _keep_line(self, st, sign, step):
+        """One step along the strip, closing on the centre line of the half this direction keeps (keep right)."""
+        (x0, y0), (x1, y1) = st["axis"]
+        ux, uy = (x1 - x0) / math.hypot(x1 - x0, y1 - y0), (y1 - y0) / math.hypot(x1 - x0, y1 - y0)
+        across = -(self.x - x0) * uy + (self.y - y0) * ux                   # left of the axis
+        off = -sign * st["width"] / 4 - across                              # to the line: the right of the way
+        most = LINE_SLOPE * step
+        d = max(-most, min(most, off))
+        fwd = math.sqrt(step * step - d * d) * sign
+        self.x += fwd * ux - d * uy
+        self.y += fwd * uy + d * ux
+        self.heading = math.atan2(fwd * uy + d * ux, fwd * ux - d * uy)
+        self.v = step / self.h.scene.dt
+        return True
+
     def move(self, cmd, route, r):
         step = self.speed * self.h.scene.dt
         if cmd == "go":
+            keep = self._along_strip(route)
+            if keep is not None:
+                return self._keep_line(keep[0], keep[1], step)
             pts = [self.h.xy(c) for c in route]
             if len(pts) > 1:
                 a, b = pts[0], pts[1]

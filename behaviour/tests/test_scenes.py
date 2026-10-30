@@ -63,14 +63,20 @@ def test_S2_the_walker_is_hidden_by_the_parked_car_then_seen():
     assert crossing and crossing[0] > 8                              # it enters the crosswalk after it is seen
 
 
-def test_S3_the_cyclist_passes_close_on_the_sidewalk():
+def test_S3_the_cyclist_rides_the_far_half_of_the_sidewalk():
     head, ts = states("S3")
-    cells = scene.cells(scene.load("S3")[0][1]["net_data"])
+    net = scene.load("S3")[0][1]["net_data"]
+    cells = scene.cells(net)
     for t in ts:
         b = t["bodies"]["cy1"]
         assert cells[(int(b["x"]), int(b["y"]))] == "sw_s"            # on the sidewalk the whole way
-    lateral = abs(ts[0]["bodies"]["cy1"]["y"] - head["chair"]["y"]) - (0.6 + head["chair"]["width"]) / 2
-    assert 0 < lateral < 0.5                                         # close enough for RSS's lateral case
+    x0, y0, x1, y1 = next(z["rect"] for z in net["zones"] if z["id"] == "sw_s")
+    middle = (y0 + y1) / 2
+    w = head["chair"]["width"]
+    assert ts[0]["bodies"]["cy1"]["y"] == middle + (y1 - middle) / 2  # the far half's centre line (DESIGN §14.1)
+    assert y0 <= head["chair"]["y"] - w / 2 and head["chair"]["y"] + w / 2 <= middle    # the chair keeps the near half
+    lateral = ts[0]["bodies"]["cy1"]["y"] - head["chair"]["y"] - (0.6 + w) / 2
+    assert lateral == pytest.approx(1.1)
     meet = (ts[0]["bodies"]["cy1"]["x"] - head["chair"]["x"]) / (4.5 + head["chair"]["speed"]) / 0.5
     assert 10 <= meet <= 20
     assert ts[-1]["bodies"]["cy1"]["v"] == 0                            # at its path's end it stands

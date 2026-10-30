@@ -571,7 +571,7 @@ I cell_zone(c83_6,road) 1
 I cell_zone(c83_7,road) 1
 I cell_zone(c83_8,road) 1
 I cell_zone(c83_9,road) 1
-I chair_start(c42_1) 1
+I chair_start(c42_0) 1
 I crosses(xw,e_0_12) 1
 I crosses(xw,w_0_11) 1
 I curb(road,sw_n) 1
@@ -686,7 +686,7 @@ I zone_kind(sw_s,sidewalk) 1
 I zone_kind(xw,crossing) 1
 T 0
 + actor_at(cy1,c83_2) 1
-+ goal_reach(c80_1) 1
++ goal_reach(c80_0) 1
 + truth_intent(cy1,pass) 1
 .
 T 1
