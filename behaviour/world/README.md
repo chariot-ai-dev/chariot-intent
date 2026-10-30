@@ -37,7 +37,9 @@ Parameters (each one is stated in its module):
 
 - `LEVELS` (0.02, 0.5) quantise meets into low, mid or high. They were fitted on the scenes (amendment 1.5): the birth
   prior's mass of 0.2 makes S2's unseen walker about 0.03. At wc-member they become the wc manifest's `at:`.
-- `NARROW` = 2 m sets `path_width(Z, narrow)`. `GROUP` = 3 sets `group_at`.
+- `path_width(Z, narrow)` holds under the chair's width × 2 + `NARROW_MARGIN` (0.5 m): 1.9 m for the scenes.
+- `group_at(Z)` holds on a narrow Z where two tracks stand within `GROUP_BAND` (2 m) of each other. Sensing sees only
+  the front of a group along a path.
 - The chair's speed is the scene's (`chair.speed`, 1.2 m/s, from the states header); the stand-in's meets band is
   8 route cells and their neighbours.
 

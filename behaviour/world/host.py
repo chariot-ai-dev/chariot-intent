@@ -23,8 +23,11 @@ only builds the map, places the chair and projects it on the crosswalk.
   cyclist_level(R, L) over the bound roles at LEVELS; RSS: the pairs (the people's unstructured, the crosswalk lane's
   structured), each pair's state and the fold (Situation, its memory kept across ticks), and its facts.
 
-LEVELS are the thresholds that quantise meets into low | mid | high, FITTED on the scenes (amendment 1.5): at
-wc-member they are the wc manifest's `at:` (the architect's condition (2): the library computes the belief only)."""
+The host's parameters (the library has no default for them; a Host may be given others):
+- LEVELS, the thresholds that quantise meets into low | mid | high, FITTED on the scenes (amendment 1.5): at wc-member
+  they are the wc manifest's `at:` (the architect's condition (2): the library computes the belief only);
+- the narrow-path threshold, the scene chair's width × 2 + NARROW_MARGIN (DESIGN §3.3; 1.9 m for the scenes);
+- GROUP_BAND, how close the standing tracks of a group_at are (the front of a group is what sensing sees)."""
 import math
 import os
 import tempfile
@@ -36,15 +39,15 @@ from semantic_world.sensing import Body, Sensor
 from .reader import parse
 
 LEVELS = (0.02, 0.5)                   # meets < 0.02 low, < 0.5 mid, else high (fitted on S1–S6; the wc manifest's at:)
-NARROW = 2.0                           # path_width(Z, narrow) under 2 m: a path the chair and a group cannot share (§3.3)
-GROUP = 3                              # group_at(Z): 3 people likeliest in Z (the scenes' groups are three)
+NARROW_MARGIN = 0.5                    # path_width(Z, narrow) under the chair's width × 2 + this (m; §3.3)
+GROUP_BAND = 2.0                       # group_at(Z): two tracks standing within this of each other (m), Z narrow
 PEOPLE_KINDS = ("sidewalk", "crossing", "path", "plaza")
 LINK = {"curb": "curb", "ramp": "ramp", "join": "open"}
 CLASS = {"pedestrian": "pedestrian", "bicycle": "bicycle"}
 
 
-def level(p):
-    return "low" if p < LEVELS[0] else "mid" if p < LEVELS[1] else "high"
+def level(p, at=LEVELS):
+    return "low" if p < at[0] else "mid" if p < at[1] else "high"
 
 
 def r4(x):
@@ -114,8 +117,11 @@ def _strip(ln):
 
 
 class Host:
-    def __init__(self, scene, workdir=None):
+    def __init__(self, scene, workdir=None, levels=LEVELS, narrow_margin=NARROW_MARGIN, group_band=GROUP_BAND):
         self.scene = scene
+        self.levels = tuple(levels)
+        self.narrow = round(float(scene.chair["width"]) * 2 + narrow_margin, 6)
+        self.group_band = group_band
         self.dir = workdir or tempfile.mkdtemp(prefix="wc-host-")
         cell = scene.header["cell"]
         cells = {}
@@ -140,7 +146,7 @@ class Host:
         self.signalled = {z for (z,) in scene.of("signalled")}
         self.sensor = Sensor(range=60.0)
         self.sit = situation.Situation()
-        self.zone_facts = self.m.zone_facts(narrow_below=NARROW)
+        self.zone_facts = self.m.zone_facts(self.narrow)
         self.born = False
 
     # ── geometry the stand-in reads ──
@@ -210,12 +216,12 @@ class Host:
         d = self.m.load()
         tracks = sorted(t for t in d["belief"] if d["belief"].get(t))
         meets = {t: r4(self.m.meets(t, d=d)) for t in tracks}
-        facts = dict(self.m.people_facts(group=GROUP))
+        facts = dict(self.m.people_facts(self.narrow, self.group_band))
         for r, t in sorted(binding.items()):
             th = d["things"].get(t) or {}
             if th.get("layer") == "people" and t in meets:
                 facts["%s_level(%s,%s)" % ("cyclist" if th["class"] == "bicycle" else "walker", r,
-                                           level(meets[t]))] = 1
+                                           level(meets[t], self.levels))] = 1
         for z, s in sorted(lights.items()):
             facts["signal(%s,%s)" % (z, s)] = 1
         pairs = self.m.pairs()
@@ -226,7 +232,7 @@ class Host:
         return {
             "binding": dict(sorted(binding.items())),
             "meets": meets,
-            "levels": {t: level(p) for t, p in meets.items() if (d["things"].get(t) or {}).get("layer") == "people"},
+            "levels": {t: level(p, self.levels) for t, p in meets.items() if (d["things"].get(t) or {}).get("layer") == "people"},
             "classes": {t: d["things"][t].get("class") for t in tracks},
             "seen": sorted(d.get("_people_seen") or ()),
             "facts": sorted(facts),

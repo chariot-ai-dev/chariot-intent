@@ -41,3 +41,11 @@ def test_every_golden_says_its_driver_and_its_adapter():
         for c in cards:
             if c["owner"] in ("wc-member", "wc-split"):
                 assert c["ok"] is None, (v, c["card"])
+
+
+def test_s4_reads_the_group_on_its_narrow_path():
+    lines = (ROOT / "scenes" / "S4" / "golden" / "S4.record.jsonl").read_text().splitlines()
+    head, ticks = json.loads(lines[0]), [json.loads(x) for x in lines[1:]]
+    assert head["narrow"] == 1.9 and "path_width(path_a,narrow)" in head["zones"]
+    assert "path_width(path_b,wide)" in head["zones"]
+    assert all("group_at(path_a)" in t["facts"] for t in ticks)
