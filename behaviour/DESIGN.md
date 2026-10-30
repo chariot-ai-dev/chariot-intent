@@ -279,7 +279,10 @@ The stand-in driver of wc-world step 2 scripted this rule; the `wc` member state
    decision (its commands) on lanes and on cells alike; a SEPARATE chair mover executes them along the host's
    route (framework rule 2: geometry in the host) with a short-horizon local planner. For now the mover is
    FAKED by the stand-in's route and motion in `world/`, below the behaviour layer, not a member. The target
-   is behaviour in the semantic world. S4's first ticket row reads `holder: planner`. `detour` is a world
+   is behaviour in the semantic world. The real mover is the ROS 2 Nav2 stack of the simulator (wc-sim on
+   the simulator host): the split between the behaviour decision and the motion becomes definite when the policy runs
+   with Nav2's planner (the user, 2026-10-30); the behaviour commands (`go`, `slow`, `wait`, `detour`,
+   the stop) map onto Nav2's actions, speed limits and cancel. S4's first ticket row reads `holder: planner`. `detour` is a world
    command: wc waits a bounded time at a blocked lane, issues it, the host replans, the planner goes on.
 4. **The veto stays at the director** (§12 item 4 holds): `veto(K)` is the person's stop. A holder with a
    DECLARED COMMITTED ACTION (`committed(D, R)`, a finite atom the member emits while its action is atomic:
