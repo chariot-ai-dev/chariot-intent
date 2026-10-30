@@ -49,6 +49,8 @@ Parameters (each one is stated in its module):
 - Chair to bicycle (the user's numbers): `LAT_LIMIT` 0.5 m, `LAT_COMFORT` 1 m, `CHAIR_MU` 0.05. `cyclist_gap(R, L)` reads
   the bodies' lateral gap: `tight` under the limit (RSS dangerous once it is close along the way too), `near` under
   comfort (item 6's `slow`), else `clear`. `CHAIR_MU` makes lemma 4's need the limit; `Host` refuses numbers that don't.
+- The stand-in keeps its half's centre line on a two-half strip, closing on it at `LINE_SLOPE` (0.2 m across per m) and
+  leaving it `LINE_LEAVE` (3) route cells before the strip's end or the goal.
 
 ## The goldens
 

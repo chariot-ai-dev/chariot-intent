@@ -181,6 +181,9 @@ class Host:
     def xy(self, c):
         return self.m.xy(c)
 
+    def strip_of(self, c):
+        return (self.m.load()["zones"].get(self.m.zone_of(c)) or {}).get("strip")
+
     # ── one tick ──
     def truth(self, k):
         """The bodies at tick K; a body's speed is its displacement since tick K-1 over dt (the states' `v` is the
