@@ -65,7 +65,13 @@ transport: {carrier: socket, budget: 1}
 composition carries `response: 3` from wc-member step 2 on: ρ ≥ 2 + budget (L18), and `response` is in the
 image hash, so the scenes and the sim share one image. The §5.4 handshake is the bridge's first line,
 `H image= plan= lock= process=bridge`, so the bridge is started with the three hashes and refuses a mismatch.
-The atoms travel as §5.3 messages (`M … from=bridge tick=<n>`, `+`/`-` lines, `.`); the BEHAVIOUR CLOCKS:
+The carrier is a PAIR of connections per direction pair: the bridge both listens and connects (the library's
+loopback facts, steps/step0-carrier-facts.md on the subject), so "server" above means the bridge's
+listening side only. The perception connection is SEPARATE and REQUIRED: a `P` line on the carrier's stream
+kills its reader silently. A world port left out of the plan's list never crosses and raises no error, while
+a name that is not a world port is refused: the list is kept in step with the composition by a test in
+wc-member (and a linker warning, the library's follow-up). The host sees a command under its RULE'S NAME, so wc's
+`detour(Z)` is a rule named `detour` or `detour_*` with Z bound. The atoms travel as §5.3 messages (`M … from=bridge tick=<n>`, `+`/`-` lines, `.`); the BEHAVIOUR CLOCKS:
 the bridge answers tick n when it receives tick n (the carrier's lockstep receive), Nav2 free underneath.
 Copy semantics (amendment 4): the bridge applies tick n's commands after its own tick n−1; the behaviour
 reads the bridge's message for tick n at its tick n+1. L18 bounds the transport's latency plan-wide; the
