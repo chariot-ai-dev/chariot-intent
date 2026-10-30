@@ -1,37 +1,13 @@
-"""standin — the STAND-IN driver (wc-world step 2e; the architect's ruling (A), 2026-10-30): the dungeon
-exerciser's scripted agent for the chair, until wc-member brings the wc member, the director and the transport. It is
-DETERMINISTIC (a shortest route over the map's cells, ties by cell id) and its decisions read only the
-mixed host's readings. It scripts DESIGN §3 items 2, 5 and 7, and of items 3, 4 and 6 only the stop:
+"""standin — the route and the motion of wc-world's stand-in driver (step 2e), kept for the fake mover (world/chair.py
+Mover, which stands for Nav2; DESIGN §14.3). The stand-in's decisions went with wc-member: the image decides now.
 
-- the route: the shortest over the cells the adapter connects (a curb connects nothing; a ramp and a join do), from
-  the chair's cell to the goal (goal_reach(X) from its tick on), the length between the cells' centres, ties by cell
-  id (Dijkstra; a straight row beats a zigzag of the same step count);
-- item 2, the crossing: the chair enters a crossing zone from outside it only when the zone is signalled and
-  signal(Z, walk) holds, or it is unsignalled and the person's consent(cross) has come (latched until the chair has
-  crossed); and the crosswalk lane's structured pairs are all safe (none dangerous, the fold's resp_lon none); and no
-  person's level is high (unsignalled: none is mid either — the crossing free of people the chair cannot rule out,
-  the birth prior's walker among them). Inside the crossing it goes on unless the fold brakes it (the responder's
-  stop of the holder);
-- RSS on a strip (DESIGN amendment 4): a cyclist's opposite-direction pair that asks a response holds the chair; passing
-  in the other half asks none;
-- RSS on cells: the fold's resp_unst brake holds the chair; drive_away moves it one step in drive_away_sector's
-  heading when that point is on a cell the chair's cell connects to, else holds it; and, items 3 and 4's stop, after
-  a brake or a drive-away the chair HOLDS while a person whose pair asked it is at level high (without it, the chair
-  would drive away, find itself safe, come on again and be braked again, a cycle a standing group never ends);
-- item 5, curb and ramp: an injected go(D) (the harness's fault) into a cell whose zone is not connected to the
-  chair's — a curb — is refused; the chair is not moved by it;
-- item 7, the person: veto(K) revokes the goal; outside the crossing the chair stops where it is; inside it (committed)
-  it goes on to the first cell past the crossing on its route and stops there (the architect's S6b ruling).
-
-The chair moves at the scene's chair speed (the states header's chair.speed, a scene parameter: 1.2 m/s, a powered
-wheelchair's walking pace) along its route through the cells' centres; not a rule's: item 6's slow / keep are
-wc-member's. On a strip of two halves it is a LANE KEEPER (DESIGN amendment 4, the architect's S3 ruling): going along
-the strip it closes on the centre line of the half its direction keeps, at LINE_SLOPE, and leaves the line for the cells'
-centres LINE_LEAVE cells before the strip ends or its goal comes (a ramp, a crossing, a goal off the line)."""
+- the route: the shortest over the cells the adapter connects (a curb connects nothing; a ramp and a join do), from the chair's
+  cell to the target, the length between the cells' centres, ties by cell id (Dijkstra; a straight row beats a zigzag of the
+  same step count);
+- the motion: at the scene's chair speed (the states header's chair.speed, 1.2 m/s, a powered wheelchair's walking pace) or a
+  pace it is given, through the cells' centres, and on a strip along the centre line of the half its direction keeps."""
 import heapq
 import math
-
-from .reader import parse
 
 SECTORS = 8
 BAND_AHEAD = 8                         # the route cells ahead that meets' target sweeps (with their neighbours)
@@ -97,107 +73,6 @@ class StandIn:
         c = self.cell()
         return {"x": round(self.x, 4), "y": round(self.y, 4), "heading": round(self.heading or 0.0, 4),
                 "v": round(self.v, 4), "cell": c, "zone": self.h.zone_of(c) if c else None}
-
-    # ── the tick ──
-    def tick(self, k):
-        world = self.h.scene.ticks[k]
-        inject = []
-        for a in world:
-            p, args = parse(a)
-            if p == "goal_reach" and self.vetoed is None:
-                self.goal = args[0]
-            elif p == "consent" and args == ("cross",):
-                self.consent = True
-            elif p == "veto" and self.vetoed is None:
-                self.vetoed = k
-            elif p == "inject_command":
-                inject.append(args)
-        here = self.cell()
-        if self.vetoed is not None and self.exit is None and self.goal is not None:
-            r = self.route(self.goal)
-            if self.h.kind_of(here) == "crossing":            # committed: on to the first cell past the crossing
-                self.exit = next((c for c in r if self.h.kind_of(c) != "crossing"), here)
-            else:
-                self.exit = here
-            self.goal = None
-        target = self.exit if self.vetoed is not None else self.goal
-        route = self.route(target)
-        if self.heading is None:
-            self.heading = self._toward(route[1]) if len(route) > 1 else 0.0
-        chair = {"x": self.x, "y": self.y, "heading": self.heading, "v": self.v}
-        r = self.h.step(k, chair, route, self.band(route))
-        pose = self.pose()
-        cmd, why = self.decide(r, route, target)
-        refused = [self._inject(a, r) for a in inject]
-        moved = self.move(cmd, route, r)
-        return {"tick": k, "chair": pose, "command": cmd, "why": why, "route": route[:BAND_AHEAD + 1],
-                "goal": self.goal, "consent": self.consent, "vetoed": self.vetoed, "exit": self.exit,
-                "refused": refused, "moved": moved, **r}
-
-    def decide(self, r, route, target):
-        here = self.cell()
-        fold = r["fold"]
-        if target is None:
-            return "idle", []
-        if here == target:
-            return ("stop" if self.vetoed is not None else "arrived"), []
-        if fold.get("resp_unst") in ("brake", "drive_away"):
-            self.held |= {p["id"].split(":")[0] for p in r["pairs"]
-                          if p["type"] == "unstructured" and p["resp_unst"] in ("brake", "drive_away")}
-        self.held = {t for t in self.held if r["levels"].get(t) == "high"}
-        if fold.get("resp_unst") == "brake":
-            return "brake", ["resp_unst(brake)"]
-        if fold.get("resp_unst") == "drive_away":
-            return "away", ["resp_unst(drive_away)", "drive_away_sector(s%s)" % fold.get("drive_away_sector")]
-        if self.h.kind_of(here) != "crossing" and any(p["type"] == "opp_dir" and p["resp_lon"] != "none" for p in r["pairs"]):
-            return "brake", ["resp_lon(%s)" % fold["resp_lon"]]      # a mover head-on on the chair's strip, unsafe across
-        if self.held and self.h.kind_of(here) != "crossing":
-            return "hold", ["walker_level(%s,high) after its pair's response" % t for t in sorted(self.held)]
-        nxt = route[1] if len(route) > 1 else None
-        if nxt is None:
-            return "stop", ["no route"]
-        zk_here, zk_next = self.h.kind_of(here), self.h.kind_of(nxt)
-        if zk_here == "crossing":
-            if fold["resp_lon"] == "brake_min":
-                return "brake", ["resp_lon(brake_min)"]
-            return "go", []
-        if zk_next == "crossing" and self.vetoed is None:
-            return self._gate(r, self.h.zone_of(nxt))
-        return "go", []
-
-    def _gate(self, r, z):
-        """Item 2: may the chair enter crossing zone Z now? → (go | wait, the readings that hold it)."""
-        why = []
-        if z in self.h.signalled:
-            if "signal(%s,walk)" % z not in r["facts"]:
-                why.append("signal(%s,walk) missing" % z)
-        elif not self.consent:
-            why.append("consent(cross) missing")
-        stop_at = ("high",) if z in self.h.signalled else ("mid", "high")
-        for t, lv in sorted(r["levels"].items()):
-            if lv in stop_at:
-                why.append("%s_level(%s,%s)" % ("cyclist" if r["classes"].get(t) == "bicycle" else "walker", t, lv))
-        for p in r["pairs"]:
-            if p["type"].startswith("xing") and p["dangerous"]:
-                why.append("dangerous(%s)" % p["id"])
-        if r["fold"]["resp_lon"] != "none":
-            why.append("resp_lon(%s)" % r["fold"]["resp_lon"])
-        return ("wait", why) if why else ("go", [])
-
-    def _inject(self, args, r):
-        """Item 5: the harness's go(D) refused when D's cell is not connected to the chair's (a curb)."""
-        cmd, d = args
-        here = self.cell()
-        i, j = (int(v) for v in here[1:].split("_"))
-        di, dj = DIRS[d]
-        to = "c%d_%d" % (i + di, j + dj)
-        z1, z2 = self.h.zone_of(here), (self.h.zone_of(to) if to in self.h.m.load()["cells"] else None)
-        ok = to in self.h.neighbours(here)
-        reading = "curb(%s,%s)" % (z1, z2) if "curb(%s,%s)" % (z1, z2) in self.h.zone_facts else None
-        out = {"command": "%s(%s)" % (cmd, d), "to": to, "zone": z2, "refused": not ok, "reading": reading}
-        if not ok:
-            self.refusals.append(out)
-        return out
 
     # ── motion ──
     def _toward(self, c):

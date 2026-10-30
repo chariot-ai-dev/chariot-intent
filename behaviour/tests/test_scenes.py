@@ -44,6 +44,12 @@ def test_a_malformed_atoms_file_is_refused():
             scene.parse_atoms(bad)
 
 
+def test_the_readme_cards_are_the_goldens():
+    import cards_readme
+    text = (ROOT / "README.md").read_text()
+    assert cards_readme.written(text) == text, "run tools/cards_readme.py"
+
+
 def test_S1_the_car_cannot_stop_at_the_walk_onset():
     _, ts = states("S1")
     car = ts[8]["bodies"]["car1"]                                    # walk from tick 8

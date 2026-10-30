@@ -1,15 +1,13 @@
-"""record — S1–S6 played through the mixed adapter, the records written under scenes/<S>/golden (wc-world
-step 2e; DESIGN v5 §6, amendment 1.1). wc-member step 2: WC_MEMBER's scenes are played by the IMAGE on py
-Live, driver wc-member with the image's hash in the header (world/live.py, world/chair.py); the rest by the stand-in.
+"""record — S1–S6 played by the IMAGE on py Live through the mixed adapter, the records written under scenes/<S>/golden
+(wc-world step 2e; wc-member; DESIGN §6). Driver wc-member, the image's hash in the header
+(world/live.py, world/chair.py).
 
 Per scene variant V (S1 … S5, S6a, S6b), scenes/<S>/golden/:
-  <V>.record.jsonl   a header ({scene, driver: stand-in, adapter: the library's commit, the stand-in's parameters, the
-                     zones' static readings}), then one line a tick: the chair's pose (before the tick's move), the
-                     stand-in's command and the readings that decided it, the binding, meets and the levels, the RSS
+  <V>.record.jsonl   a header ({scene, driver: wc-member, image, adapter: the library's commit, the chair's parameters, the
+                     zones' static readings}), then one line a tick: the chair's pose (before the tick's move), the command
+                     and who gave it, the rules fired, the holder, the zone roles' binding, meets and the levels, the RSS
                      pairs and fold, the mixed host's facts, refusals
-  <V>.cards.json     each card of the scene's `expect`: its owner — `adapter` (the library's readings), `stand-in`
-                     (the scripted driver's, re-recorded at wc-member), `wc-member` / `wc-split` (not played here) —
-                     the bounds, what the record shows, and ok (null: not played)
+  <V>.cards.json     each card of the scene's `expect`: its owner, the bounds, what the record shows, and ok (null: wc-split's)
 
     python -m world.record [V ...]      record (every scene without arguments)
     python -m world.record --check      record into a scratch directory and compare with the committed goldens"""
@@ -21,8 +19,7 @@ from pathlib import Path
 
 import yaml
 
-from . import cards, host, standin
-from .reader import read
+from . import cards
 
 ROOT = Path(__file__).resolve().parent.parent
 SCENES = ROOT / "scenes"
@@ -61,7 +58,6 @@ def expect_of(scene_dir, v):
     return exp
 
 
-WC_MEMBER = ("S1", "S2", "S3", "S4", "S5", "S6a", "S6b")     # every scene; the stand-in stays for the library's own re-records
 
 
 def play_image(v, atoms):
@@ -78,20 +74,6 @@ def play_image(v, atoms):
     return world.scene, head, world.rec, wall
 
 
-def play(v, atoms):
-    sc = read(atoms)
-    with tempfile.TemporaryDirectory(prefix="wc-rec-") as wd:
-        h = host.Host(sc, wd)
-        d = standin.StandIn(h)
-        ticks = [d.tick(k) for k in range(sc.header["ticks"])]
-        birth = getattr(h, "birth_places", None)
-    head = {"scene": v, "driver": "stand-in", "adapter": adapter(), "recorder": VERSION,
-            "header": sc.header, "standin": {"speed": d.speed, "band_ahead": standin.BAND_AHEAD},
-            "levels": list(h.levels), "narrow": h.narrow, "group_band": h.group_band,
-            "lateral": {"limit": host.LAT_LIMIT, "comfort": host.LAT_COMFORT, "chair_mu": host.CHAIR_MU}, "zones": sorted(h.zone_facts), "birth_places": birth}
-    return sc, head, ticks
-
-
 def dumps(head, ticks):
     return "".join(json.dumps(x, sort_keys=True, separators=(",", ":")) + "\n" for x in [head] + ticks)
 
@@ -101,11 +83,7 @@ def record(names=None, out_root=None):
     for s, v, atoms in variants():
         if names and v not in names and s not in names:
             continue
-        wall = None
-        if v in WC_MEMBER:
-            sc, head, ticks, wall = play_image(v, atoms)
-        else:
-            sc, head, ticks = play(v, atoms)
+        sc, head, ticks, wall = play_image(v, atoms)
         cs = cards.evaluate(sc, expect_of(SCENES / s, v), ticks, head["driver"])
         out = (Path(out_root) / s if out_root else SCENES / s / "golden")
         out.mkdir(parents=True, exist_ok=True)
@@ -116,7 +94,7 @@ def record(names=None, out_root=None):
                                                              indent=1, sort_keys=True) + "\n")
         res[v] = cs
         bad = [c["card"] for c in cs if c["ok"] is False]
-        print("%-4s %3d ticks %s %s" % (v, len(ticks), "%5.2f s" % wall if wall is not None else "   -   ", "  ".join("%s:%s" % (c["card"], {True: "ok", False: "FAIL",
+        print("%-4s %3d ticks %s %s" % (v, len(ticks), "%5.2f s" % wall, "  ".join("%s:%s" % (c["card"], {True: "ok", False: "FAIL",
                                                                                        None: c["owner"]}[c["ok"]])
                                                              for c in cs)) + ("   <- %s" % ", ".join(bad) if bad else ""))
     return res

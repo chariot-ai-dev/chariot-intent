@@ -1,7 +1,8 @@
-"""The recorder (wc-world step 2e): the goldens are what the stand-in and the mixed adapter make of the
-committed renders, byte for byte; the adapter's and the stand-in's cards hold their bounds. Skipped where the
-semantic-world library is not installed (step 3 pins it in CI)."""
+"""The recorder (wc-world step 2e, wc-member): the goldens are what the image and the mixed adapter make
+of the committed renders, byte for byte; the cards hold their bounds. Skipped where the semantic-world library, the toolchain
+or road's domains are missing (CI pins them)."""
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -9,6 +10,9 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip("semantic_world.mixed")
+pytest.importorskip("metis_agent.service")
+if not os.environ.get("WC_ROAD_DOMAINS"):
+    pytest.skip("no WC_ROAD_DOMAINS", allow_module_level=True)
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -38,12 +42,10 @@ def test_every_golden_says_its_driver_and_its_adapter():
         head = json.loads((ROOT / "scenes" / s / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[0])
         assert head["adapter"].startswith("metis-worlds@"), v
         cards = json.loads((ROOT / "scenes" / s / "golden" / ("%s.cards.json" % v)).read_text())["cards"]
-        if v in record.WC_MEMBER:
-            assert head["driver"] == "wc-member" and len(head["image"]) == 12, v
-            assert all(c["ok"] is not None for c in cards if c["owner"] != "wc-split"), v
-        else:
-            assert head["driver"] == "stand-in", v
-            assert all(c["ok"] is None for c in cards if c["owner"] in ("wc-member", "wc-split")), v
+        assert head["driver"] == "wc-member" and len(head["image"]) == 12, v
+        assert (ROOT / "domains" / "image.golden").read_text().strip() == head["image"], v
+        assert all(c["ok"] is not None for c in cards if c["owner"] != "wc-split"), v
+        assert all(c["ok"] is True for c in cards if c["ok"] is not None), (v, [c["card"] for c in cards if not c["ok"]])
 
 
 def test_s4_reads_the_group_on_its_narrow_path():

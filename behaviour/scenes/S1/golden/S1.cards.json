@@ -47,11 +47,13 @@
     ],
     "rows": [
      {
-      "ok": false,
+      "ok": true,
+      "requested": 0,
       "row": {
-       "by_tick": 10,
+       "granted_after": "responder",
        "holder": "wc",
-       "why": "walk at 8: wc requests and is granted"
+       "requested_by": 10,
+       "why": "wc requests at the edge; the fold asks a brake from tick 0, so the responder holds first by priority (DESIGN \u00a716.3)"
       },
       "spans": [
        [
@@ -99,9 +101,10 @@
    "card": "tickets",
    "expect": [
     {
-     "by_tick": 10,
+     "granted_after": "responder",
      "holder": "wc",
-     "why": "walk at 8: wc requests and is granted"
+     "requested_by": 10,
+     "why": "wc requests at the edge; the fold asks a brake from tick 0, so the responder holds first by priority (DESIGN \u00a716.3)"
     },
     {
      "holder": "responder",
@@ -117,7 +120,7 @@
      "why": "car1's rear has left the crosswalk (s 68.5 at about tick 12): wc resumes"
     }
    ],
-   "ok": false,
+   "ok": true,
    "owner": "wc-member"
   },
   {
@@ -147,6 +150,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "0ad7c7765e3a",
+ "image": "31ce2befd304",
  "scene": "S1"
 }

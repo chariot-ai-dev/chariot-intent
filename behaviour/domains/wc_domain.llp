@@ -5,7 +5,8 @@
 %   the crossing (§3.2, §13)  entered only by a commit. Signalled: walk, every crosswalk pair safe, no walker at high.
 %                             Unsignalled: the person's consent, every pair safe, no cyclist about, no walker at mid or
 %                             high. Once on it the chair goes on; only the responder's preemption stops it.
-%   people (§3.3, §3.6)       slow while a person is in the near band or the path is narrow; yield to a walker at high.
+%   people (§3.3, §3.6)       slow while a person is in the near band or the path is narrow, on a crossing too (§16.1);
+%                             yield to a walker at high.
 %   the blocked lane (§14.1)  a group ahead on a narrow path: wait a bounded time, then ask the host for a detour.
 %   curb and ramp (§3.5)      the gate: a `go` asked into a curb is refused, even with the controls held.
 % The veto is the director's (§14.4): it reaches wc as the stop's cancel. The crossing is a COMMITTED ACTION (spec/15
@@ -31,6 +32,7 @@ pred walker_top(level) : wc.           % the highest walker level over the bound
 pred cyclists_clear : wc.              % no cyclist at mid or high
 pred slow_for(cause) : wc.             % a reason to go slowly here
 pred at_ease : wc.                     % … none
+pred person_clear : wc.                % no person in the near band (narrow or not)
 pred walker_close : wc.                % a walker at high in the near band ahead, and off any crossing
 pred walker_gone : wc.                 % … none
 pred group_ahead : wc.                 % a group on the narrow path ahead, within the wait distance
@@ -121,7 +123,9 @@ stage fallback {
   %% I go on over the crossing.
   go_crossing [dyn] : $commit * left -o ().
   %% I go on over the crossing.
-  go_on_crossing [dyn] : $on_crossing * left -o ().
+  go_on_crossing [dyn] : $on_crossing * $person_clear * left -o ().
+  %% I go on over the crossing, slowly: a person is near (§16.1).
+  slow_on_crossing [dyn] : $on_crossing * $slow_for(person) * left -o ().
   %% I go slowly ({C}).
   slow [dyn] : $slowing * $slow_for(C) * left -o ().
   %% I yield to the walker.

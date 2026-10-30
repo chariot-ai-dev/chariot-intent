@@ -32,7 +32,7 @@ OBJ_ROLES = ("lead", "follower", "leadleft", "followleft", "leadright", "followr
              "vru3")
 RANK = {"low": 0, "mid": 1, "high": 2}
 GO = {"accel": "go", "keep_limit": "go", "keep_gap": "go", "keep_lead": "go",
-      "go_crossing": "go", "go_to_edge": "go", "go_on_crossing": "go", "slow": "slow", "go": "slow"}
+      "go_crossing": "go", "go_to_edge": "go", "go_on_crossing": "go", "slow": "slow", "slow_on_crossing": "slow", "go": "slow"}
 HOLD = {"brake_lon": "brake", "brake_follow": "hold", "yield_zone": "hold", "yield_walker": "hold", "yield_merge": "hold",
         "wait_crossing": "wait", "wait_group": "wait", "stop_lat_left": "hold", "stop_lat_right": "hold"}
 COMMIT = ("commit_signalled", "commit_unsignalled")
@@ -231,6 +231,8 @@ class Chair:
         crossing = here is not None and kind(here) == "crossing"
         if near:
             out["slow_for(person)"] = 1
+        else:
+            out["person_clear"] = 1
         if narrow:
             out["slow_for(narrow)"] = 1
         if not near and not narrow:
@@ -358,7 +360,7 @@ class Chair:
                          "rule": rule,
                          "fired": self.fired, "route": self.route[:standin.BAND_AHEAD + 1], "goal": self.goal,
                          "consent": self.consent, "vetoed": self.vetoed, "exit": self.exit, "refused": self.refused,
-                         "detours": list(self.detours), "moved": bool(self.moved), "holder": self.holder(),
+                         "detours": list(self.detours), "moved": bool(self.moved), "roles": self.zones, "holder": self.holder(),
                          "read": sorted(a for a in self.facts if not a.startswith(("type(", "safe_", "resp", "settled"))),
                          **self.r})
 

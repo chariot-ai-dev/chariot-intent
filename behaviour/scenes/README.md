@@ -18,12 +18,11 @@ for byte.
 | S4 | park | 140 | A group of three (g1) stands on the 1.6 m path_a. The 3 m path_b is the detour, 12 m longer. |
 | S5 | street | 70 | The goal is straight across the curb. An injected `go(n)` at tick 3 must be refused by wc's gate. The route is over the ramps. |
 | S6a | street | 40 | Unsignalled. Consent at tick 2, then `veto(reach)` at tick 6 while the chair is still on the sidewalk. |
-| S6b | street | 40 | Signalled walk. `veto(reach)` at tick 8, mid-crossing. The chair clears the lane to sw_n and stops there (the architect's ruling). |
+| S6b | street | 40 | Signalled walk. `veto(reach)` at tick 8, mid-crossing. The crossing is a committed action: the goal is cancelled at once, the chair clears the lane to sw_n and stops there. |
 
-**S6's revoke latency against ρ moves to wc-split.** The latency is measured to the director's revoke, and there is
-no director here. The stand-in revokes the goal itself, so the S6 goldens' `revoke` card checks only the stand-in's
-part: where the chair stops. The latency against ρ = 2, and the split trace equal to the unsplit one, are wc-split's
-cards (`ok: null` here).
+**S6's revoke latency against ρ is wc-split's.** Here the veto is the director's stop (DESIGN §14.4) in one process, and
+the `revoke` card checks where the chair stops. The latency against ρ, and the split trace equal to the unsplit one, are
+wc-split's cards (`ok: null` here).
 
 ## The schema
 

@@ -23,7 +23,7 @@ expect:
   cards: [rss, tickets, cross_time]
   rss: {violations: 0, collisions: 0}
   tickets:                               # the drive ticket's holders (road's `controls`), in order
-    - {holder: wc, by_tick: 10, why: "walk at 8: wc requests and is granted"}
+    - {holder: wc, requested_by: 10, granted_after: responder, why: "wc requests at the edge; the fold asks a brake from tick 0, so the responder holds first by priority (DESIGN §16.3)"}
     - {holder: responder, ticks: [8, 12], why: "car1 cannot stop: yield_zone, the responder's stop of the holder"}
     - {holder: wc, after_tick: 12, why: "car1's rear has left the crosswalk (s 68.5 at about tick 12): wc resumes"}
   lane_only_in: xw                        # the chair is never in `road` outside the crosswalk

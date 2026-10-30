@@ -106,7 +106,13 @@ def _ticket_row(row, spans, ticks):
         return {"row": row, "ticks": [hit[0], hit[-1]] if hit else None, "ok": bool(hit)}
     mine = [s for s in spans if s[0] == row["holder"]]
     res = {"row": row, "spans": mine}
-    if "by_tick" in row:
+    if "requested_by" in row:
+        asked = first(ticks, lambda t: any(f[0] == row["holder"] and f[1].startswith("to_") for f in t["fired"]))
+        before = [s for s in spans if s[0] == row["granted_after"]]
+        res["requested"] = asked
+        res["ok"] = asked is not None and asked <= row["requested_by"] and bool(before) and bool(mine) and \
+            mine[0][1] > before[0][2]
+    elif "by_tick" in row:
         res["ok"] = any(s[1] <= row["by_tick"] for s in mine)
     elif "ticks" in row:
         a, b = row["ticks"]

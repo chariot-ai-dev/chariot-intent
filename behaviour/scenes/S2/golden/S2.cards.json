@@ -93,8 +93,8 @@
     "responses": {
      "resp_unst:continue": [
       21,
-      33,
-      13
+      34,
+      14
      ]
     },
     "situations": [
@@ -112,6 +112,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "0ad7c7765e3a",
+ "image": "31ce2befd304",
  "scene": "S2"
 }
