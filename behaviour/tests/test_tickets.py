@@ -128,6 +128,14 @@ def test_the_way_held_at_the_edge_wc_holds():
     assert fired(rec, "wc:wait_crossing")[:3] == [8, 9, 10] and not fired(rec, "wc:wait_way")
 
 
+def test_a_walk_with_no_time_left_is_not_committed_on():
+    """The commit is atomic, so it is checked first: at the edge, walk, the pairs safe, and no can_clear: wc waits; with it, it commits."""
+    at = {"zone_kind(ahead,crossing)", "at_edge", "zone_signal(ahead,walk)", "pairs_safe", "walker_top(low)", "cyclists_clear"}
+    rec = play((4, set(), set()), (6, at, NOT_AHEAD), (4, at | {"can_clear(ahead)"}, NOT_AHEAD))
+    assert fired(rec, "wc:commit_signalled") == [10]
+    assert fired(rec, "wc:wait_crossing")[-1] == 9
+
+
 @pytest.mark.parametrize("named", [set(), {"blocked_by(vru1)"}], ids=["a_group", "a_blocker_named"])
 def test_navs_bounded_wait_ends_with_a_crossing_ahead(named):
     """A review, scripts E1 and E1b, on the readings' contract (a group holds the way): nav holds at a group, a crossing comes ahead, the

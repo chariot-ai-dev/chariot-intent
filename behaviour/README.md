@@ -53,7 +53,7 @@ The behaviour runs: S1–S6 are played by the linked image on py Live, in one pr
 stand-in's route and motion, standing for Nav2 (docs/MOTION.md); the person's atoms come from the scene file (the agent
 process is wc-split).
 
-**Image `chair v-4dc54fc98612`** (`domains/image.golden`; CI fails on a changed image and names the hash). It last moved for wc-nav step 3: wc asks for a crossing only with `way_free`, stops and releases on `way_held` short of the edge, and nav's yield is bounded; no scene moves. Before that, for wc-nav (DESIGN amendment 7): the people rules moved from wc to nav, and the director runs on the priority's closure, so the responder preempts nav and the planner directly; no chair's pose or command changed in S1–S6. Before that, for wc-motion (MOTION §7): the person's goal and stop reach the mover as `reach(dest)`, the crossing's gate as `commit(Z)`, wc reads the local planner's `blocked_by(R)`, `blocked(Z)` and `way_free`, and rules that are not commands no longer carry a command's name (`slowing_done`, nav's `slow_by`). The goal now takes one tick to reach the mover, so the chair's start is one tick later where a scene asks at tick 0; every bound still holds. The planner's image reading stands: no zone is ever ahead of the chair's planner, because the crossing is wc's, so the host always says `cross_settled`.
+**Image `chair v-2abeea34a821`** (`domains/image.golden`; CI fails on a changed image and names the hash). It last moved for wc-nav step 3: wc asks for a crossing only with `way_free`, stops and releases on `way_held` short of the edge, and commits on a walk only with the time to clear it; nav's yield is bounded; the chair slows on a ramp with time to spare. S5's `reached` moves from 70 to 73 and S6b stops 3 ticks later for the ramps; no other card number moved. Before that, for wc-nav (DESIGN amendment 7): the people rules moved from wc to nav, and the director runs on the priority's closure, so the responder preempts nav and the planner directly; no chair's pose or command changed in S1–S6. Before that, for wc-motion (MOTION §7): the person's goal and stop reach the mover as `reach(dest)`, the crossing's gate as `commit(Z)`, wc reads the local planner's `blocked_by(R)`, `blocked(Z)` and `way_free`, and rules that are not commands no longer carry a command's name (`slowing_done`, nav's `slow_by`). The goal now takes one tick to reach the mover, so the chair's start is one tick later where a scene asks at tick 0; every bound still holds. The planner's image reading stands: no zone is ever ahead of the chair's planner, because the crossing is wc's, so the host always says `cross_settled`.
 
 ## The cards
 
@@ -113,7 +113,7 @@ The route uses ramps only; a granted `go` into a curb is refused by wc's gate (D
 | S5 | refusal | `go(n)` at tick 3 by wc, on curb(sw_s,road), not moved | `go(n)` at tick 3 by wc, on curb(sw_s,road); its zone never entered | pass |
 | S5 | route | sw_s, xw, sw_n over ramp, ramp | sw_s, xw, sw_n over ramp, ramp | pass |
 | S5 | lane_only_in | in a lane only in xw | xw; no tick in a lane zone | pass |
-| S5 | reached | c44_11 by tick 70 | tick 69 | pass |
+| S5 | reached | c44_11 by tick 73 | tick 73 | pass |
 
 ### S7: park path, one person stops on it
 
@@ -141,14 +141,14 @@ The yield's bounded wait with no detour to offer; the chair stays held, the caus
 |---|---|---|---|---|
 | S6a | revoke | veto at 6: the chair stops on sw_s, never enters xw | stopped at tick 6, at c58_1 on sw_s; holders planner 1–3, wc 4–5, wc 7–8, planner 9–39 | pass |
 | S6a | split | the split trace equals the unsplit one | not played here: wc-split's | – |
-| S6b | revoke | veto at 8: the chair clears the lane to sw_n and stops there (§3.2: never stops mid-lane unless the responder stops it) | stopped at tick 16, at c61_10 on sw_n; holders planner 1–1, wc 2–16, planner 17–18 | pass |
+| S6b | revoke | veto at 8: the chair clears the lane to sw_n and stops there (§3.2: never stops mid-lane unless the responder stops it) | stopped at tick 19, at c61_10 on sw_n; holders planner 1–1, wc 2–19, planner 20–21 | pass |
 | S6b | split | the split trace equals the unsplit one | not played here: wc-split's | – |
 
 <!-- /cards -->
 
 Three things here are not what a real chair would show. The near band's distances are fitted to S3, and the `slow` pace and
-the chair's lateral dynamics are placeholders. `slow` on a ramp (DESIGN §16.1) is not built, because it would cost S1 its
-deadline. `nav` holds the controls where a people decision is taken off a crossing (S3, S4).
+the chair's lateral dynamics are placeholders. `slow` on a ramp (DESIGN §16.1) gives way to a walk deadline: S1 goes over
+its ramps at the cap. `nav` holds the controls where a people decision is taken off a crossing (S3, S4).
 
 ## Running
 

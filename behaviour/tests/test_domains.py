@@ -110,7 +110,7 @@ def test_a_world_reading_no_member_reads_is_a_reading_for_the_cards():
     comp = manifest(DOMAINS / "composition.yaml")
     read = set().union(*({a for a, d in manifest(DOMAINS / m / "domain.yaml")["shared"].items() if d == "world-private"} for m in comp["specialists"]))
     # the mover's: no rule reads them, the record and step 4's cards do (the architect on wc-motion step 3); the stop is the director's
-    assert set(comp["world"]["out"]) - read == {"arrived", "moving", "gives_way", "tick__stop", "can_clear", "on_ramp", "off_ramp"}
+    assert set(comp["world"]["out"]) - read == {"arrived", "moving", "gives_way", "tick__stop"}
 
 
 def test_the_chair_talks_to_the_mover_through_one_function():

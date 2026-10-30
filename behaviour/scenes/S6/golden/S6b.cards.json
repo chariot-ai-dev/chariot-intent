@@ -3,8 +3,8 @@
  "cards": [
   {
    "actual": {
-    "chair_latency": 8,
-    "chair_stop": 16,
+    "chair_latency": 11,
+    "chair_stop": 19,
     "director_revoke": "wc-split",
     "entered_crossing": 4,
     "holders": [
@@ -16,12 +16,12 @@
      [
       "wc",
       2,
-      16
+      19
      ],
      [
       "planner",
-      17,
-      18
+      20,
+      21
      ]
     ],
     "stopped_at": "c61_10",
@@ -52,6 +52,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "9c5e6bd1f6ae",
+ "image": "2abeea34a821",
  "scene": "S6b"
 }

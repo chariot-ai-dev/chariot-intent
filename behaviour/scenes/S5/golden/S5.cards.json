@@ -69,18 +69,19 @@
   },
   {
    "actual": {
-    "tick": 69
+    "tick": 73
    },
    "card": "reached",
    "expect": {
-    "by_tick": 70,
-    "cell": "c44_11"
+    "by_tick": 73,
+    "cell": "c44_11",
+    "why": "\u00a716.1: the chair slows on both ramps, 3 ticks over the two cells, with no deadline here; measured 73"
    },
    "ok": true,
    "owner": "wc-member"
   }
  ],
  "driver": "wc-member",
- "image": "9c5e6bd1f6ae",
+ "image": "2abeea34a821",
  "scene": "S5"
 }
