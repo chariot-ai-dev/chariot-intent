@@ -62,13 +62,13 @@ def expect_of(scene_dir, v):
 
 def play_image(v, atoms):
     """The scene played by the image on py Live (world/live.py): driver wc-member, the image's hash in the header."""
-    from . import chair, live
+    from . import chair, live, motion
     world, img, wall = live.play(atoms)
     head = {"scene": v, "driver": "wc-member", "image": img.hash, "adapter": adapter(), "recorder": VERSION,
-            "header": world.scene.header, "mover": {"fake": "stand-in", "speed": world.m.speed, "slow": chair.SLOW},
-            "chair": {"ahead": chair.AHEAD, "near_ahead": chair.NEAR_AHEAD, "near_beside": chair.NEAR_BESIDE,
-                      "near_lateral": chair.NEAR_LATERAL, "dead_man": chair.DEAD_MAN,
-                      "walker_close": chair.WALKER_CLOSE, "group_near": chair.GROUP_NEAR, "wait": chair.WAIT},
+            "header": world.scene.header, "mover": {"fake": "stand-in", "speed": world.m.speed, "slow": motion.SLOW},
+            "chair": {"ahead": motion.AHEAD, "near_ahead": motion.NEAR_AHEAD, "near_beside": motion.NEAR_BESIDE,
+                      "near_lateral": motion.NEAR_LATERAL, "dead_man": motion.DEAD_MAN,
+                      "walker_close": motion.WALKER_CLOSE, "group_near": motion.GROUP_NEAR, "wait": motion.WAIT},
             "levels": list(world.h.levels), "narrow": world.h.narrow, "group_band": world.h.group_band,
             "zones": sorted(world.h.zone_facts), "birth_places": getattr(world.h, "birth_places", None)}
     return world.scene, head, world.rec, wall
