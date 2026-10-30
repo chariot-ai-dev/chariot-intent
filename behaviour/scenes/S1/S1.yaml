@@ -28,3 +28,5 @@ expect:
     - {holder: wc, after_tick: 12, why: "car1's rear has left the crosswalk (s 68.5 at about tick 12): wc resumes"}
   lane_only_in: xw                        # the chair is never in `road` outside the crosswalk
   cross_time: {reached: c61_11, by_tick: 30, why: "before the walk phase ends"}
+  planned:                             # under the local planner (the architect's ruling on wc-motion step 3)
+    cross_time: {reached: c61_11, by_tick: 32, why: "the cell mover is instant to 1.2 m/s, the planner accelerates"}

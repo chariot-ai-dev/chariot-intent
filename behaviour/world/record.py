@@ -53,14 +53,16 @@ def adapter():
         return "metis-worlds@unknown"
 
 
-def expect_of(scene_dir, v):
+def expect_of(scene_dir, v, planned=False):
+    """A scene's bounds; PLANNED: with those its `expect.planned` restates for the run under the local planner."""
     s = yaml.safe_load((scene_dir / ("%s.yaml" % scene_dir.name)).read_text())
     exp = s.get("expect") or {}
     var = v[len(scene_dir.name):]
     if var:
         over = (s.get("variants") or {}).get(var) or {}
         exp = over.get("expect", exp)
-    return exp
+    restated = exp.get("planned") or {} if planned else {}
+    return {k: restated.get(k, b) for k, b in exp.items() if k != "planned"}
 
 
 
@@ -114,7 +116,7 @@ def record_planned(names=None, out_root=None):
         out = (Path(out_root) / s if out_root else SCENES / s / "golden") / "planned"
         out.mkdir(parents=True, exist_ok=True)
         (out / ("%s.motion.jsonl" % v)).write_text("".join(json.dumps(x, sort_keys=True, separators=(",", ":")) + "\n" for x in world.world.log))
-        scene = cards.evaluate(world.scene, expect_of(SCENES / s, v), world.rec, "wc-member")
+        scene = cards.evaluate(world.scene, expect_of(SCENES / s, v, planned=True), world.rec, "wc-member")
         mine = cards.motion_cards(world.world.log)
         (out / ("%s.cards.json" % v)).write_text(json.dumps({"scene": v, "image": img.hash, "motion": mine, "cards": scene}, indent=1, sort_keys=True) + "\n")
         print("%-4s planned %3d ticks %5.2f s %s" % (v, len(world.rec), wall, mine))

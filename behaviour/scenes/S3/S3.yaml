@@ -26,3 +26,7 @@ expect:
   # chair's speed (1.2 m/s, 0.6 m a tick) that is ceil(37.5 / 0.6) = 63 ticks of travel, plus the slow band [10, 20]
   # held at worst whole (11 ticks: the stand-in braked there on the disc, wc-member's slow loses less): by tick 74.
   reached: {cell: c80_0, by_tick: 74, travel_m: 37.5, band: [10, 20]}
+  planned:                             # under the local planner (the architect's ruling on wc-motion step 3)
+    speed:
+      - {never: slow, why: "the planner's line is y 0.5, the cell mover's 0.75: the bodies pass 1.1 m apart, and over 1 m a cyclist asks nothing (DESIGN amendment 4)"}
+      - {never: stop, why: "a cyclist passing on its own side is no reason to stop"}

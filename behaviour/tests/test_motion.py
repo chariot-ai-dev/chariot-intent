@@ -161,19 +161,25 @@ def test_s2_planned_waits_for_the_walker_as_the_cell_mover_does():
 # ── with the image above it ──
 needs_image = pytest.mark.skipif(not os.environ.get("WC_ROAD_DOMAINS"), reason="no WC_ROAD_DOMAINS")
 # The scenes' bounds that are the cell mover's, instant to 1.2 m/s, and how they fare on a chair that accelerates (MOTION §5).
-KNOWN = {"S1": {"cross_time"}, "S3": {"speed"}, "S5": {"reached"}, "S6a": set(), "S6b": set()}
-
-
 @needs_image
-@pytest.mark.parametrize("v", sorted(KNOWN))
-def test_the_scenes_cards_under_the_planner_fail_only_where_known(v):
+@pytest.mark.parametrize("v", ["S1", "S3", "S5", "S6a", "S6b"])
+def test_the_scenes_cards_hold_under_the_planner(v):
     pytest.importorskip("metis_agent.service")
     from world import cards, live, record
     w, _, _ = live.play(ROOT / "scenes" / v[:2] / ("%s.atoms" % v), planned=True)
-    cs = cards.evaluate(w.scene, record.expect_of(ROOT / "scenes" / v[:2], v), w.rec, "wc-member")
-    assert {c["card"] for c in cs if c["ok"] is False} == KNOWN[v]
+    cs = cards.evaluate(w.scene, record.expect_of(ROOT / "scenes" / v[:2], v, planned=True), w.rec, "wc-member")
+    assert [c["card"] for c in cs if c["ok"] is False] == []
     m = cards.motion_cards(w.world.log)
     assert m["collisions"] == 0 and m["freezes"] == []
+
+
+@needs_image
+def test_s3_asks_no_slow_because_the_bodies_pass_over_a_metre_apart():
+    pytest.importorskip("metis_agent.service")
+    from world import live
+    w, _, _ = live.play(ROOT / "scenes" / "S3" / "S3.atoms", planned=True)
+    apart = [abs(b["y"] - t["pose"]["y"]) - 0.35 - 0.3 for t in w.world.log for b in t["people"] if b["class"] == "bicycle"]
+    assert min(apart) > 1.0
 
 
 def _ports():

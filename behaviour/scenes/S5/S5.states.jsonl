@@ -1,4 +1,4 @@
-{"chair": {"length": 1.1, "speed": 1.2, "width": 0.7, "x": 44.5, "y": 2.5}, "dt": 0.5, "scene": "S5", "ticks": 70}
+{"chair": {"length": 1.1, "speed": 1.2, "width": 0.7, "x": 44.5, "y": 2.5}, "dt": 0.5, "scene": "S5", "ticks": 84}
 {"bodies": {}, "signals": {}, "t": 0.0, "tick": 0}
 {"bodies": {}, "signals": {}, "t": 0.5, "tick": 1}
 {"bodies": {}, "signals": {}, "t": 1.0, "tick": 2}
@@ -69,3 +69,17 @@
 {"bodies": {}, "signals": {}, "t": 33.5, "tick": 67}
 {"bodies": {}, "signals": {}, "t": 34.0, "tick": 68}
 {"bodies": {}, "signals": {}, "t": 34.5, "tick": 69}
+{"bodies": {}, "signals": {}, "t": 35.0, "tick": 70}
+{"bodies": {}, "signals": {}, "t": 35.5, "tick": 71}
+{"bodies": {}, "signals": {}, "t": 36.0, "tick": 72}
+{"bodies": {}, "signals": {}, "t": 36.5, "tick": 73}
+{"bodies": {}, "signals": {}, "t": 37.0, "tick": 74}
+{"bodies": {}, "signals": {}, "t": 37.5, "tick": 75}
+{"bodies": {}, "signals": {}, "t": 38.0, "tick": 76}
+{"bodies": {}, "signals": {}, "t": 38.5, "tick": 77}
+{"bodies": {}, "signals": {}, "t": 39.0, "tick": 78}
+{"bodies": {}, "signals": {}, "t": 39.5, "tick": 79}
+{"bodies": {}, "signals": {}, "t": 40.0, "tick": 80}
+{"bodies": {}, "signals": {}, "t": 40.5, "tick": 81}
+{"bodies": {}, "signals": {}, "t": 41.0, "tick": 82}
+{"bodies": {}, "signals": {}, "t": 41.5, "tick": 83}
