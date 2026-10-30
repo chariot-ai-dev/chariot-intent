@@ -1,5 +1,6 @@
-"""record — S1–S6 played through the mixed adapter with the stand-in driver, the records written under
-scenes/<S>/golden (wc-world step 2e; DESIGN v5 §6, amendment 1.1).
+"""record — S1–S6 played through the mixed adapter, the records written under scenes/<S>/golden (wc-world
+step 2e; DESIGN v5 §6, amendment 1.1). wc-member step 2: WC_MEMBER's scenes are played by the IMAGE on py
+Live, driver wc-member with the image's hash in the header (world/live.py, world/chair.py); the rest by the stand-in.
 
 Per scene variant V (S1 … S5, S6a, S6b), scenes/<S>/golden/:
   <V>.record.jsonl   a header ({scene, driver: stand-in, adapter: the library's commit, the stand-in's parameters, the
@@ -60,6 +61,23 @@ def expect_of(scene_dir, v):
     return exp
 
 
+WC_MEMBER = ("S1", "S2", "S3", "S4", "S5", "S6a", "S6b")     # every scene; the stand-in stays for the library's own re-records
+
+
+def play_image(v, atoms):
+    """The scene played by the image on py Live (world/live.py): driver wc-member, the image's hash in the header."""
+    from . import chair, live
+    world, img, wall = live.play(atoms)
+    head = {"scene": v, "driver": "wc-member", "image": img.hash, "adapter": adapter(), "recorder": VERSION,
+            "header": world.scene.header, "mover": {"fake": "stand-in", "speed": world.m.speed, "slow": chair.SLOW},
+            "chair": {"ahead": chair.AHEAD, "near_ahead": chair.NEAR_AHEAD, "near_beside": chair.NEAR_BESIDE,
+                      "near_lateral": chair.NEAR_LATERAL, "dead_man": chair.DEAD_MAN,
+                      "walker_close": chair.WALKER_CLOSE, "group_near": chair.GROUP_NEAR, "wait": chair.WAIT},
+            "levels": list(world.h.levels), "narrow": world.h.narrow, "group_band": world.h.group_band,
+            "zones": sorted(world.h.zone_facts), "birth_places": getattr(world.h, "birth_places", None)}
+    return world.scene, head, world.rec, wall
+
+
 def play(v, atoms):
     sc = read(atoms)
     with tempfile.TemporaryDirectory(prefix="wc-rec-") as wd:
@@ -83,17 +101,22 @@ def record(names=None, out_root=None):
     for s, v, atoms in variants():
         if names and v not in names and s not in names:
             continue
-        sc, head, ticks = play(v, atoms)
-        cs = cards.evaluate(sc, expect_of(SCENES / s, v), ticks)
+        wall = None
+        if v in WC_MEMBER:
+            sc, head, ticks, wall = play_image(v, atoms)
+        else:
+            sc, head, ticks = play(v, atoms)
+        cs = cards.evaluate(sc, expect_of(SCENES / s, v), ticks, head["driver"])
         out = (Path(out_root) / s if out_root else SCENES / s / "golden")
         out.mkdir(parents=True, exist_ok=True)
         (out / ("%s.record.jsonl" % v)).write_text(dumps(head, ticks))
-        (out / ("%s.cards.json" % v)).write_text(json.dumps({"scene": v, "driver": "stand-in",
+        (out / ("%s.cards.json" % v)).write_text(json.dumps({"scene": v, "driver": head["driver"],
+                                                              **({"image": head["image"]} if "image" in head else {}),
                                                               "adapter": head["adapter"], "cards": cs},
                                                              indent=1, sort_keys=True) + "\n")
         res[v] = cs
         bad = [c["card"] for c in cs if c["ok"] is False]
-        print("%-4s %3d ticks  %s" % (v, len(ticks), "  ".join("%s:%s" % (c["card"], {True: "ok", False: "FAIL",
+        print("%-4s %3d ticks %s %s" % (v, len(ticks), "%5.2f s" % wall if wall is not None else "   -   ", "  ".join("%s:%s" % (c["card"], {True: "ok", False: "FAIL",
                                                                                        None: c["owner"]}[c["ok"]])
                                                              for c in cs)) + ("   <- %s" % ", ".join(bad) if bad else ""))
     return res

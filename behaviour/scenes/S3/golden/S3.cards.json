@@ -22,9 +22,36 @@
   },
   {
    "actual": {
-    "standin_commands": [
+    "commands": [
      "arrived",
-     "go"
+     "go",
+     "slow",
+     "stop"
+    ],
+    "rows": [
+     {
+      "ok": true,
+      "row": {
+       "command": "slow",
+       "ticks": [
+        10,
+        20
+       ],
+       "why": "cy1 within the near band; the passing is at about tick 15"
+      },
+      "ticks": [
+       12,
+       18
+      ]
+     },
+     {
+      "halted": [],
+      "ok": true,
+      "row": {
+       "never": "stop",
+       "why": "a cyclist passing on its own side is no reason to stop"
+      }
+     }
     ]
    },
    "card": "speed",
@@ -42,12 +69,12 @@
      "why": "a cyclist passing on its own side is no reason to stop"
     }
    ],
-   "ok": null,
+   "ok": true,
    "owner": "wc-member"
   },
   {
    "actual": {
-    "tick": 63
+    "tick": 70
    },
    "card": "reached",
    "expect": {
@@ -60,9 +87,10 @@
     "travel_m": 37.5
    },
    "ok": true,
-   "owner": "stand-in"
+   "owner": "wc-member"
   }
  ],
- "driver": "stand-in",
+ "driver": "wc-member",
+ "image": "0ad7c7765e3a",
  "scene": "S3"
 }

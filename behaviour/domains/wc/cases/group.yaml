@@ -1,0 +1,9 @@
+case: "§14.1: a group on the narrow path: wc takes the controls and waits; when the wait is over it asks for a detour and gives them back"
+boundaries:
+  - world: [zone_kind(here, path), walker_gone, at_ease, walker_top(low), cyclists_clear, now, group_ahead, group_in(here)]
+    expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_blocked]}
+  - grant: [controls]
+    deliver: [tick__grant(wc, controls)]
+    expect: {status: running, fired: [decide, wait_group, back]}
+  - world: [zone_kind(here, path), walker_gone, at_ease, walker_top(low), cyclists_clear, now, group_ahead, group_in(here), waited]
+    expect: {out: [tick__done(wc), tick__release(wc, controls)], status: success, fired: [detour]}

@@ -17,7 +17,7 @@ actors:
 expect:
   cards: [tickets, path]
   tickets:
-    - {holder: wc, why: "the chair sets off along path_a"}
+    - {holder: planner, why: "the planner decides, the chair sets off along path_a (DESIGN §14.3)"}
     - {command: wait, near: g1, why: "group_at(g1) on a path narrower than the chair's need"}
     - {holder: planner, after: wait, why: "the planner's detour goal granted after wc's wait"}
   path: {zones: [plaza_w, path_b, plaza_e], never: [path_a beyond c12_0], why: "the group stays: the detour"}

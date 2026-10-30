@@ -1,0 +1,11 @@
+# wc — the wheelchair's own member (wc-member step 2; DESIGN §3, §13, §14). It reads the mixed host's readings
+# and holds road's controls while it acts. The levels' thresholds are the host's parameter (world/host.py LEVELS).
+display: the chair
+line: "the wheelchair's own rules: the crossing, people, a blocked path, the curb"
+voice: third
+program: wc.llp
+host: chair_host.py:make
+clock: {beats: 4, period: 1}
+shared: {zone_kind: world-private, unsignalled: world-private, zone_signal: world-private, consent: world-private, at_edge: world-private, short_of_edge: world-private, pairs_safe: world-private, walker_top: world-private, cyclists_clear: world-private, slow_for: world-private, at_ease: world-private, walker_close: world-private, walker_gone: world-private, group_ahead: world-private, waited: world-private, path_open: world-private, group_in: world-private, arrived: world-private, blocked: world-private, moving: world-private, asked_go: world-private, curb_dir: world-private, open_dir: world-private, now: world-private, tick__active: out, tick__done: out, tick__want: out, tick__release: out, tick__committed: out, tick__yield: out, tick__cancel: in, tick__grant: in, controls: resource}
+status: {success: [tick__done], failure: []}
+gating: program

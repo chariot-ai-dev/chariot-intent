@@ -6,11 +6,12 @@
     "entered_its_zone": [],
     "refusals": [
      {
+      "by": "wc",
       "command": "go(n)",
       "reading": "curb(sw_s,road)",
       "refused": true,
       "tick": 3,
-      "to": "c46_3",
+      "to": "c45_3",
       "zone": "road"
      }
     ]
@@ -24,7 +25,7 @@
     "tick": 3
    },
    "ok": true,
-   "owner": "stand-in"
+   "owner": "wc-member"
   },
   {
    "actual": {
@@ -52,7 +53,7 @@
     ]
    },
    "ok": true,
-   "owner": "stand-in"
+   "owner": "wc-member"
   },
   {
    "actual": {
@@ -64,11 +65,11 @@
    "card": "lane_only_in",
    "expect": "xw",
    "ok": true,
-   "owner": "stand-in"
+   "owner": "wc-member"
   },
   {
    "actual": {
-    "tick": 67
+    "tick": 69
    },
    "card": "reached",
    "expect": {
@@ -76,9 +77,10 @@
     "cell": "c44_11"
    },
    "ok": true,
-   "owner": "stand-in"
+   "owner": "wc-member"
   }
  ],
- "driver": "stand-in",
+ "driver": "wc-member",
+ "image": "0ad7c7765e3a",
  "scene": "S5"
 }

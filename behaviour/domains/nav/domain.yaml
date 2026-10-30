@@ -1,0 +1,10 @@
+# nav — the chair's free-space member (wc-member step 2; DESIGN §14.2): a copy of alfworld's room-tree nav, modified.
+program: nav.llp
+host: chair_host.py:make
+clock: {beats: 2, period: 1}
+display: the chair's nav
+line: "free-space motion among people: on a plaza, by a person near the chair"
+voice: third
+shared: {person_on_plaza: world-private, plaza_clear: world-private, now: world-private, tick__active: out, tick__done: out, tick__want: out, tick__release: out, tick__cancel: in, tick__grant: in, controls: resource}
+status: {success: [tick__done], failure: []}
+gating: program

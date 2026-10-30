@@ -57,6 +57,9 @@ class StandIn:
     def cell(self):
         return self.h.cell_at(self.x, self.y)
 
+    def neighbours(self, c):
+        return self.h.neighbours(c)
+
     def route(self, to):
         """The shortest cell route from the chair's cell to TO (the centres' distances), ties by cell id."""
         start = self.cell()
@@ -70,7 +73,7 @@ class StandIn:
             if dc > dist[c] + 1e-12:
                 continue
             cx, cy = self.h.xy(c)
-            for n in self.h.neighbours(c):
+            for n in self.neighbours(c):
                 nx, ny = self.h.xy(n)
                 dn = round(dc + math.hypot(nx - cx, ny - cy), 9)
                 if n not in dist or dn < dist[n] - 1e-12:
@@ -231,8 +234,8 @@ class StandIn:
         self.v = step / self.h.scene.dt
         return True
 
-    def move(self, cmd, route, r):
-        step = self.speed * self.h.scene.dt
+    def move(self, cmd, route, r, pace=None):
+        step = (pace or self.speed) * self.h.scene.dt
         if cmd == "go":
             keep = self._along_strip(route)
             if keep is not None:

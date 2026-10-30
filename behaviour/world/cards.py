@@ -7,6 +7,7 @@
   wc-member   the wc member's, the planner's or the responder's tickets and commands (tickets, speed, path): not
               played here (ok null); the record's facts are what they will read
   wc-split    the director's revoke and the transport (revoke latency, split): not played here (ok null)
+Played by the image (driver wc-member), every card but wc-split's is the wc member's and checked.
 
 A tick band [a, b] is checked with ±2 ticks at each end (the scenes' tolerance); `by_tick` is a deadline."""
 import math
@@ -84,14 +85,83 @@ def walker_level(t):
     return max(lv, key=RANK.get) if lv else "low"
 
 
-def evaluate(sc, expect, ticks):
+def holders(ticks):
+    """The controls' holders in order: [[member, first tick, last tick], ...]."""
+    out = []
+    for t in ticks:
+        h = t.get("holder")
+        if h is None:
+            continue
+        if out and out[-1][0] == h and out[-1][2] == t["tick"] - 1:
+            out[-1][2] = t["tick"]
+        else:
+            out.append([h, t["tick"], t["tick"]])
+    return out
+
+
+def _ticket_row(row, spans, ticks):
+    """One row of a `tickets` bound against the record (a tick band is checked with ±TOL)."""
+    if "command" in row:
+        hit = [t["tick"] for t in ticks if t["command"] == row["command"] and t["by"] == "wc"]
+        return {"row": row, "ticks": [hit[0], hit[-1]] if hit else None, "ok": bool(hit)}
+    mine = [s for s in spans if s[0] == row["holder"]]
+    res = {"row": row, "spans": mine}
+    if "by_tick" in row:
+        res["ok"] = any(s[1] <= row["by_tick"] for s in mine)
+    elif "ticks" in row:
+        a, b = row["ticks"]
+        res["ok"] = any(s[1] <= a + TOL and s[2] >= b - TOL and s[2] <= b + TOL for s in mine)
+    elif "after_tick" in row:
+        res["ok"] = any(s[1] > row["after_tick"] for s in mine)
+    elif row.get("after") == "wait":
+        last = [t["tick"] for t in ticks if t["command"] == "wait"]
+        res["ok"] = bool(last) and any(s[1] > last[-1] for s in mine)
+    else:
+        res["ok"] = bool(mine)
+    return res
+
+
+def _speed(bounds, ticks):
+    res, ok = [], True
+    for row in bounds:
+        if "command" in row:
+            hit = [t["tick"] for t in ticks if t["command"] == row["command"]]
+            a, b = row["ticks"]
+            good = bool(hit) and a - TOL <= hit[0] <= a + TOL and b - TOL <= hit[-1] <= b + TOL
+            res.append({"row": row, "ticks": [hit[0], hit[-1]] if hit else None, "ok": good})
+        else:
+            moving = [t["tick"] for t in ticks if t["moved"]]
+            halted = [t["tick"] for t in ticks if moving and moving[0] < t["tick"] < moving[-1] and not t["moved"]]
+            good = not halted
+            res.append({"row": row, "halted": halted, "ok": good})
+        ok = ok and good
+    return {"rows": res, "commands": sorted({t["command"] for t in ticks})}, ok
+
+
+def _path(bounds, ticks):
+    """The zones after the last time the chair was in the zone it gave up, against the bound's; `never` as cells."""
+    zs = zones(ticks)
+    never = bounds.get("never") or []
+    beyond = []
+    for n in never:
+        z, _, c = n.partition(" beyond ")
+        limit = int(c[1:].split("_")[0])
+        beyond += [t["tick"] for t in ticks if t["chair"]["zone"] == z and int(t["chair"]["cell"][1:].split("_")[0]) > limit]
+    want = bounds["zones"]
+    return {"zones": zs, "end": ticks[-1]["chair"]["cell"], "past_never": beyond}, zs[-len(want):] == want and not beyond
+
+
+def evaluate(sc, expect, ticks, driver="stand-in"):
     kind = {z: k for z, k in sc.of("zone_kind")}
     out = []
+    wc = driver == "wc-member"
 
     def card(name, bounds, actual, ok):
         owner, why = SCENE_OWNER.get((sc.name[:2], name), (OWNER.get(name, "wc-member"), None))
+        if wc:
+            owner, why = "wc-member" if owner in ("stand-in", "wc-member") else owner, None
         c = {"card": name, "owner": owner, "expect": bounds, "actual": actual,
-             "ok": None if owner in ("wc-member", "wc-split") else ok}
+             "ok": None if (owner == "wc-split" or (owner == "wc-member" and not wc)) else ok}
         if why:
             c["why"] = why
         out.append(c)
@@ -154,7 +224,10 @@ def evaluate(sc, expect, ticks):
                  zs == bounds["zones"] and links == bounds.get("links", links))
         elif name == "revoke":
             veto = first(ticks, lambda t: any(parse(a)[0] == "veto" for a in sc.ticks[t["tick"]]))
-            stop = first(ticks, lambda t: t["vetoed"] is not None and t["command"] in ("stop",))
+            if wc:
+                stop = first(ticks, lambda t: t["vetoed"] is not None and not t["moved"])
+            else:
+                stop = first(ticks, lambda t: t["vetoed"] is not None and t["command"] in ("stop",))
             last = ticks[-1]["chair"]
             entered = first(ticks, lambda t: kind.get(t["chair"]["zone"]) == "crossing")
             actual = {"veto": veto, "standin_stop": stop, "stopped_in": last["zone"], "stopped_at": last["cell"],
@@ -165,8 +238,20 @@ def evaluate(sc, expect, ticks):
                 ok = ok and (entered is None) and kind.get(last["zone"]) == "sidewalk"
             else:                                      # S6b: after the commit, it clears to the far sidewalk
                 ok = ok and kind.get(last["zone"]) == "sidewalk" and last["zone"] != ticks[0]["chair"]["zone"]
-            out.append({"card": name, "owner": "stand-in + wc-split", "expect": bounds, "actual": actual, "ok": ok,
-                        "not_played": "latency to the director's revoke (wc-split)"})
+            if wc:
+                actual["chair_stop"] = actual.pop("standin_stop")
+                actual["chair_latency"] = actual.pop("standin_latency")
+                actual["holders"] = holders(ticks)
+            out.append({"card": name, "owner": "wc-member + wc-split" if wc else "stand-in + wc-split", "expect": bounds,
+                        "actual": actual, "ok": ok, "not_played": "latency to the director's revoke (wc-split)"})
+        elif name == "tickets" and wc:
+            spans = holders(ticks)
+            rows = [_ticket_row(r, spans, ticks) for r in bounds]
+            card(name, bounds, {"holders": spans, "rows": rows}, all(r["ok"] for r in rows))
+        elif name == "speed" and wc:
+            card(name, bounds, *_speed(bounds, ticks))
+        elif name == "path" and wc:
+            card(name, bounds, *_path(bounds, ticks))
         else:
             actual = None
             if name == "path":

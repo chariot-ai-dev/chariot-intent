@@ -12,6 +12,11 @@ python -m world.record S2                 # one scene
 python -m world.record --check            # record into a scratch directory, compare with the goldens (exit 1 on a difference)
 ```
 
+## Running the image
+
+`python -m world.record` plays S1–S6 by the image; it needs `metis` and `metis_agent` importable, `metisc`, and
+`WC_ROAD_DOMAINS` at metis-worlds `road/domains` at the pin. `world/toolchain.pin` names the commits of all three.
+
 ## What it reads
 
 It reads step 1's renders as they are committed:
@@ -29,8 +34,10 @@ path's end. That changed no golden: the reader never used `v`.
 | part | what it does | whose |
 |---|---|---|
 | `host.py` | Builds the MixedMap from the renders: the cells, the zones and the links (join is the adapter's `open`), the vehicle lanes, and a crosswalk lane per crossing zone with its conflict zones. Each tick it senses (`mixed.perceive`, the parked car as a body), runs the cycle, the projection (vru roles), meets and the levels, and the RSS pairs, fold and facts. | the adapter's computation |
+| `chair.py` | The world the IMAGE drives (wc-member): the host's readings bound to the members' roles, the restrictor, and the MOVER, faked by the stand-in's route and motion. `Mover.interpret` is the whole boundary: one function that takes the image's own commands; the bridge takes its place in wc-motion (docs/MOTION.md). |
+| `mixed_host.py`, `live.py` | A member's host over that world, and the runner: a scene on py Live with no model, one scene tick a Live tick. | |
 | `standin.py` | The STAND-IN driver: DESIGN §3 items 2, 5 and 7 as a script, and of items 3, 4 and 6 only the stop. It is deterministic: a shortest route over the cells, ties by cell id. | the architect's ruling (A); replaced by the wc member at wc-member |
-| `cards.py` | Checks each scene's `expect` bounds against the record and names each card's owner. | |
+| `cards.py` | Checks each scene's `expect` bounds against the record and names each card's owner. Played by the image, every card but wc-split's is checked. | |
 | `record.py` | Plays each scene and writes the goldens. | |
 
 Parameters (each one is stated in its module):

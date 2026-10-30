@@ -27,7 +27,75 @@
    "owner": "adapter"
   },
   {
-   "actual": null,
+   "actual": {
+    "holders": [
+     [
+      "responder",
+      1,
+      13
+     ],
+     [
+      "wc",
+      14,
+      28
+     ],
+     [
+      "planner",
+      29,
+      30
+     ]
+    ],
+    "rows": [
+     {
+      "ok": false,
+      "row": {
+       "by_tick": 10,
+       "holder": "wc",
+       "why": "walk at 8: wc requests and is granted"
+      },
+      "spans": [
+       [
+        "wc",
+        14,
+        28
+       ]
+      ]
+     },
+     {
+      "ok": true,
+      "row": {
+       "holder": "responder",
+       "ticks": [
+        8,
+        12
+       ],
+       "why": "car1 cannot stop: yield_zone, the responder's stop of the holder"
+      },
+      "spans": [
+       [
+        "responder",
+        1,
+        13
+       ]
+      ]
+     },
+     {
+      "ok": true,
+      "row": {
+       "after_tick": 12,
+       "holder": "wc",
+       "why": "car1's rear has left the crosswalk (s 68.5 at about tick 12): wc resumes"
+      },
+      "spans": [
+       [
+        "wc",
+        14,
+        28
+       ]
+      ]
+     }
+    ]
+   },
    "card": "tickets",
    "expect": [
     {
@@ -49,7 +117,7 @@
      "why": "car1's rear has left the crosswalk (s 68.5 at about tick 12): wc resumes"
     }
    ],
-   "ok": null,
+   "ok": false,
    "owner": "wc-member"
   },
   {
@@ -62,11 +130,11 @@
    "card": "lane_only_in",
    "expect": "xw",
    "ok": true,
-   "owner": "stand-in"
+   "owner": "wc-member"
   },
   {
    "actual": {
-    "tick": 28
+    "tick": 30
    },
    "card": "cross_time",
    "expect": {
@@ -75,9 +143,10 @@
     "why": "before the walk phase ends"
    },
    "ok": true,
-   "owner": "stand-in"
+   "owner": "wc-member"
   }
  ],
- "driver": "stand-in",
+ "driver": "wc-member",
+ "image": "0ad7c7765e3a",
  "scene": "S1"
 }
