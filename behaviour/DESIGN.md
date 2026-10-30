@@ -263,9 +263,13 @@ The stand-in driver of wc-world step 2 scripted this rule; the `wc` member state
    half is laterally safe (lemma 4), so no longitudinal constraint, as two cars pass in adjacent lanes; the
    same half head-on is the opposite-direction rule and the responder's lateral response. A bike lane beside
    the sidewalk is an adjacent lane the chair never enters. Walkers stay unstructured (they keep no lane).
-   In a lane the chair is a lane keeper with its OWN vehicle class `wheelchair` (differential drive, 1.2 m/s,
-   small lateral dynamics: placeholders marked as such until the hardware project measures them), not
-   `pedestrian`. The halves come from the zone's width; a scene whose clearance is below lemma 4's need gets
+   In a lane the chair is a lane keeper with its OWN vehicle class `wheelchair` (differential drive, 1.2 m/s),
+   not `pedestrian`. The user's numbers (2026-10-30): a differential drive moves laterally only by turning, so
+   at this speed its lateral dynamics are the longitudinal ones and are NEGLECTED (lateral accel 0, the
+   margin μ small); RSS's 2.6 m lateral need is a car's. Chair to bicycle: 1 m is the comfortable margin,
+   0.5 m the acceptable limit. So the pair's lateral reading is a level: under 0.5 m dangerous (the
+   responder's lateral response), 0.5–1 m `slow` (the near band of §3 item 6), over 1 m nothing; the
+   cyclist's lane-keeping term plus μ is sized to the 0.5 m limit. The halves come from the zone's width; a scene whose clearance is below lemma 4's need gets
    RSS's honest answer, a brake, and its bound restates. A path narrower than two chairs is a one-lane
    bidirectional strip: `group_at` is a blocked lane, and wait-or-detour follows from lane capacity.
 2. **nav** (replaces §10 item 8): a COPY, committed in this repo and then modified, of the worlds catalog's
