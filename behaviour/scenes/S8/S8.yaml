@@ -1,0 +1,22 @@
+scene: S8
+title: sidewalk, one person stops on the only way
+exercises: the yield's bounded wait with no detour to offer; the chair stays held, the cause named, and goes on when the person goes (wc-nav step 3)
+net: street
+dt: 0.5
+ticks: 110
+chair: {at: [50.5, 2.5], width: 0.7, length: 1.1, speed: 1.2}
+person:
+  - {t: 0, atom: "goal_reach(c80_0)"}
+actors:
+  - id: w1
+    kind: walker
+    vclass: pedestrian
+    path: [[75.0, 0.75], [66.0, 0.75], [66.0, 2.25], [40.0, 2.25]]
+    script:
+      - {t: 0, v: 1.3, intent: cross}
+      - {at: 1, v: 0.0, intent: stay}
+      - {t: 60, v: 1.3, intent: leave}
+expect:
+  cards: [rss, reached]
+  rss: {violations: 0, collisions: 0}
+  reached: {cell: c80_0, by_tick: 110}

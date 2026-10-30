@@ -1,0 +1,22 @@
+scene: S7
+title: park path, one person stops on it
+exercises: the yield's bounded wait, then the standing walker a blocker by role and the detour (wc-nav step 3)
+net: park
+dt: 0.5
+ticks: 140
+chair: {at: [2.5, 0.5], width: 0.7, length: 1.1, speed: 1.2}        # in plaza_w, facing east
+person:
+  - {t: 0, atom: "goal_reach(c36_0)"}
+actors:
+  # walks west along path_a and stops on it, meeting the chair: 1.6 m leaves no way past
+  - id: w1
+    kind: walker
+    vclass: pedestrian
+    path: [[24.0, 0.5], [12.0, 0.5]]
+    script:
+      - {t: 0, v: 1.3, intent: cross}
+      - {at: 1, v: 0.0, intent: stay}
+expect:
+  cards: [path, reached]
+  path: {zones: [plaza_w, path_b, plaza_e], never: [path_a beyond c12_0], why: "the walker stays: the detour"}
+  reached: {cell: c36_0, by_tick: 140}

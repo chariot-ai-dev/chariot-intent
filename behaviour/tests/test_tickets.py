@@ -64,7 +64,7 @@ def play(*spans, atoms=ATOMS):
     """SPANS: (ticks, readings added, readings dropped). → the record's ticks, a line each: (holder, [fired rules, member:rule])."""
     ticks = [(add, drop) for n, add, drop in spans for _ in range(n)]
     world, _, _ = live.play(atoms, remote=lambda sc: Script(sc, ticks))
-    return [(t["holder"], ["%s:%s" % (f[0], f[1].split("[")[0]) for f in t["fired"] if f[1].split("[")[0] not in ("decide", "back", "again")])
+    return [(t["holder"], ["%s:%s" % (f[0], f[1].split("[")[0]) for f in t["fired"] if f[1].split("[")[0] not in ("decide", "back", "drop", "again")])
             for t in world.rec]
 
 
@@ -101,16 +101,79 @@ def test_a_crossing_ahead_takes_the_controls_from_a_yield_and_gives_them_back():
     assert fired(rec, "nav:yield_done") == [30]
 
 
-def test_short_of_the_edge_wc_goes_on_only_while_the_way_is_free():
-    """A hold, not silence: with no command the dead-man would let the chair go on for two ticks. The reading is the local planner's: a
-    walker close that it names takes way_free away; a walker close it has not named does not (the test above goes to the edge with one)."""
+HELD, FREE = {"way_held"}, {"way_free"}                      # exactly one of the two stands
+GROUP, OPEN, NOT_AHEAD = {"group_ahead", "group_in(ahead)"}, {"path_open"}, {"no_crossing_ahead"}
+
+
+def test_the_way_held_short_of_the_edge_wc_stops_and_gives_the_controls_back():
+    """A stop, not silence (with no command the dead-man lets the chair go on two ticks), and a release, so nav can yield or detour there.
+    wc asks again when the way is free."""
     rec = play((6, set(), set()),
-               (4, CROSSING, {"no_crossing_ahead"}),
-               (6, CROSSING | {"walker_close"}, {"no_crossing_ahead", "walker_gone", "way_free"}),
-               (4, CROSSING, {"no_crossing_ahead"}))
-    assert fired(rec, "wc:go_to_edge") == [8, 9] + [16, 17, 18, 19]
-    assert fired(rec, "wc:wait_crossing") == [10, 11, 12, 13, 14, 15]
-    assert not fired(rec, "wc:commit_unsignalled") and not fired(rec, "wc:commit_signalled")
+               (4, CROSSING, NOT_AHEAD),
+               (6, CROSSING | HELD, NOT_AHEAD | FREE),
+               (4, CROSSING, NOT_AHEAD))
+    assert fired(rec, "wc:to_crossing") == [6, 16]
+    assert fired(rec, "wc:go_to_edge")[:2] == [8, 9] and fired(rec, "wc:wait_way") == [10]
+    assert holders(rec) == ["planner", "wc", "planner", "wc"]
+    assert not [k for k in fired(rec, "wc:go_to_edge") if 10 <= k <= 16]
+
+
+def test_the_way_held_at_the_edge_wc_holds():
+    at = {"zone_kind(ahead,crossing)", "at_edge"}
+    rec = play((6, set(), set()),
+               (4, at, NOT_AHEAD),
+               (6, at | HELD, NOT_AHEAD | FREE),
+               (4, at, NOT_AHEAD))
+    assert holders(rec) == ["planner", "wc"]
+    assert fired(rec, "wc:wait_crossing")[:3] == [8, 9, 10] and not fired(rec, "wc:wait_way")
+
+
+def test_a_walk_with_no_time_left_is_not_committed_on():
+    """The commit is atomic, so it is checked first: at the edge, walk, the pairs safe, and no can_clear: wc waits; with it, it commits."""
+    at = {"zone_kind(ahead,crossing)", "at_edge", "zone_signal(ahead,walk)", "pairs_safe", "walker_top(low)", "cyclists_clear"}
+    rec = play((4, set(), set()), (6, at, NOT_AHEAD), (4, at | {"can_clear(ahead)"}, NOT_AHEAD))
+    assert fired(rec, "wc:commit_signalled") == [10]
+    assert fired(rec, "wc:wait_crossing")[-1] == 9
+
+
+@pytest.mark.parametrize("named", [set(), {"blocked_by(vru1)"}], ids=["a_group", "a_blocker_named"])
+def test_navs_bounded_wait_ends_with_a_crossing_ahead(named):
+    """A review, scripts E1 and E1b, on the readings' contract (a group holds the way): nav holds at a group, a crossing comes ahead, the
+    wait ends. wc does not take the controls, so the detour fires as it does with no crossing."""
+    rec = play((4, set(), set()),
+               (6, GROUP | HELD, OPEN | FREE),
+               (6, GROUP | HELD | CROSSING | named, OPEN | FREE | NOT_AHEAD),
+               (20, GROUP | HELD | CROSSING | named | {"waited"}, OPEN | FREE | NOT_AHEAD))
+    assert fired(rec, "nav:detour") == [16] and not fired(rec, "wc:to_crossing")
+    assert holders(rec) == ["planner", "nav", "planner"]
+
+
+def test_a_group_before_the_edge_takes_wc_off_the_approach_and_nav_detours():
+    """A review, script E2: wc is going to the edge and a group appears between it and the edge. wc stops and releases; nav waits and detours."""
+    rec = play((4, set(), set()),
+               (4, CROSSING, NOT_AHEAD),
+               (24, GROUP | HELD | CROSSING | {"waited"}, OPEN | FREE | NOT_AHEAD))
+    assert fired(rec, "wc:wait_way") == [8] and fired(rec, "nav:detour") == [10]
+    assert holders(rec)[:4] == ["planner", "wc", "nav", "planner"]
+
+
+def test_a_yield_is_bounded_like_a_hold():
+    rec = play((4, set(), set()),
+               (6, {"walker_close"}, {"walker_gone"}),
+               (1, {"walker_close", "waited", "group_in(here)", "blocked_by(vru1)"} | HELD, {"walker_gone"} | FREE),
+               (6, set(), set()))
+    assert fired(rec, "nav:yield_to_blocked") == [10] and fired(rec, "nav:detour") == [10]
+    assert fired(rec, "nav:detoured") == [11]               # on the next tick's readings, not the detour's
+    assert fired(rec, "nav:to_yield") == [4] and holders(rec) == ["planner", "nav", "planner"]
+
+
+def test_a_yield_with_no_way_round_stays_stopped_and_names_its_cause():
+    """The motion side gives no group_in(Z) when closing Z would leave no route to the goal: nav stays yielding, and no detour."""
+    rec = play((4, set(), set()),
+               (6, {"walker_close"}, {"walker_gone"}),
+               (10, {"walker_close", "waited", "blocked_by(vru1)"} | HELD, {"walker_gone"} | FREE))
+    assert not fired(rec, "nav:yield_to_blocked") and not fired(rec, "nav:detour")
+    assert fired(rec, "nav:yield_walker")[-1] == 19 and rec[-1][0] == "nav"
 
 
 def test_the_responder_takes_the_controls_from_nav():
@@ -148,6 +211,20 @@ def test_a_reason_that_passes_while_wc_holds_costs_nav_two_ticks_of_the_controls
     assert not any(f for h, f in rec if h == "nav")
 
 
+def test_a_member_given_the_controls_with_nothing_to_do_leaves_no_burst_behind():
+    """A review, finding 3 (script E3): nav holds idle for two ticks after a reason that passed. Its beats' tokens go with the beats, so
+    the next time it acts it fires one command a tick."""
+    rec = play((6, set(), set()),
+               (6, CROSSING, NOT_AHEAD),
+               (2, CROSSING | {"slow_for(person)"}, NOT_AHEAD | {"at_ease", "person_clear"}),
+               (6, CROSSING, NOT_AHEAD),
+               (4, set(), set()),
+               (8, {"walker_close"}, {"walker_gone"}),
+               (6, set(), set()))
+    assert fired(rec, "nav:yield_walker")
+    assert max(f.count("nav:yield_walker") for _, f in rec) == 1
+
+
 def test_a_stop_cancels_nav_and_frees_the_controls():
     """S6a's person says stop at tick 6, nav yielding: the director's cancel takes nav's goal, the revoke the controls. The walker still
     close, nav asks again in that tick, as any member with a reason (a stop drops goals, not readings)."""
@@ -157,8 +234,8 @@ def test_a_stop_cancels_nav_and_frees_the_controls():
     assert fired(rec, "nav:to_yield") == [3, 6] and rec[7][0] == "nav"
 
 
-@pytest.mark.xfail(strict=True, reason="on main before this re-cut too (the rules moved verbatim): blocked(here) comes with way_free and "
-                                       "path_open, so hold_done and to_blocked_still chase each other. Its fix needs a reading from world/")
 def test_a_mover_blocked_with_no_one_to_name_does_not_spin():
-    rec = play((6, set(), set()), (4, {"blocked(here)"}, set()), (2, set(), set()))
+    """blocked(here) holds the way (the readings' contract), so hold_done cannot chase to_blocked_still."""
+    rec = play((6, set(), set()), (4, {"blocked(here)"} | HELD, FREE), (2, set(), set()))
     assert max(len(f) for _, f in rec) < 10
+    assert fired(rec, "nav:to_blocked_still") == [6]

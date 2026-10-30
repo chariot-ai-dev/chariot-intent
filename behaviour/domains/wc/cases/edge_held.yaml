@@ -1,0 +1,8 @@
+case: "at the edge wc holds: with the way held there it waits with the controls, and it does not commit"
+boundaries:
+  - world: [at_edge, zone_kind(ahead, crossing), way_free, way_held 0, walker_top(low), cyclists_clear, unsignalled(ahead), consent(cross), pairs_safe, now]
+    expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_crossing]}
+  - grant: [controls]
+    deliver: [tick__grant(wc, controls)]
+    world: [at_edge, zone_kind(ahead, crossing), way_free 0, way_held, walker_top(low), cyclists_clear, unsignalled(ahead), consent(cross), pairs_safe, now]
+    expect: {status: running, fired: [decide, wait_crossing, back, again]}

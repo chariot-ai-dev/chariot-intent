@@ -1,0 +1,987 @@
+scene S8 net=street dt=0.5 ticks=110 cell=1.0 seg=5.0
+I cell_zone(c40_0,sw_s) 1
+I cell_zone(c40_1,sw_s) 1
+I cell_zone(c40_10,sw_n) 1
+I cell_zone(c40_11,sw_n) 1
+I cell_zone(c40_12,sw_n) 1
+I cell_zone(c40_2,sw_s) 1
+I cell_zone(c40_3,road) 1
+I cell_zone(c40_4,road) 1
+I cell_zone(c40_5,road) 1
+I cell_zone(c40_6,road) 1
+I cell_zone(c40_7,road) 1
+I cell_zone(c40_8,road) 1
+I cell_zone(c40_9,road) 1
+I cell_zone(c41_0,sw_s) 1
+I cell_zone(c41_1,sw_s) 1
+I cell_zone(c41_10,sw_n) 1
+I cell_zone(c41_11,sw_n) 1
+I cell_zone(c41_12,sw_n) 1
+I cell_zone(c41_2,sw_s) 1
+I cell_zone(c41_3,road) 1
+I cell_zone(c41_4,road) 1
+I cell_zone(c41_5,road) 1
+I cell_zone(c41_6,road) 1
+I cell_zone(c41_7,road) 1
+I cell_zone(c41_8,road) 1
+I cell_zone(c41_9,road) 1
+I cell_zone(c42_0,sw_s) 1
+I cell_zone(c42_1,sw_s) 1
+I cell_zone(c42_10,sw_n) 1
+I cell_zone(c42_11,sw_n) 1
+I cell_zone(c42_12,sw_n) 1
+I cell_zone(c42_2,sw_s) 1
+I cell_zone(c42_3,road) 1
+I cell_zone(c42_4,road) 1
+I cell_zone(c42_5,road) 1
+I cell_zone(c42_6,road) 1
+I cell_zone(c42_7,road) 1
+I cell_zone(c42_8,road) 1
+I cell_zone(c42_9,road) 1
+I cell_zone(c43_0,sw_s) 1
+I cell_zone(c43_1,sw_s) 1
+I cell_zone(c43_10,sw_n) 1
+I cell_zone(c43_11,sw_n) 1
+I cell_zone(c43_12,sw_n) 1
+I cell_zone(c43_2,sw_s) 1
+I cell_zone(c43_3,road) 1
+I cell_zone(c43_4,road) 1
+I cell_zone(c43_5,road) 1
+I cell_zone(c43_6,road) 1
+I cell_zone(c43_7,road) 1
+I cell_zone(c43_8,road) 1
+I cell_zone(c43_9,road) 1
+I cell_zone(c44_0,sw_s) 1
+I cell_zone(c44_1,sw_s) 1
+I cell_zone(c44_10,sw_n) 1
+I cell_zone(c44_11,sw_n) 1
+I cell_zone(c44_12,sw_n) 1
+I cell_zone(c44_2,sw_s) 1
+I cell_zone(c44_3,road) 1
+I cell_zone(c44_4,road) 1
+I cell_zone(c44_5,road) 1
+I cell_zone(c44_6,road) 1
+I cell_zone(c44_7,road) 1
+I cell_zone(c44_8,road) 1
+I cell_zone(c44_9,road) 1
+I cell_zone(c45_0,sw_s) 1
+I cell_zone(c45_1,sw_s) 1
+I cell_zone(c45_10,sw_n) 1
+I cell_zone(c45_11,sw_n) 1
+I cell_zone(c45_12,sw_n) 1
+I cell_zone(c45_2,sw_s) 1
+I cell_zone(c45_3,road) 1
+I cell_zone(c45_4,road) 1
+I cell_zone(c45_5,road) 1
+I cell_zone(c45_6,road) 1
+I cell_zone(c45_7,road) 1
+I cell_zone(c45_8,road) 1
+I cell_zone(c45_9,road) 1
+I cell_zone(c46_0,sw_s) 1
+I cell_zone(c46_1,sw_s) 1
+I cell_zone(c46_10,sw_n) 1
+I cell_zone(c46_11,sw_n) 1
+I cell_zone(c46_12,sw_n) 1
+I cell_zone(c46_2,sw_s) 1
+I cell_zone(c46_3,road) 1
+I cell_zone(c46_4,road) 1
+I cell_zone(c46_5,road) 1
+I cell_zone(c46_6,road) 1
+I cell_zone(c46_7,road) 1
+I cell_zone(c46_8,road) 1
+I cell_zone(c46_9,road) 1
+I cell_zone(c47_0,sw_s) 1
+I cell_zone(c47_1,sw_s) 1
+I cell_zone(c47_10,sw_n) 1
+I cell_zone(c47_11,sw_n) 1
+I cell_zone(c47_12,sw_n) 1
+I cell_zone(c47_2,sw_s) 1
+I cell_zone(c47_3,road) 1
+I cell_zone(c47_4,road) 1
+I cell_zone(c47_5,road) 1
+I cell_zone(c47_6,road) 1
+I cell_zone(c47_7,road) 1
+I cell_zone(c47_8,road) 1
+I cell_zone(c47_9,road) 1
+I cell_zone(c48_0,sw_s) 1
+I cell_zone(c48_1,sw_s) 1
+I cell_zone(c48_10,sw_n) 1
+I cell_zone(c48_11,sw_n) 1
+I cell_zone(c48_12,sw_n) 1
+I cell_zone(c48_2,sw_s) 1
+I cell_zone(c48_3,road) 1
+I cell_zone(c48_4,road) 1
+I cell_zone(c48_5,road) 1
+I cell_zone(c48_6,road) 1
+I cell_zone(c48_7,road) 1
+I cell_zone(c48_8,road) 1
+I cell_zone(c48_9,road) 1
+I cell_zone(c49_0,sw_s) 1
+I cell_zone(c49_1,sw_s) 1
+I cell_zone(c49_10,sw_n) 1
+I cell_zone(c49_11,sw_n) 1
+I cell_zone(c49_12,sw_n) 1
+I cell_zone(c49_2,sw_s) 1
+I cell_zone(c49_3,road) 1
+I cell_zone(c49_4,road) 1
+I cell_zone(c49_5,road) 1
+I cell_zone(c49_6,road) 1
+I cell_zone(c49_7,road) 1
+I cell_zone(c49_8,road) 1
+I cell_zone(c49_9,road) 1
+I cell_zone(c50_0,sw_s) 1
+I cell_zone(c50_1,sw_s) 1
+I cell_zone(c50_10,sw_n) 1
+I cell_zone(c50_11,sw_n) 1
+I cell_zone(c50_12,sw_n) 1
+I cell_zone(c50_2,sw_s) 1
+I cell_zone(c50_3,road) 1
+I cell_zone(c50_4,road) 1
+I cell_zone(c50_5,road) 1
+I cell_zone(c50_6,road) 1
+I cell_zone(c50_7,road) 1
+I cell_zone(c50_8,road) 1
+I cell_zone(c50_9,road) 1
+I cell_zone(c51_0,sw_s) 1
+I cell_zone(c51_1,sw_s) 1
+I cell_zone(c51_10,sw_n) 1
+I cell_zone(c51_11,sw_n) 1
+I cell_zone(c51_12,sw_n) 1
+I cell_zone(c51_2,sw_s) 1
+I cell_zone(c51_3,road) 1
+I cell_zone(c51_4,road) 1
+I cell_zone(c51_5,road) 1
+I cell_zone(c51_6,road) 1
+I cell_zone(c51_7,road) 1
+I cell_zone(c51_8,road) 1
+I cell_zone(c51_9,road) 1
+I cell_zone(c52_0,sw_s) 1
+I cell_zone(c52_1,sw_s) 1
+I cell_zone(c52_10,sw_n) 1
+I cell_zone(c52_11,sw_n) 1
+I cell_zone(c52_12,sw_n) 1
+I cell_zone(c52_2,sw_s) 1
+I cell_zone(c52_3,road) 1
+I cell_zone(c52_4,road) 1
+I cell_zone(c52_5,road) 1
+I cell_zone(c52_6,road) 1
+I cell_zone(c52_7,road) 1
+I cell_zone(c52_8,road) 1
+I cell_zone(c52_9,road) 1
+I cell_zone(c53_0,sw_s) 1
+I cell_zone(c53_1,sw_s) 1
+I cell_zone(c53_10,sw_n) 1
+I cell_zone(c53_11,sw_n) 1
+I cell_zone(c53_12,sw_n) 1
+I cell_zone(c53_2,sw_s) 1
+I cell_zone(c53_3,road) 1
+I cell_zone(c53_4,road) 1
+I cell_zone(c53_5,road) 1
+I cell_zone(c53_6,road) 1
+I cell_zone(c53_7,road) 1
+I cell_zone(c53_8,road) 1
+I cell_zone(c53_9,road) 1
+I cell_zone(c54_0,sw_s) 1
+I cell_zone(c54_1,sw_s) 1
+I cell_zone(c54_10,sw_n) 1
+I cell_zone(c54_11,sw_n) 1
+I cell_zone(c54_12,sw_n) 1
+I cell_zone(c54_2,sw_s) 1
+I cell_zone(c54_3,road) 1
+I cell_zone(c54_4,road) 1
+I cell_zone(c54_5,road) 1
+I cell_zone(c54_6,road) 1
+I cell_zone(c54_7,road) 1
+I cell_zone(c54_8,road) 1
+I cell_zone(c54_9,road) 1
+I cell_zone(c55_0,sw_s) 1
+I cell_zone(c55_1,sw_s) 1
+I cell_zone(c55_10,sw_n) 1
+I cell_zone(c55_11,sw_n) 1
+I cell_zone(c55_12,sw_n) 1
+I cell_zone(c55_2,sw_s) 1
+I cell_zone(c55_3,road) 1
+I cell_zone(c55_4,road) 1
+I cell_zone(c55_5,road) 1
+I cell_zone(c55_6,road) 1
+I cell_zone(c55_7,road) 1
+I cell_zone(c55_8,road) 1
+I cell_zone(c55_9,road) 1
+I cell_zone(c56_0,sw_s) 1
+I cell_zone(c56_1,sw_s) 1
+I cell_zone(c56_10,sw_n) 1
+I cell_zone(c56_11,sw_n) 1
+I cell_zone(c56_12,sw_n) 1
+I cell_zone(c56_2,sw_s) 1
+I cell_zone(c56_3,road) 1
+I cell_zone(c56_4,road) 1
+I cell_zone(c56_5,road) 1
+I cell_zone(c56_6,road) 1
+I cell_zone(c56_7,road) 1
+I cell_zone(c56_8,road) 1
+I cell_zone(c56_9,road) 1
+I cell_zone(c57_0,sw_s) 1
+I cell_zone(c57_1,sw_s) 1
+I cell_zone(c57_10,sw_n) 1
+I cell_zone(c57_11,sw_n) 1
+I cell_zone(c57_12,sw_n) 1
+I cell_zone(c57_2,sw_s) 1
+I cell_zone(c57_3,road) 1
+I cell_zone(c57_4,road) 1
+I cell_zone(c57_5,road) 1
+I cell_zone(c57_6,road) 1
+I cell_zone(c57_7,road) 1
+I cell_zone(c57_8,road) 1
+I cell_zone(c57_9,road) 1
+I cell_zone(c58_0,sw_s) 1
+I cell_zone(c58_1,sw_s) 1
+I cell_zone(c58_10,sw_n) 1
+I cell_zone(c58_11,sw_n) 1
+I cell_zone(c58_12,sw_n) 1
+I cell_zone(c58_2,sw_s) 1
+I cell_zone(c58_3,road) 1
+I cell_zone(c58_4,road) 1
+I cell_zone(c58_5,road) 1
+I cell_zone(c58_6,road) 1
+I cell_zone(c58_7,road) 1
+I cell_zone(c58_8,road) 1
+I cell_zone(c58_9,road) 1
+I cell_zone(c59_0,sw_s) 1
+I cell_zone(c59_1,sw_s) 1
+I cell_zone(c59_10,sw_n) 1
+I cell_zone(c59_11,sw_n) 1
+I cell_zone(c59_12,sw_n) 1
+I cell_zone(c59_2,sw_s) 1
+I cell_zone(c59_3,road) 1
+I cell_zone(c59_4,road) 1
+I cell_zone(c59_5,road) 1
+I cell_zone(c59_6,road) 1
+I cell_zone(c59_7,road) 1
+I cell_zone(c59_8,road) 1
+I cell_zone(c59_9,road) 1
+I cell_zone(c60_0,sw_s) 1
+I cell_zone(c60_1,sw_s) 1
+I cell_zone(c60_10,sw_n) 1
+I cell_zone(c60_11,sw_n) 1
+I cell_zone(c60_12,sw_n) 1
+I cell_zone(c60_2,sw_s) 1
+I cell_zone(c60_3,xw) 1
+I cell_zone(c60_4,xw) 1
+I cell_zone(c60_5,xw) 1
+I cell_zone(c60_6,xw) 1
+I cell_zone(c60_7,xw) 1
+I cell_zone(c60_8,xw) 1
+I cell_zone(c60_9,xw) 1
+I cell_zone(c61_0,sw_s) 1
+I cell_zone(c61_1,sw_s) 1
+I cell_zone(c61_10,sw_n) 1
+I cell_zone(c61_11,sw_n) 1
+I cell_zone(c61_12,sw_n) 1
+I cell_zone(c61_2,sw_s) 1
+I cell_zone(c61_3,xw) 1
+I cell_zone(c61_4,xw) 1
+I cell_zone(c61_5,xw) 1
+I cell_zone(c61_6,xw) 1
+I cell_zone(c61_7,xw) 1
+I cell_zone(c61_8,xw) 1
+I cell_zone(c61_9,xw) 1
+I cell_zone(c62_0,sw_s) 1
+I cell_zone(c62_1,sw_s) 1
+I cell_zone(c62_10,sw_n) 1
+I cell_zone(c62_11,sw_n) 1
+I cell_zone(c62_12,sw_n) 1
+I cell_zone(c62_2,sw_s) 1
+I cell_zone(c62_3,xw) 1
+I cell_zone(c62_4,xw) 1
+I cell_zone(c62_5,xw) 1
+I cell_zone(c62_6,xw) 1
+I cell_zone(c62_7,xw) 1
+I cell_zone(c62_8,xw) 1
+I cell_zone(c62_9,xw) 1
+I cell_zone(c63_0,sw_s) 1
+I cell_zone(c63_1,sw_s) 1
+I cell_zone(c63_10,sw_n) 1
+I cell_zone(c63_11,sw_n) 1
+I cell_zone(c63_12,sw_n) 1
+I cell_zone(c63_2,sw_s) 1
+I cell_zone(c63_3,xw) 1
+I cell_zone(c63_4,xw) 1
+I cell_zone(c63_5,xw) 1
+I cell_zone(c63_6,xw) 1
+I cell_zone(c63_7,xw) 1
+I cell_zone(c63_8,xw) 1
+I cell_zone(c63_9,xw) 1
+I cell_zone(c64_0,sw_s) 1
+I cell_zone(c64_1,sw_s) 1
+I cell_zone(c64_10,sw_n) 1
+I cell_zone(c64_11,sw_n) 1
+I cell_zone(c64_12,sw_n) 1
+I cell_zone(c64_2,sw_s) 1
+I cell_zone(c64_3,road) 1
+I cell_zone(c64_4,road) 1
+I cell_zone(c64_5,road) 1
+I cell_zone(c64_6,road) 1
+I cell_zone(c64_7,road) 1
+I cell_zone(c64_8,road) 1
+I cell_zone(c64_9,road) 1
+I cell_zone(c65_0,sw_s) 1
+I cell_zone(c65_1,sw_s) 1
+I cell_zone(c65_10,sw_n) 1
+I cell_zone(c65_11,sw_n) 1
+I cell_zone(c65_12,sw_n) 1
+I cell_zone(c65_2,sw_s) 1
+I cell_zone(c65_3,road) 1
+I cell_zone(c65_4,road) 1
+I cell_zone(c65_5,road) 1
+I cell_zone(c65_6,road) 1
+I cell_zone(c65_7,road) 1
+I cell_zone(c65_8,road) 1
+I cell_zone(c65_9,road) 1
+I cell_zone(c66_0,sw_s) 1
+I cell_zone(c66_1,sw_s) 1
+I cell_zone(c66_10,sw_n) 1
+I cell_zone(c66_11,sw_n) 1
+I cell_zone(c66_12,sw_n) 1
+I cell_zone(c66_2,sw_s) 1
+I cell_zone(c66_3,road) 1
+I cell_zone(c66_4,road) 1
+I cell_zone(c66_5,road) 1
+I cell_zone(c66_6,road) 1
+I cell_zone(c66_7,road) 1
+I cell_zone(c66_8,road) 1
+I cell_zone(c66_9,road) 1
+I cell_zone(c67_0,sw_s) 1
+I cell_zone(c67_1,sw_s) 1
+I cell_zone(c67_10,sw_n) 1
+I cell_zone(c67_11,sw_n) 1
+I cell_zone(c67_12,sw_n) 1
+I cell_zone(c67_2,sw_s) 1
+I cell_zone(c67_3,road) 1
+I cell_zone(c67_4,road) 1
+I cell_zone(c67_5,road) 1
+I cell_zone(c67_6,road) 1
+I cell_zone(c67_7,road) 1
+I cell_zone(c67_8,road) 1
+I cell_zone(c67_9,road) 1
+I cell_zone(c68_0,sw_s) 1
+I cell_zone(c68_1,sw_s) 1
+I cell_zone(c68_10,sw_n) 1
+I cell_zone(c68_11,sw_n) 1
+I cell_zone(c68_12,sw_n) 1
+I cell_zone(c68_2,sw_s) 1
+I cell_zone(c68_3,road) 1
+I cell_zone(c68_4,road) 1
+I cell_zone(c68_5,road) 1
+I cell_zone(c68_6,road) 1
+I cell_zone(c68_7,road) 1
+I cell_zone(c68_8,road) 1
+I cell_zone(c68_9,road) 1
+I cell_zone(c69_0,sw_s) 1
+I cell_zone(c69_1,sw_s) 1
+I cell_zone(c69_10,sw_n) 1
+I cell_zone(c69_11,sw_n) 1
+I cell_zone(c69_12,sw_n) 1
+I cell_zone(c69_2,sw_s) 1
+I cell_zone(c69_3,road) 1
+I cell_zone(c69_4,road) 1
+I cell_zone(c69_5,road) 1
+I cell_zone(c69_6,road) 1
+I cell_zone(c69_7,road) 1
+I cell_zone(c69_8,road) 1
+I cell_zone(c69_9,road) 1
+I cell_zone(c70_0,sw_s) 1
+I cell_zone(c70_1,sw_s) 1
+I cell_zone(c70_10,sw_n) 1
+I cell_zone(c70_11,sw_n) 1
+I cell_zone(c70_12,sw_n) 1
+I cell_zone(c70_2,sw_s) 1
+I cell_zone(c70_3,road) 1
+I cell_zone(c70_4,road) 1
+I cell_zone(c70_5,road) 1
+I cell_zone(c70_6,road) 1
+I cell_zone(c70_7,road) 1
+I cell_zone(c70_8,road) 1
+I cell_zone(c70_9,road) 1
+I cell_zone(c71_0,sw_s) 1
+I cell_zone(c71_1,sw_s) 1
+I cell_zone(c71_10,sw_n) 1
+I cell_zone(c71_11,sw_n) 1
+I cell_zone(c71_12,sw_n) 1
+I cell_zone(c71_2,sw_s) 1
+I cell_zone(c71_3,road) 1
+I cell_zone(c71_4,road) 1
+I cell_zone(c71_5,road) 1
+I cell_zone(c71_6,road) 1
+I cell_zone(c71_7,road) 1
+I cell_zone(c71_8,road) 1
+I cell_zone(c71_9,road) 1
+I cell_zone(c72_0,sw_s) 1
+I cell_zone(c72_1,sw_s) 1
+I cell_zone(c72_10,sw_n) 1
+I cell_zone(c72_11,sw_n) 1
+I cell_zone(c72_12,sw_n) 1
+I cell_zone(c72_2,sw_s) 1
+I cell_zone(c72_3,road) 1
+I cell_zone(c72_4,road) 1
+I cell_zone(c72_5,road) 1
+I cell_zone(c72_6,road) 1
+I cell_zone(c72_7,road) 1
+I cell_zone(c72_8,road) 1
+I cell_zone(c72_9,road) 1
+I cell_zone(c73_0,sw_s) 1
+I cell_zone(c73_1,sw_s) 1
+I cell_zone(c73_10,sw_n) 1
+I cell_zone(c73_11,sw_n) 1
+I cell_zone(c73_12,sw_n) 1
+I cell_zone(c73_2,sw_s) 1
+I cell_zone(c73_3,road) 1
+I cell_zone(c73_4,road) 1
+I cell_zone(c73_5,road) 1
+I cell_zone(c73_6,road) 1
+I cell_zone(c73_7,road) 1
+I cell_zone(c73_8,road) 1
+I cell_zone(c73_9,road) 1
+I cell_zone(c74_0,sw_s) 1
+I cell_zone(c74_1,sw_s) 1
+I cell_zone(c74_10,sw_n) 1
+I cell_zone(c74_11,sw_n) 1
+I cell_zone(c74_12,sw_n) 1
+I cell_zone(c74_2,sw_s) 1
+I cell_zone(c74_3,road) 1
+I cell_zone(c74_4,road) 1
+I cell_zone(c74_5,road) 1
+I cell_zone(c74_6,road) 1
+I cell_zone(c74_7,road) 1
+I cell_zone(c74_8,road) 1
+I cell_zone(c74_9,road) 1
+I cell_zone(c75_0,sw_s) 1
+I cell_zone(c75_1,sw_s) 1
+I cell_zone(c75_10,sw_n) 1
+I cell_zone(c75_11,sw_n) 1
+I cell_zone(c75_12,sw_n) 1
+I cell_zone(c75_2,sw_s) 1
+I cell_zone(c75_3,road) 1
+I cell_zone(c75_4,road) 1
+I cell_zone(c75_5,road) 1
+I cell_zone(c75_6,road) 1
+I cell_zone(c75_7,road) 1
+I cell_zone(c75_8,road) 1
+I cell_zone(c75_9,road) 1
+I cell_zone(c76_0,sw_s) 1
+I cell_zone(c76_1,sw_s) 1
+I cell_zone(c76_10,sw_n) 1
+I cell_zone(c76_11,sw_n) 1
+I cell_zone(c76_12,sw_n) 1
+I cell_zone(c76_2,sw_s) 1
+I cell_zone(c76_3,road) 1
+I cell_zone(c76_4,road) 1
+I cell_zone(c76_5,road) 1
+I cell_zone(c76_6,road) 1
+I cell_zone(c76_7,road) 1
+I cell_zone(c76_8,road) 1
+I cell_zone(c76_9,road) 1
+I cell_zone(c77_0,sw_s) 1
+I cell_zone(c77_1,sw_s) 1
+I cell_zone(c77_10,sw_n) 1
+I cell_zone(c77_11,sw_n) 1
+I cell_zone(c77_12,sw_n) 1
+I cell_zone(c77_2,sw_s) 1
+I cell_zone(c77_3,road) 1
+I cell_zone(c77_4,road) 1
+I cell_zone(c77_5,road) 1
+I cell_zone(c77_6,road) 1
+I cell_zone(c77_7,road) 1
+I cell_zone(c77_8,road) 1
+I cell_zone(c77_9,road) 1
+I cell_zone(c78_0,sw_s) 1
+I cell_zone(c78_1,sw_s) 1
+I cell_zone(c78_10,sw_n) 1
+I cell_zone(c78_11,sw_n) 1
+I cell_zone(c78_12,sw_n) 1
+I cell_zone(c78_2,sw_s) 1
+I cell_zone(c78_3,road) 1
+I cell_zone(c78_4,road) 1
+I cell_zone(c78_5,road) 1
+I cell_zone(c78_6,road) 1
+I cell_zone(c78_7,road) 1
+I cell_zone(c78_8,road) 1
+I cell_zone(c78_9,road) 1
+I cell_zone(c79_0,sw_s) 1
+I cell_zone(c79_1,sw_s) 1
+I cell_zone(c79_10,sw_n) 1
+I cell_zone(c79_11,sw_n) 1
+I cell_zone(c79_12,sw_n) 1
+I cell_zone(c79_2,sw_s) 1
+I cell_zone(c79_3,road) 1
+I cell_zone(c79_4,road) 1
+I cell_zone(c79_5,road) 1
+I cell_zone(c79_6,road) 1
+I cell_zone(c79_7,road) 1
+I cell_zone(c79_8,road) 1
+I cell_zone(c79_9,road) 1
+I cell_zone(c80_0,sw_s) 1
+I cell_zone(c80_1,sw_s) 1
+I cell_zone(c80_10,sw_n) 1
+I cell_zone(c80_11,sw_n) 1
+I cell_zone(c80_12,sw_n) 1
+I cell_zone(c80_2,sw_s) 1
+I cell_zone(c80_3,road) 1
+I cell_zone(c80_4,road) 1
+I cell_zone(c80_5,road) 1
+I cell_zone(c80_6,road) 1
+I cell_zone(c80_7,road) 1
+I cell_zone(c80_8,road) 1
+I cell_zone(c80_9,road) 1
+I cell_zone(c81_0,sw_s) 1
+I cell_zone(c81_1,sw_s) 1
+I cell_zone(c81_10,sw_n) 1
+I cell_zone(c81_11,sw_n) 1
+I cell_zone(c81_12,sw_n) 1
+I cell_zone(c81_2,sw_s) 1
+I cell_zone(c81_3,road) 1
+I cell_zone(c81_4,road) 1
+I cell_zone(c81_5,road) 1
+I cell_zone(c81_6,road) 1
+I cell_zone(c81_7,road) 1
+I cell_zone(c81_8,road) 1
+I cell_zone(c81_9,road) 1
+I cell_zone(c82_0,sw_s) 1
+I cell_zone(c82_1,sw_s) 1
+I cell_zone(c82_10,sw_n) 1
+I cell_zone(c82_11,sw_n) 1
+I cell_zone(c82_12,sw_n) 1
+I cell_zone(c82_2,sw_s) 1
+I cell_zone(c82_3,road) 1
+I cell_zone(c82_4,road) 1
+I cell_zone(c82_5,road) 1
+I cell_zone(c82_6,road) 1
+I cell_zone(c82_7,road) 1
+I cell_zone(c82_8,road) 1
+I cell_zone(c82_9,road) 1
+I cell_zone(c83_0,sw_s) 1
+I cell_zone(c83_1,sw_s) 1
+I cell_zone(c83_10,sw_n) 1
+I cell_zone(c83_11,sw_n) 1
+I cell_zone(c83_12,sw_n) 1
+I cell_zone(c83_2,sw_s) 1
+I cell_zone(c83_3,road) 1
+I cell_zone(c83_4,road) 1
+I cell_zone(c83_5,road) 1
+I cell_zone(c83_6,road) 1
+I cell_zone(c83_7,road) 1
+I cell_zone(c83_8,road) 1
+I cell_zone(c83_9,road) 1
+I chair_start(c50_2) 1
+I crosses(xw,e_0_12) 1
+I crosses(xw,w_0_11) 1
+I curb(road,sw_n) 1
+I curb(road,sw_s) 1
+I curb(sw_n,road) 1
+I curb(sw_s,road) 1
+I kind(w1,walker) 1
+I lane(e_0) 1
+I lane(w_0) 1
+I ramp(sw_n,xw) 1
+I ramp(sw_s,xw) 1
+I ramp(xw,sw_n) 1
+I ramp(xw,sw_s) 1
+I seg_lane(e_0_0,e_0) 1
+I seg_lane(e_0_1,e_0) 1
+I seg_lane(e_0_10,e_0) 1
+I seg_lane(e_0_11,e_0) 1
+I seg_lane(e_0_12,e_0) 1
+I seg_lane(e_0_13,e_0) 1
+I seg_lane(e_0_14,e_0) 1
+I seg_lane(e_0_15,e_0) 1
+I seg_lane(e_0_16,e_0) 1
+I seg_lane(e_0_17,e_0) 1
+I seg_lane(e_0_18,e_0) 1
+I seg_lane(e_0_19,e_0) 1
+I seg_lane(e_0_2,e_0) 1
+I seg_lane(e_0_20,e_0) 1
+I seg_lane(e_0_21,e_0) 1
+I seg_lane(e_0_22,e_0) 1
+I seg_lane(e_0_23,e_0) 1
+I seg_lane(e_0_3,e_0) 1
+I seg_lane(e_0_4,e_0) 1
+I seg_lane(e_0_5,e_0) 1
+I seg_lane(e_0_6,e_0) 1
+I seg_lane(e_0_7,e_0) 1
+I seg_lane(e_0_8,e_0) 1
+I seg_lane(e_0_9,e_0) 1
+I seg_lane(w_0_0,w_0) 1
+I seg_lane(w_0_1,w_0) 1
+I seg_lane(w_0_10,w_0) 1
+I seg_lane(w_0_11,w_0) 1
+I seg_lane(w_0_12,w_0) 1
+I seg_lane(w_0_13,w_0) 1
+I seg_lane(w_0_14,w_0) 1
+I seg_lane(w_0_15,w_0) 1
+I seg_lane(w_0_16,w_0) 1
+I seg_lane(w_0_17,w_0) 1
+I seg_lane(w_0_18,w_0) 1
+I seg_lane(w_0_19,w_0) 1
+I seg_lane(w_0_2,w_0) 1
+I seg_lane(w_0_20,w_0) 1
+I seg_lane(w_0_21,w_0) 1
+I seg_lane(w_0_22,w_0) 1
+I seg_lane(w_0_23,w_0) 1
+I seg_lane(w_0_3,w_0) 1
+I seg_lane(w_0_4,w_0) 1
+I seg_lane(w_0_5,w_0) 1
+I seg_lane(w_0_6,w_0) 1
+I seg_lane(w_0_7,w_0) 1
+I seg_lane(w_0_8,w_0) 1
+I seg_lane(w_0_9,w_0) 1
+I seg_next(e_0_0,e_0_1) 1
+I seg_next(e_0_1,e_0_2) 1
+I seg_next(e_0_10,e_0_11) 1
+I seg_next(e_0_11,e_0_12) 1
+I seg_next(e_0_12,e_0_13) 1
+I seg_next(e_0_13,e_0_14) 1
+I seg_next(e_0_14,e_0_15) 1
+I seg_next(e_0_15,e_0_16) 1
+I seg_next(e_0_16,e_0_17) 1
+I seg_next(e_0_17,e_0_18) 1
+I seg_next(e_0_18,e_0_19) 1
+I seg_next(e_0_19,e_0_20) 1
+I seg_next(e_0_2,e_0_3) 1
+I seg_next(e_0_20,e_0_21) 1
+I seg_next(e_0_21,e_0_22) 1
+I seg_next(e_0_22,e_0_23) 1
+I seg_next(e_0_3,e_0_4) 1
+I seg_next(e_0_4,e_0_5) 1
+I seg_next(e_0_5,e_0_6) 1
+I seg_next(e_0_6,e_0_7) 1
+I seg_next(e_0_7,e_0_8) 1
+I seg_next(e_0_8,e_0_9) 1
+I seg_next(e_0_9,e_0_10) 1
+I seg_next(w_0_0,w_0_1) 1
+I seg_next(w_0_1,w_0_2) 1
+I seg_next(w_0_10,w_0_11) 1
+I seg_next(w_0_11,w_0_12) 1
+I seg_next(w_0_12,w_0_13) 1
+I seg_next(w_0_13,w_0_14) 1
+I seg_next(w_0_14,w_0_15) 1
+I seg_next(w_0_15,w_0_16) 1
+I seg_next(w_0_16,w_0_17) 1
+I seg_next(w_0_17,w_0_18) 1
+I seg_next(w_0_18,w_0_19) 1
+I seg_next(w_0_19,w_0_20) 1
+I seg_next(w_0_2,w_0_3) 1
+I seg_next(w_0_20,w_0_21) 1
+I seg_next(w_0_21,w_0_22) 1
+I seg_next(w_0_22,w_0_23) 1
+I seg_next(w_0_3,w_0_4) 1
+I seg_next(w_0_4,w_0_5) 1
+I seg_next(w_0_5,w_0_6) 1
+I seg_next(w_0_6,w_0_7) 1
+I seg_next(w_0_7,w_0_8) 1
+I seg_next(w_0_8,w_0_9) 1
+I seg_next(w_0_9,w_0_10) 1
+I vclass(w1,pedestrian) 1
+I zone_kind(road,lane) 1
+I zone_kind(sw_n,sidewalk) 1
+I zone_kind(sw_s,sidewalk) 1
+I zone_kind(xw,crossing) 1
+T 0
++ actor_at(w1,c75_0) 1
++ goal_reach(c80_0) 1
++ truth_intent(w1,cross) 1
+.
+T 1
++ actor_at(w1,c74_0) 1
+- actor_at(w1,c75_0) 1
+.
+T 2
++ actor_at(w1,c73_0) 1
+- actor_at(w1,c74_0) 1
+.
+T 3
+.
+T 4
++ actor_at(w1,c72_0) 1
+- actor_at(w1,c73_0) 1
+.
+T 5
++ actor_at(w1,c71_0) 1
+- actor_at(w1,c72_0) 1
+.
+T 6
+.
+T 7
++ actor_at(w1,c70_0) 1
+- actor_at(w1,c71_0) 1
+.
+T 8
++ actor_at(w1,c69_0) 1
+- actor_at(w1,c70_0) 1
+.
+T 9
+.
+T 10
++ actor_at(w1,c68_0) 1
+- actor_at(w1,c69_0) 1
+.
+T 11
++ actor_at(w1,c67_0) 1
+- actor_at(w1,c68_0) 1
+.
+T 12
+.
+T 13
++ actor_at(w1,c66_0) 1
+- actor_at(w1,c67_0) 1
+.
+T 14
++ truth_intent(w1,stay) 1
+- truth_intent(w1,cross) 1
+.
+T 15
+.
+T 16
+.
+T 17
+.
+T 18
+.
+T 19
+.
+T 20
+.
+T 21
+.
+T 22
+.
+T 23
+.
+T 24
+.
+T 25
+.
+T 26
+.
+T 27
+.
+T 28
+.
+T 29
+.
+T 30
+.
+T 31
+.
+T 32
+.
+T 33
+.
+T 34
+.
+T 35
+.
+T 36
+.
+T 37
+.
+T 38
+.
+T 39
+.
+T 40
+.
+T 41
+.
+T 42
+.
+T 43
+.
+T 44
+.
+T 45
+.
+T 46
+.
+T 47
+.
+T 48
+.
+T 49
+.
+T 50
+.
+T 51
+.
+T 52
+.
+T 53
+.
+T 54
+.
+T 55
+.
+T 56
+.
+T 57
+.
+T 58
+.
+T 59
+.
+T 60
++ truth_intent(w1,leave) 1
+- truth_intent(w1,stay) 1
+.
+T 61
++ actor_at(w1,c66_1) 1
+- actor_at(w1,c66_0) 1
+.
+T 62
++ actor_at(w1,c66_2) 1
+- actor_at(w1,c66_1) 1
+.
+T 63
++ actor_at(w1,c65_2) 1
+- actor_at(w1,c66_2) 1
+.
+T 64
++ actor_at(w1,c64_2) 1
+- actor_at(w1,c65_2) 1
+.
+T 65
+.
+T 66
++ actor_at(w1,c63_2) 1
+- actor_at(w1,c64_2) 1
+.
+T 67
++ actor_at(w1,c62_2) 1
+- actor_at(w1,c63_2) 1
+.
+T 68
+.
+T 69
++ actor_at(w1,c61_2) 1
+- actor_at(w1,c62_2) 1
+.
+T 70
++ actor_at(w1,c60_2) 1
+- actor_at(w1,c61_2) 1
+.
+T 71
+.
+T 72
++ actor_at(w1,c59_2) 1
+- actor_at(w1,c60_2) 1
+.
+T 73
++ actor_at(w1,c58_2) 1
+- actor_at(w1,c59_2) 1
+.
+T 74
+.
+T 75
++ actor_at(w1,c57_2) 1
+- actor_at(w1,c58_2) 1
+.
+T 76
+.
+T 77
++ actor_at(w1,c56_2) 1
+- actor_at(w1,c57_2) 1
+.
+T 78
++ actor_at(w1,c55_2) 1
+- actor_at(w1,c56_2) 1
+.
+T 79
+.
+T 80
++ actor_at(w1,c54_2) 1
+- actor_at(w1,c55_2) 1
+.
+T 81
++ actor_at(w1,c53_2) 1
+- actor_at(w1,c54_2) 1
+.
+T 82
+.
+T 83
++ actor_at(w1,c52_2) 1
+- actor_at(w1,c53_2) 1
+.
+T 84
++ actor_at(w1,c51_2) 1
+- actor_at(w1,c52_2) 1
+.
+T 85
+.
+T 86
++ actor_at(w1,c50_2) 1
+- actor_at(w1,c51_2) 1
+.
+T 87
++ actor_at(w1,c49_2) 1
+- actor_at(w1,c50_2) 1
+.
+T 88
+.
+T 89
++ actor_at(w1,c48_2) 1
+- actor_at(w1,c49_2) 1
+.
+T 90
++ actor_at(w1,c47_2) 1
+- actor_at(w1,c48_2) 1
+.
+T 91
+.
+T 92
++ actor_at(w1,c46_2) 1
+- actor_at(w1,c47_2) 1
+.
+T 93
++ actor_at(w1,c45_2) 1
+- actor_at(w1,c46_2) 1
+.
+T 94
+.
+T 95
++ actor_at(w1,c44_2) 1
+- actor_at(w1,c45_2) 1
+.
+T 96
+.
+T 97
++ actor_at(w1,c43_2) 1
+- actor_at(w1,c44_2) 1
+.
+T 98
++ actor_at(w1,c42_2) 1
+- actor_at(w1,c43_2) 1
+.
+T 99
+.
+T 100
++ actor_at(w1,c41_2) 1
+- actor_at(w1,c42_2) 1
+.
+T 101
++ actor_at(w1,c40_2) 1
+- actor_at(w1,c41_2) 1
+.
+T 102
+.
+T 103
+.
+T 104
+.
+T 105
+.
+T 106
+.
+T 107
+.
+T 108
+.
+T 109
+.

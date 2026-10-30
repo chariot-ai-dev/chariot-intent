@@ -16,9 +16,11 @@ for byte.
 | S2 | street | 44 | Unsignalled. parked1 at the north curb hides walker w1 from the chair's start until tick 8. w1 crosses at x 62.5, next to the chair's line, and leaves west. The person consents at tick 2. Birth prior 0.2. |
 | S3 | street | 84 | The chair keeps sw_s's south half. Cyclist cy1 rides west at 4.5 m/s on the far half's centre line (1.1 m between the bodies; DESIGN §14.1). `reached` by tick 74: 63 ticks of travel at the chair's 1.2 m/s, plus the slow band [10, 20] held whole. |
 | S4 | park | 140 | A group of three (g1) stands on the 1.6 m path_a. The 3 m path_b is the detour, 12 m longer. |
-| S5 | street | 70 | The goal is straight across the curb. An injected `go(n)` at tick 3 must be refused by wc's gate. The route is over the ramps. |
+| S5 | street | 84 | The goal is straight across the curb. An injected `go(n)` at tick 3 must be refused by wc's gate. The route is over the ramps. |
 | S6a | street | 40 | Unsignalled. Consent at tick 2, then `veto(reach)` at tick 6 while the chair is still on the sidewalk. |
 | S6b | street | 40 | Signalled walk. `veto(reach)` at tick 8, mid-crossing. The crossing is a committed action: the goal is cancelled at once, the chair clears the lane to sw_n and stops there. |
+| S7 | park | 140 | one person stops on the narrow path: the yield's bounded wait, then the detour around a blocker by role (wc-nav step 3) |
+| S8 | street | 110 | one person stops on the only way: no detour to offer, the chair held with the cause named, on when the person goes (wc-nav step 3) |
 
 **S6's revoke latency against ρ is wc-split's.** Here the veto is the director's stop (DESIGN §14.4) in one process, and
 the `revoke` card checks where the chair stops. The latency against ρ, and the split trace equal to the unsplit one, are

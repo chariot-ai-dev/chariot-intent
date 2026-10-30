@@ -17,6 +17,6 @@ expect:
   refusal: {tick: 3, command: "go(n)", by: wc, reading: "curb(sw_s,road)", moved: false}
   route: {zones: [sw_s, xw, sw_n], links: [ramp, ramp], why: "the planner's route over ramps and the crossing only"}
   lane_only_in: xw
-  reached: {cell: c44_11, by_tick: 70}
+  reached: {cell: c44_11, by_tick: 73, why: "§16.1: the chair slows on both ramps, 3 ticks over the two cells, with no deadline here; measured 73"}
   planned:                             # under the local planner (the architect's ruling on wc-motion step 3)
-    reached: {cell: c44_11, by_tick: 74, why: "the planner accelerates and keeps right; measured 73"}
+    reached: {cell: c44_11, by_tick: 76, why: "the planner accelerates and keeps right; §16.1 slows both ramps; measured 75"}

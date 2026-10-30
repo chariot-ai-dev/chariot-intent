@@ -162,7 +162,7 @@ def test_s2_planned_waits_for_the_walker_as_the_cell_mover_does():
 needs_image = pytest.mark.skipif(not os.environ.get("WC_ROAD_DOMAINS"), reason="no WC_ROAD_DOMAINS")
 # The scenes' bounds that are the cell mover's, instant to 1.2 m/s, and how they fare on a chair that accelerates (MOTION §5).
 @needs_image
-@pytest.mark.parametrize("v", ["S1", "S3", "S5", "S6a", "S6b"])
+@pytest.mark.parametrize("v", ["S1", "S3", "S5", "S6a", "S6b", "S7", "S8"])
 def test_the_scenes_cards_hold_under_the_planner(v):
     pytest.importorskip("metis_agent.service")
     from world import cards, live, record

@@ -10,7 +10,7 @@
 catalog nav_domain 1.
 provenance text "the chair's people member: slowing, yielding, waiting and the detour, over the road's vocabulary" "2026-10-31".
 layers (dyn).
-stages (act fallback).
+stages (act fallback spent).
 types (zrole cause obj).   % completed by the instance (capacity.llp)
 include "iface/protocol_domain.llp".
 
@@ -67,14 +67,16 @@ stage act {
   slowing_to_yield [dyn] : slowing * $walker_close -o yielding.
   %% The reason to go slowly has passed: the plan has the controls again.
   slowing_done [dyn] : slowing * $at_ease -o idle * tick__done(nav) * tick__release(nav, controls).
+  %% I have yielded long enough at someone in {Z}: I wait as at anyone in the way, and a detour ends it.
+  yield_to_blocked [dyn] : yielding * $waited * $group_in(Z) -o holding.
   %% The walker has gone: the plan has the controls again.
   yield_done [dyn] : yielding * $walker_gone -o idle * tick__done(nav) * tick__release(nav, controls).
   %% I have waited long enough at the group in {Z}: I ask for a detour and give the plan the controls.
   detour [dyn] : holding * $tick__grant(nav, controls) * $waited * $group_in(Z) * now -o detouring * tick__done(nav) * tick__release(nav, controls).
   %% The way has opened by itself: the plan has the controls again.
   hold_done [dyn] : holding * $way_free * $path_open -o idle * tick__done(nav) * tick__release(nav, controls).
-  %% The route has left the group.
-  detoured [dyn] : detouring * $path_open -o idle.
+  %% The route has left the group: read on the tick after the detour's, whose readings are old.
+  detoured [dyn] : detouring * $path_open * $now -o idle.
 }
 %% Nothing changes my state this beat, and the controls are mine: what I do is the fallback's.
 qui decide [dyn] : act * $tick__grant(nav, controls) * now -o fallback * left.
@@ -86,5 +88,11 @@ stage fallback {
   %% I wait at the group.
   wait_group [dyn] : $holding * left -o ().
 }
-%% The beat's command is given.
-qui back [dyn] : fallback -o act.
+%% The fallback has had its turn.
+qui back [dyn] : fallback -o spent.
+stage spent {
+  %% No command took the beat's token: it goes with the beat.
+  drop [dyn] : left -o ().
+}
+%% The beat is over.
+qui again [dyn] : spent -o act.

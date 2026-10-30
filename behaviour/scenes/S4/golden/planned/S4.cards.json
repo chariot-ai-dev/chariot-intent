@@ -57,21 +57,13 @@
      {
       "ok": true,
       "row": {
-       "holder": "nav",
-       "near": "g1",
+       "by": "nav",
+       "command": "wait",
        "why": "group_at(g1) on a path narrower than the chair's need: nav takes the controls and waits (DESIGN amendment 7)"
       },
-      "spans": [
-       [
-        "nav",
-        7,
-        33
-       ],
-       [
-        "nav",
-        35,
-        61
-       ]
+      "ticks": [
+       25,
+       32
       ]
      },
      {
@@ -108,8 +100,8 @@
      "why": "the planner decides, the chair sets off along path_a (DESIGN \u00a714.3)"
     },
     {
-     "holder": "nav",
-     "near": "g1",
+     "by": "nav",
+     "command": "wait",
      "why": "group_at(g1) on a path narrower than the chair's need: nav takes the controls and waits (DESIGN amendment 7)"
     },
     {
@@ -161,7 +153,7 @@
    "owner": "wc-member"
   }
  ],
- "image": "430b5c79f5af",
+ "image": "2abeea34a821",
  "motion": {
   "collisions": 0,
   "deviation": 0.5,

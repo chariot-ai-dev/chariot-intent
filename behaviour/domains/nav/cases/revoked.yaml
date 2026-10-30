@@ -4,7 +4,7 @@ boundaries:
     expect: {out: [tick__active(nav), tick__want(nav, controls)], status: running, fired: [to_yield]}
   - grant: [controls]
     deliver: [tick__grant(nav, controls)]
-    expect: {status: running, fired: [decide, yield_walker, back]}
+    expect: {status: running, fired: [decide, yield_walker, back, again]}
   - lines: ["-tick__grant(nav,controls)"]
     revoke: [controls]
     world: [walker_close, at_ease, path_open, way_free, now]
@@ -12,4 +12,4 @@ boundaries:
   - grant: [controls]
     deliver: [tick__grant(nav, controls)]
     world: [walker_close, at_ease, path_open, way_free, now]
-    expect: {status: running, fired: [decide, yield_walker, back]}
+    expect: {status: running, fired: [decide, yield_walker, back, again]}

@@ -1,0 +1,13 @@
+case: "a yield is bounded like a hold: the wait over, nav waits as at anyone in the way, and the detour ends it"
+boundaries:
+  - world: [walker_close, at_ease, path_open, now]
+    expect: {out: [tick__active(nav), tick__want(nav, controls)], status: running, fired: [to_yield]}
+  - grant: [controls]
+    deliver: [tick__grant(nav, controls)]
+    expect: {status: running, fired: [decide, yield_walker, back, again]}
+  - world: [walker_close, at_ease, path_open, now, waited]
+    expect: {status: running, fired: [decide, yield_walker, back, again]}
+  - world: [walker_close, at_ease, path_open, now, waited, blocked_by(vru1), group_in(here)]
+    expect: {out: [tick__done(nav), tick__release(nav, controls)], status: success, fired: [yield_to_blocked, detour]}
+  - world: [walker_close 0, walker_gone, waited 0, blocked_by(vru1) 0, group_in(here) 0, at_ease, path_open, way_free, now]
+    expect: {status: running, fired: [detoured, decide, back, drop, again]}

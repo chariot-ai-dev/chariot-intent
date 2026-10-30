@@ -352,9 +352,11 @@ As built (wc-nav step 1):
   alone (the commit, the on-crossing rules), and nav gives no `go`: no moved rule reads or emits them.
 - `slowing_to_crossing` is gone: its state is nav's and its target wc's, so `to_crossing` and the director's preempt do it.
 - A preempt is a revoke: nav keeps its goal and state and goes on when the controls come back. A cancel comes only from the stop.
-- A crossing ahead still preempts a yield or a wait at wc's approach, before any commit. Short of the edge the chair goes on only while
-  `way_free`, else wc gives `wait` (the architect's ruling on step 1). The reading is the local planner's and names only a track it is
-  acting on, so a walker close that it has not named does not stop the chair; a hold also clears the reading, so today's wait lasts a
-  tick (wc-nav step 3).
+- wc asks for a crossing and goes on to its edge only with `way_free`. With its complement `way_held` short of the edge, wc gives `wait`
+  and releases, so nav can yield or detour there; at the edge it holds (wc-nav step 3). nav's yield is bounded like its hold.
+- §13's signalled entry also reads `can_clear(Z)`: the chair, at its cap, leaves the crossing before the walk ends. With no countdown it
+  commits only on a fresh walk, against a host parameter (the signal's minimum walk interval, `min_walk`).
+- §16.1's ramp clause gives way to that deadline: the chair slows on a ramp only with time to spare (`on_ramp` / `off_ramp`, wc's alone,
+  decided once on entering the crossing). S1 keeps its pace; S5's bound is restated for the ramps.
 - Ruling 4's list stands as written. The generated director now runs on its closure, as spec/17 amendment 2 says, so the responder
   preempts nav and the planner directly (the fix is metis-lang's).
