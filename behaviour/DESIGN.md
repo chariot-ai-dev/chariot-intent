@@ -238,3 +238,19 @@ positions, with the reasoning, and the user's decision on the first.
 
 L18 with ρ = 2 and a transport budget of 1 gives member periods ≤ 1; level hosts stay in the py process
 under a Go/Rust runtime later (spec/17 §10). Both consistent.
+
+## 13. Amendment 3 — crossing entry (the user's ruling, 2026-10-30, after wc-world step 2 finding 4)
+
+A crossing commit is a different act from driving on a sidewalk, and its entry rule is stricter than §3
+item 3:
+
+- **Unsignalled**: the chair enters only with the person's `consent(cross)`, `safe_long`/`safe_lat` for
+  every approaching vehicle under RSS, `zfree` of cyclists, AND no walker at `walker_level` mid or high
+  whose path meets the crossing. The birth prior's never-seen walker at an occlusion boundary (§10 item 2)
+  is at mid, so the chair waits until the walker is seen and resolved (S2); without this rule it enters
+  before the walker appears.
+- **Signalled**: `walk`, every crosswalk pair safe, and no walker at high (a walker already in the crossing
+  is yielded to).
+- **On a sidewalk** §3 item 3 stands: `slow` at mid near, `yield_walker` at high, nothing at low.
+
+The stand-in driver of wc-world step 2 scripted this rule; the `wc` member states it as rules (wc-member).
