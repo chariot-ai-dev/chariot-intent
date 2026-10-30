@@ -117,10 +117,16 @@ the discovery process for the maps; the ROS 2 carrier for the image's own ports.
    the stop path (the dead-man and `wait`), never as an injected line.
 3. **`gives_way(R)`**, not `yielding(R)`, for the planner's reading: `yield_*` is wc's own vocabulary.
 4. **`take_ramp` dropped** from the table in §2: a ramp is a zone kind with its speed in the mask; `go` suffices.
-5. **The occupancy per track** (`occ.tracks[t]` with pose and class), the 0.5 m cell for the sim nets, and
-   the library's reading of `hard` up to about ρ and `soft` as a cost beyond it are adopted: a wall at every k
-   freezes the chair, and RSS's own answer is a response time, not a horizon. The hard floor never grows with
-   time (the measurement on S4's group). `blocked` is read from realised motion, not from the plan.
+5. **The occupancy per track** (`occ.tracks[t]` with pose and class) and a 1 m cell for the sim nets (the
+   track's pose gives the sub-cell offset; 0.5 m measured at 4.4x the cost for nothing, withdrawn).
+   **The hard floor is the bodies' discs plus the fold's own response** (the restrictor's hold on an unstable
+   response), NOT the RSS set as a wall out to ρ (the deviation, the user's acceptance 2026-10-31: RSS is
+   for cars and an inspiration for the road semantics; its set is the condition for a proper response, not a
+   region never entered). Measured through the planner on S2: the wall arrives at tick 38 against 20, stops
+   19 ticks against 2, and is not safer (min gap 0.557 m against 0.696 m), because inside the set nothing is
+   feasible. The wall stays a measured variant (`wall=True`) for step 4's comparison. Soft risk beyond the
+   floor is a cost. The hard floor never grows with time (the measurement on S4's group). `blocked` is read
+   from realised motion, not from the plan.
 6. **A sixth card**: floor stops, the collision monitor's interventions, counted per run; the target is zero.
 7. For the tracker, from the planner's design: a pure tracker (RPP, no obstacle critics) under the local planner's path;
    `/speed_limit` for the cap, a cut path plus cancel for hold; the collision monitor's stop as a reading;
