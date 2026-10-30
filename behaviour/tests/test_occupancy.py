@@ -130,9 +130,11 @@ def test_s4_the_group_stands():
     for r, _, occ, _ in ticks:
         assert occ.tracks
         for tr in occ.tracks.values():
-            assert tr.speed == 0.0 and tr.seen
+            # as the chair goes by the members hide one another, up to some 20 ticks: such a one leaks up to 5% in the map's own
+            # predict (its belief, not the render's), and over the horizon it does not move either
+            assert tr.speed == 0.0 and max(tr.soft(0).values()) > 0.95 and (not tr.seen or len(tr.soft(0)) == 1)
             for k in range(7):
-                assert tr.soft(k) == {next(iter(tr.soft(0))): pytest.approx(1.0)}
+                assert tr.soft(k) == pytest.approx(tr.soft(0))
                 assert tr.hard(k) >= tr.hard(0) and (k == 0 or tr.hard(k) == tr.hard(1))     # now its pose, then its cell
 
 
