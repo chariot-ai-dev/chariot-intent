@@ -2,5 +2,5 @@
 # tests/test_domains.py holds this list equal to the composition's. Not run in wc-member, which is one process.
 processes:
   runtime: [responder, planner, nav, wc, chair_director]
-  bridge: {world: [brake_lon, stop_lat_left, stop_lat_right, drive_away, yield_zone, yield_walker, yield_merge, change, accel, keep_limit, keep_gap, keep_lead, brake_follow, go, slow, wait, detour, arrived, blocked, moving]}
+  bridge: {world: [brake_lon, stop_lat_left, stop_lat_right, drive_away, yield_zone, yield_walker, yield_merge, change, accel, keep_limit, keep_gap, keep_lead, keep_cross, brake_cross, brake_follow, go, slow, wait, detour, arrived, blocked, moving]}
 transport: {carrier: socket, budget: 1}

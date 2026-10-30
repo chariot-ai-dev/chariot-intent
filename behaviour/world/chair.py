@@ -31,9 +31,9 @@ DEAD_MAN = 2                           # ticks with no command the mover goes on
 OBJ_ROLES = ("lead", "follower", "leadleft", "followleft", "leadright", "followright", "a1", "a2", "a3", "vru1", "vru2",
              "vru3")
 RANK = {"low": 0, "mid": 1, "high": 2}
-GO = {"accel": "go", "keep_limit": "go", "keep_gap": "go", "keep_lead": "go",
+GO = {"accel": "go", "keep_limit": "go", "keep_gap": "go", "keep_lead": "go", "keep_cross": "go",
       "go_crossing": "go", "go_to_edge": "go", "go_on_crossing": "go", "slow": "slow", "slow_on_crossing": "slow", "go": "slow"}
-HOLD = {"brake_lon": "brake", "brake_follow": "hold", "yield_zone": "hold", "yield_walker": "hold", "yield_merge": "hold",
+HOLD = {"brake_lon": "brake", "brake_follow": "hold", "brake_cross": "hold", "yield_zone": "hold", "yield_walker": "hold", "yield_merge": "hold",
         "wait_crossing": "wait", "wait_group": "wait", "stop_lat_left": "hold", "stop_lat_right": "hold"}
 COMMIT = ("commit_signalled", "commit_unsignalled")
 
@@ -194,8 +194,9 @@ class Chair:
                             "safe_lat_left(%s)" % r: 1, "safe_lat_right(%s)" % r: 1})
         # the planner's: a chair at its pace with nothing to follow; the crossing is wc's, so no zone comes to it
         out["below_limit" if self.m.v < self.m.speed - 0.1 else "at_limit"] = 1
+        # … cross_settled because no zone is ahead of the planner: exactly one of the three readings, or `accel` never fires
         out.update({"lead_ok": 1, "accel_ok": 1, "keep_ok": 1, "settled(left)": 1, "settled(right)": 1,
-                    "zone_at(nextzone,none)": 1})
+                    "zone_at(nextzone,none)": 1, "cross_settled(nextzone)": 1})
         if self.goal is not None and self.m.cell() == self.goal:
             out["at_dest"] = 1
         # wc's

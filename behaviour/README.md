@@ -53,7 +53,7 @@ The behaviour runs: S1–S6 are played by the linked image on py Live, in one pr
 stand-in's route and motion, standing for Nav2 (docs/MOTION.md); the person's atoms come from the scene file (the agent
 process is wc-split).
 
-**Image `chair v-31ce2befd304`** (`domains/image.golden`; CI fails on a changed image and names the hash).
+**Image `chair v-ed0273a72c73`** (`domains/image.golden`; CI fails on a changed image and names the hash). It last moved with the library pin, for road-sync: road's planner rules changed. `accel` now reads a crossing reading, and `keep_cross` and `brake_cross` are new. No zone is ever ahead of the chair's planner, because the crossing is wc's, so the host always says `cross_settled` and the two new commands never fire; no tick of S1–S6 changed.
 
 ## The cards
 

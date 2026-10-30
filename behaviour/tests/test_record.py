@@ -48,6 +48,14 @@ def test_every_golden_says_its_driver_and_its_adapter():
         assert all(c["ok"] is True for c in cards if c["ok"] is not None), (v, [c["card"] for c in cards if not c["ok"]])
 
 
+def test_the_planner_speeds_up():
+    # without one of the three crossing readings the planner's `accel` never fires, and nothing else says so
+    lines = (ROOT / "scenes" / "S3" / "golden" / "S3.record.jsonl").read_text().splitlines()
+    ticks = [json.loads(x) for x in lines[1:]]
+    assert any(f[0] == "planner" and f[1] == "accel" for t in ticks for f in t["fired"])
+    assert any(t["chair"]["v"] == 1.2 for t in ticks)
+
+
 def test_s4_reads_the_group_on_its_narrow_path():
     lines = (ROOT / "scenes" / "S4" / "golden" / "S4.record.jsonl").read_text().splitlines()
     head, ticks = json.loads(lines[0]), [json.loads(x) for x in lines[1:]]
