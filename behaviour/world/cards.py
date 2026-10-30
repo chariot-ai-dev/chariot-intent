@@ -135,6 +135,10 @@ def _speed(bounds, ticks):
             a, b = row["ticks"]
             good = bool(hit) and a - TOL <= hit[0] <= a + TOL and b - TOL <= hit[-1] <= b + TOL
             res.append({"row": row, "ticks": [hit[0], hit[-1]] if hit else None, "ok": good})
+        elif row["never"] != "stop":
+            hit = [t["tick"] for t in ticks if t["command"] == row["never"]]
+            good = not hit
+            res.append({"row": row, "ticks": hit, "ok": good})
         else:
             moving = [t["tick"] for t in ticks if t["moved"]]
             halted = [t["tick"] for t in ticks if moving and moving[0] < t["tick"] < moving[-1] and not t["moved"]]

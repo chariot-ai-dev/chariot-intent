@@ -1,4 +1,4 @@
-scene S5 net=street dt=0.5 ticks=70 cell=1.0 seg=5.0
+scene S5 net=street dt=0.5 ticks=84 cell=1.0 seg=5.0
 I cell_zone(c40_0,sw_s) 1
 I cell_zone(c40_1,sw_s) 1
 I cell_zone(c40_10,sw_n) 1
@@ -826,4 +826,32 @@ T 67
 T 68
 .
 T 69
+.
+T 70
+.
+T 71
+.
+T 72
+.
+T 73
+.
+T 74
+.
+T 75
+.
+T 76
+.
+T 77
+.
+T 78
+.
+T 79
+.
+T 80
+.
+T 81
+.
+T 82
+.
+T 83
 .
