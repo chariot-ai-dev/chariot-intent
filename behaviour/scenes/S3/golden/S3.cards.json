@@ -41,7 +41,7 @@
       },
       "ticks": [
        12,
-       17
+       18
       ]
      },
      {
@@ -74,7 +74,7 @@
   },
   {
    "actual": {
-    "tick": 69
+    "tick": 70
    },
    "card": "reached",
    "expect": {

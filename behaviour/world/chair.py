@@ -21,7 +21,7 @@ from .reader import parse
 
 AHEAD = 3                              # route cells: how far off a next zone is `ahead` (more than ρ at the chair's pace)
 NEAR_AHEAD = 15.0                      # m: a person at mid or high this far ahead is in the near band (§3.6)
-NEAR_BESIDE = 7.0                      # m: … and any person this close along the way, ahead or behind, until it has gone by
+NEAR_BESIDE = 8.0                      # m: … and any person this close along the way, ahead or behind, until it has gone by
 NEAR_LATERAL = 3.0                     # m off the chair's line: farther than this is another path, not the near band
 WALKER_CLOSE = 3.0                     # m ahead: a walker at high here is yielded to, off a crossing (§3.3)
 GROUP_NEAR = 4.0                       # m: the group's nearest member this close along the route: the wait (§14.1)
