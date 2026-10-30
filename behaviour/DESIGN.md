@@ -344,3 +344,13 @@ Rulings:
 The cost: wc re-cut into two packages, the goldens re-recorded, the image hash moves. The gain: the member of
 §1, testable on its own atoms (nav's cases run nav alone), and a wc small enough to read. S1–S6's cards keep
 their numbers; the ticket rows name nav where a people decision was wc's. Subject: wc-nav.
+
+As built (wc-nav step 1):
+
+- nav's rules read `slow_for`, `at_ease`, `walker_close`, `walker_gone`, `group_ahead`, `group_in`, `blocked`, `blocked_by`, `way_free`,
+  `path_open` and `waited`, and emit `slow`, `yield_walker`, `wait` and `detour`. Ruling 1's `walker_top` and `person_clear` stay wc's
+  alone (the commit, the on-crossing rules), and nav gives no `go`: no moved rule reads or emits them.
+- `slowing_to_crossing` is gone: its state is nav's and its target wc's, so `to_crossing` and the director's preempt do it.
+- A preempt is a revoke: nav keeps its goal and state and goes on when the controls come back. A cancel comes only from the stop.
+- Ruling 4's list stands as written. The generated director now runs on its closure, as spec/17 amendment 2 says, so the responder
+  preempts nav and the planner directly (the fix is metis-lang's).

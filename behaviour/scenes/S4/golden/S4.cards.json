@@ -10,7 +10,7 @@
       5
      ],
      [
-      "wc",
+      "nav",
       6,
       32
      ],
@@ -20,7 +20,7 @@
       33
      ],
      [
-      "wc",
+      "nav",
       34,
       55
      ],
@@ -58,13 +58,21 @@
      {
       "ok": true,
       "row": {
-       "command": "wait",
+       "holder": "nav",
        "near": "g1",
-       "why": "group_at(g1) on a path narrower than the chair's need"
+       "why": "group_at(g1) on a path narrower than the chair's need: nav takes the controls and waits (DESIGN amendment 7)"
       },
-      "ticks": [
-       24,
-       31
+      "spans": [
+       [
+        "nav",
+        6,
+        32
+       ],
+       [
+        "nav",
+        34,
+        55
+       ]
       ]
      },
      {
@@ -72,7 +80,7 @@
       "row": {
        "after": "wait",
        "holder": "planner",
-       "why": "the planner's detour goal granted after wc's wait"
+       "why": "the planner's detour goal granted after nav's wait"
       },
       "spans": [
        [
@@ -101,14 +109,14 @@
      "why": "the planner decides, the chair sets off along path_a (DESIGN \u00a714.3)"
     },
     {
-     "command": "wait",
+     "holder": "nav",
      "near": "g1",
-     "why": "group_at(g1) on a path narrower than the chair's need"
+     "why": "group_at(g1) on a path narrower than the chair's need: nav takes the controls and waits (DESIGN amendment 7)"
     },
     {
      "after": "wait",
      "holder": "planner",
-     "why": "the planner's detour goal granted after wc's wait"
+     "why": "the planner's detour goal granted after nav's wait"
     }
    ],
    "ok": true,
@@ -155,6 +163,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "92e092d68090",
+ "image": "197f005c35f6",
  "scene": "S4"
 }

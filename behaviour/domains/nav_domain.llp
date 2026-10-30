@@ -1,38 +1,90 @@
-% nav_domain — free-space motion among people (wc-member step 2; DESIGN §14.2): a COPY of the worlds catalog's
-% room-tree nav (metis-worlds alfworld), modified for the chair. Its shape is the copy's: a goal it takes (`begin`), one
-% command that serves it (`go`), and arriving (`here`). What changed: the goal is not a director's goto(R) but the world's
-% reading (a person near the chair on a plaza, where no lane is: walkers keep no lane, §14.1); the receptacles and
-% locations are gone, because the mover has the route; the resource is road's controls. No `evaluate` instrument until a
-% scene's card reads one. In S1–S6 no plaza has a person near the chair, so nav is linked and holds nothing there.
+% nav_domain — the chair's people member: free-space motion among people (wc-nav; DESIGN amendment 7). A sidewalk is a
+% lane and a plaza a cell region (§14.1), so nav reads the host's readings of people and the mover's over the zone roles: it
+% decides that the chair slows, yields, waits or detours, and the local planner where the body goes (MOTION §2). Every number
+% stays in the host, the rules read classes. The member holds road's controls only while it acts; a crossing is wc's.
+%   people (§3.3, §3.6)       slow while a person is in the near band or the path is narrow; yield to a walker at high.
+%   the blocked lane (§14.1)  a group ahead on a narrow path, or a way the mover says is blocked: wait a bounded time, then ask
+%                             the host for a detour.
+% wc outranks nav (the composition's priority): its want takes the controls with a revoke, which takes the body and keeps the
+% goal, so nav stays in its state with its new ticket and goes on when the controls come back. A stop is the cancel.
 catalog nav_domain 1.
-provenance text "the chair's nav: a copy of alfworld's room-tree nav over the chair's roles" "2026-10-30".
+provenance text "the chair's people member: slowing, yielding, waiting and the detour, over the road's vocabulary" "2026-10-31".
 layers (dyn).
-stages (act).
-types (level).   % completed by the instance that includes this file (spec 12)
+stages (act fallback).
+types (zrole cause obj).   % completed by the instance (capacity.llp)
 include "iface/protocol_domain.llp".
 
 namespace nav produce (dyn).
-pred idle : nav.                     % the tree: no goal taken
-pred busy : nav.                     % … a goal taken (reported active once)
-
-pred person_on_plaza(level) : nav.   % the host's: a person near the chair on a plaza, the highest level among them
-pred plaza_clear : nav.              % … none
-pred now : nav.                      % the host's beat: one command a beat
-bwd passable(level).                 % at high the person's path meets ours: not by this member
-passable(low).
-passable(mid).
+% the mixed host's readings, over the zone roles
+pred slow_for(cause) : nav.            % a reason to go slowly here
+pred at_ease : nav.                    % … none
+pred walker_close : nav.               % a walker at high in the near band ahead, and off any crossing
+pred walker_gone : nav.                % … none
+pred group_ahead : nav.                % a group on the narrow path ahead, within the wait distance
+pred waited : nav.                     % the host's: the bounded wait is over
+pred path_open : nav.                  % no group on the route ahead (a detour has left it)
+pred group_in(zrole) : nav.            % … the zone it is in, what a detour keeps out of
+pred blocked(zrole) : nav.             % the mover's: it cannot get on in this zone (MOTION §2)
+pred blocked_by(obj) : nav.            % the local planner's: it cannot get on for this track
+pred way_free : nav.                   % … it gives way to no track and none blocks it
+pred now : nav.                        % the host's beat: one command a beat
+% the member's own
+pred idle : nav.
+pred slowing : nav.
+pred yielding : nav.
+pred holding : nav.
+pred detouring : nav.                  % the detour asked for, the route not yet read back
+pred left : nav.                       % no decision this beat: the fallback's
 
 stage act {
-  %% I take my goal: a person is near on the plaza, and I go by them.
-  begin [dyn] : $person_on_plaza(L) * idle -o busy * tick__active(nav) * tick__want(nav, controls).
+  %% A group blocks the narrow path ahead: I take the controls to wait.
+  to_blocked [dyn] : idle * $group_ahead -o holding * tick__active(nav) * tick__want(nav, controls).
+  %% The way is blocked by {R}: I take the controls to wait.
+  to_blocked_by [dyn] : idle * $blocked_by(R) -o holding * tick__active(nav) * tick__want(nav, controls).
+  %% The mover cannot get on in {Z}, and it names no one: I take the controls to wait.
+  to_blocked_still [dyn] : idle * $blocked(Z) -o holding * tick__active(nav) * tick__want(nav, controls).
+  %% A walker close ahead means to meet me: I take the controls to yield.
+  to_yield [dyn] : idle * $walker_close -o yielding * tick__active(nav) * tick__want(nav, controls).
+  %% I have a reason to go slowly ({C}): I take the controls.
+  to_slow [dyn] : idle * $slow_for(C) -o slowing * tick__active(nav) * tick__want(nav, controls).
   % >>> generated by metis.catalog.protocol_stub: the stop's cancels (regenerate, do not edit)
   %% Stopped: I drop my goal.
-  cancel [dyn] : tick__cancel(nav) * busy -o idle.
+  cancel [dyn] : tick__cancel(nav) * detouring -o idle.
+  %% Stopped: I drop my goal.
+  cancel_holding [dyn] : tick__cancel(nav) * holding -o idle.
+  %% Stopped: I drop my goal.
+  cancel_slowing [dyn] : tick__cancel(nav) * slowing -o idle.
+  %% Stopped: I drop my goal.
+  cancel_yielding [dyn] : tick__cancel(nav) * yielding -o idle.
   %% Stopped as I finished: nothing left to drop.
   cancel_none [dyn] : idle * tick__cancel(nav) -o idle.   % the race: its done and the stop in one director beat (path_pop, stop_cancel: the sampled order)
   % <<< generated
-  %% I go by the person, along the route.
-  slow_by [dyn] : $busy * $tick__grant(nav, controls) * $person_on_plaza(L) * $passable(L) * now -o ().
-  %% Nobody is near any more: the plan has the controls again.
-  here [dyn] : busy * $plaza_clear -o idle * tick__done(nav) * tick__release(nav, controls).
+  %% While slowing I come to the group.
+  slowing_to_blocked [dyn] : slowing * $group_ahead -o holding.
+  %% While slowing the way is blocked by {R}.
+  slowing_to_blocked_by [dyn] : slowing * $blocked_by(R) -o holding.
+  %% While slowing a walker comes close.
+  slowing_to_yield [dyn] : slowing * $walker_close -o yielding.
+  %% The reason to go slowly has passed: the plan has the controls again.
+  slowing_done [dyn] : slowing * $at_ease -o idle * tick__done(nav) * tick__release(nav, controls).
+  %% The walker has gone: the plan has the controls again.
+  yield_done [dyn] : yielding * $walker_gone -o idle * tick__done(nav) * tick__release(nav, controls).
+  %% I have waited long enough at the group in {Z}: I ask for a detour and give the plan the controls.
+  detour [dyn] : holding * $tick__grant(nav, controls) * $waited * $group_in(Z) * now -o detouring * tick__done(nav) * tick__release(nav, controls).
+  %% The way has opened by itself: the plan has the controls again.
+  hold_done [dyn] : holding * $way_free * $path_open -o idle * tick__done(nav) * tick__release(nav, controls).
+  %% The route has left the group.
+  detoured [dyn] : detouring * $path_open -o idle.
 }
+%% Nothing changes my state this beat, and the controls are mine: what I do is the fallback's.
+qui decide [dyn] : act * $tick__grant(nav, controls) * now -o fallback * left.
+stage fallback {
+  %% I go slowly ({C}).
+  slow [dyn] : $slowing * $slow_for(C) * left -o ().
+  %% I yield to the walker.
+  yield_walker [dyn] : $yielding * left -o ().
+  %% I wait at the group.
+  wait_group [dyn] : $holding * left -o ().
+}
+%% The beat's command is given.
+qui back [dyn] : fallback -o act.

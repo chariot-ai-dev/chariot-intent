@@ -1,0 +1,152 @@
+"""The drive ticket between the members (wc-nav; DESIGN amendment 7): the real image and its director on py Live, the world a
+script of readings, so a question of the ticket is settled by its trace and needs no scene that happens to reach it. Skipped without the
+toolchain, so only CI's replay job and a full checkout run it."""
+import os
+import tempfile
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("yaml")
+pytest.importorskip("metis_agent")
+pytest.importorskip("semantic_world")
+ROOT = Path(__file__).resolve().parent.parent
+ROAD = Path(os.environ.get("WC_ROAD_DOMAINS") or ROOT.parent / "metis-worlds" / "road" / "domains")
+pytestmark = pytest.mark.skipif(not (ROAD / "responder_domain.llp").is_file(), reason="no road/domains (WC_ROAD_DOMAINS)")
+os.environ.setdefault("WC_ROAD_DOMAINS", str(ROAD))
+
+from world import live, motion, reader  # noqa: E402
+
+ATOMS = ROOT / "scenes" / "S3" / "S3.atoms"
+CROSSING = {"zone_kind(ahead,crossing)", "short_of_edge"}
+WALKER = {"walker_close", "slow_for(person)"}                # the near band's reading comes with it
+QUIET = {"walker_gone", "at_ease", "person_clear", "no_crossing_ahead", "resp_lon(none)"}
+BRAKE = {"resp_lon(brake_min)"}
+
+
+def quiet():
+    """The readings of a free sidewalk: the motion side's own at the scene's first tick, with its cyclist's left out."""
+    with tempfile.TemporaryDirectory(prefix="wc-tickets-") as wd:
+        m = motion.Motion(reader.read(ATOMS), wd)
+        m.read()
+        return (set(m.facts) | QUIET) - WALKER - CROSSING - BRAKE - {"zone_kind(ahead,lane)"}
+
+
+class Script:
+    """The motion side's place in Chair, as world/endpoint.py Remote has it: the readings per tick, the commands kept."""
+
+    def __init__(self, scene, ticks):
+        self.scene, self.ticks = scene, ticks
+        self.k = -1
+        self.facts = {}
+        self.h = self.m = None
+        self.pose, self.route, self.r, self.zones, self.goal, self.exit, self.detours = {}, [], {}, {}, None, None, []
+        self.base = quiet()
+        self.sent = []
+
+    def over(self):
+        return self.k >= len(self.ticks) - 1
+
+    def read(self):
+        self.k += 1
+        add, drop = self.ticks[self.k]
+        self.facts = {a: 1 for a in (self.base | add) - drop}
+
+    def tick(self, commands):
+        self.sent.append(commands)
+        return {"command": None, "by": None, "rule": None, "moved": False, "off_crossing": False}
+
+    def refusal(self, d):
+        return {"to": None, "zone": None, "reading": None}
+
+
+def play(*spans, atoms=ATOMS):
+    """SPANS: (ticks, readings added, readings dropped). → the record's ticks, a line each: (holder, [fired rules, member:rule])."""
+    ticks = [(add, drop) for n, add, drop in spans for _ in range(n)]
+    world, _, _ = live.play(atoms, remote=lambda sc: Script(sc, ticks))
+    return [(t["holder"], ["%s:%s" % (f[0], f[1].split("[")[0]) for f in t["fired"] if f[1].split("[")[0] not in ("decide", "back")])
+            for t in world.rec]
+
+
+def holders(rec):
+    out = []
+    for h, _ in rec:
+        if h and (not out or out[-1] != h):
+            out.append(h)
+    return out
+
+
+def fired(rec, rule):
+    return [k for k, (_, f) in enumerate(rec) if rule in f]
+
+
+def test_a_crossing_ahead_takes_the_controls_from_a_yield_and_gives_them_back():
+    """The brief's question: wc idle, nav holding the controls on a yield, and a crossing comes ahead. wc's want preempts nav, by
+    priority: a REVOKE, which takes the body and keeps the goal (spec/15 amendment 7). nav does not cancel: it stays yielding with a
+    new ticket, says nothing while wc holds, and yields again when wc is done."""
+    rec = play((6, set(), set()),
+               (8, {"walker_close"}, {"walker_gone"}),
+               (8, {"walker_close"} | CROSSING, {"walker_gone", "no_crossing_ahead"}),
+               (8, {"walker_close"}, {"walker_gone"}),
+               (8, set(), set()))
+    assert holders(rec) == ["planner", "nav", "wc", "nav", "planner"]
+    assert fired(rec, "nav:to_yield") == [6]
+    assert fired(rec, "wc:to_crossing") == [14]
+    assert fired(rec, "wc:approach_off") == [22]
+    assert not [k for k, (_, f) in enumerate(rec) if any(r.startswith("nav:cancel") for r in f)]
+    served = fired(rec, "nav:yield_walker")
+    first_wc, last_wc = fired(rec, "wc:go_to_edge")[0], fired(rec, "wc:go_to_edge")[-1]
+    assert served[0] < first_wc and last_wc < [k for k in served if k > first_wc][0]    # nothing of nav's while wc holds
+    assert not [k for k in served if first_wc <= k <= last_wc]
+    assert fired(rec, "nav:yield_done") == [30]
+
+
+def test_the_responder_takes_the_controls_from_nav():
+    """The priority's closure: responder over wc over nav. Without it the holder of a slow would keep the chair moving under a brake."""
+    rec = play((6, set(), set()),
+               (6, {"slow_for(person)"}, {"at_ease", "person_clear"}),
+               (8, {"slow_for(person)"} | BRAKE, {"at_ease", "person_clear", "resp_lon(none)"}),
+               (8, {"slow_for(person)"}, {"at_ease", "person_clear"}),
+               (6, set(), set()))
+    assert holders(rec)[:3] == ["planner", "nav", "responder"]
+    braked = fired(rec, "responder:guard")[0]
+    assert rec[braked + 1][0] == "responder"                # the tick after it asks: the ticket's own delay, no more
+    assert fired(rec, "responder:brake_lon")
+
+
+def test_the_responder_takes_the_controls_from_the_planner():
+    """… and with no wc in between: the road's own order, responder over planner."""
+    rec = play((6, set(), set()), (8, BRAKE, {"resp_lon(none)"}), (6, set(), set()))
+    assert holders(rec)[:2] == ["planner", "responder"]
+    assert rec[fired(rec, "responder:guard")[0] + 1][0] == "responder"
+
+
+def test_a_reason_that_passes_while_wc_holds_costs_nav_two_ticks_of_the_controls():
+    """nav asks while wc holds (a person near at the edge), and the person goes before wc is done. A want cannot be taken back, so nav's
+    ticket still comes up when wc gives the controls back: nav holds them, idle, until the grant is old enough for its release (the
+    director's hysteresis), and the chair has no command for those ticks. Then the planner has them. Nothing is left behind."""
+    rec = play((6, set(), set()),
+               (6, CROSSING, {"no_crossing_ahead"}),
+               (2, CROSSING | {"slow_for(person)"}, {"no_crossing_ahead", "at_ease", "person_clear"}),
+               (6, CROSSING, {"no_crossing_ahead"}),
+               (14, set(), set()))
+    assert fired(rec, "nav:to_slow") == [12] and fired(rec, "nav:slowing_done") == [14]
+    assert holders(rec) == ["planner", "wc", "nav", "planner"]
+    assert [k for k, (h, _) in enumerate(rec) if h == "nav"] == [21, 22]
+    assert not any(f for h, f in rec if h == "nav")
+
+
+def test_a_stop_cancels_nav_and_frees_the_controls():
+    """S6a's person says stop at tick 6, nav yielding: the director's cancel takes nav's goal, the revoke the controls. The walker still
+    close, nav asks again in that tick, as any member with a reason (a stop drops goals, not readings)."""
+    rec = play((3, set(), set()), (9, {"walker_close"}, {"walker_gone"}), atoms=ROOT / "scenes" / "S6" / "S6a.atoms")
+    assert fired(rec, "wc:reach_none") == [6] and fired(rec, "nav:cancel_yielding") == [6]
+    assert rec[6][0] is None                                # the controls are free at the stop's tick
+    assert fired(rec, "nav:to_yield") == [3, 6] and rec[7][0] == "nav"
+
+
+@pytest.mark.xfail(strict=True, reason="on main before this re-cut too (the rules moved verbatim): blocked(here) comes with way_free and "
+                                       "path_open, so hold_done and to_blocked_still chase each other. Its fix needs a reading from world/")
+def test_a_mover_blocked_with_no_one_to_name_does_not_spin():
+    rec = play((6, set(), set()), (4, {"blocked(here)"}, set()), (2, set(), set()))
+    assert max(len(f) for _, f in rec) < 10

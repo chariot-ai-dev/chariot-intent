@@ -1,0 +1,7 @@
+case: "the stop in yielding: the cancel takes nav's goal, back to idle with no report"
+boundaries:
+  - world: [walker_close]
+    expect: {out: [tick__active(nav), tick__want(nav, controls)], status: running, fired: [to_yield]}
+  - deliver: [tick__cancel(nav)]
+    world: [walker_close 0]
+    expect: {status: running, fired: [cancel_yielding]}

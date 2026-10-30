@@ -1,0 +1,9 @@
+case: "§3.6: a person in the near band: nav takes the controls and goes slowly, then gives them back"
+boundaries:
+  - world: [walker_gone, path_open, way_free, now, slow_for(person)]
+    expect: {out: [tick__active(nav), tick__want(nav, controls)], status: running, fired: [to_slow]}
+  - grant: [controls]
+    deliver: [tick__grant(nav, controls)]
+    expect: {status: running, fired: [decide, slow, back]}
+  - world: [slow_for(person) 0, walker_gone, at_ease, path_open, way_free, now]
+    expect: {out: [tick__done(nav), tick__release(nav, controls)], status: success, fired: [slowing_done, decide, back]}
