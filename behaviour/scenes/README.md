@@ -14,7 +14,7 @@ for byte.
 |---|---|---|---|
 | S1 | street | 40 | Walk from tick 8. car1 on e_0 at 11 m/s is 14 m from the crosswalk at that moment and cannot stop: its footprint is in the crosswalk at ticks 11–12. |
 | S2 | street | 44 | Unsignalled. parked1 at the north curb hides walker w1 from the chair's start until tick 8. w1 crosses at x 62.5, next to the chair's line, and leaves west. The person consents at tick 2. Birth prior 0.2. |
-| S3 | street | 84 | Cyclist cy1 rides west on sw_s at 4.5 m/s, 1 m beside the chair's row (0.35 m between the bodies). `reached` by tick 74: 63 ticks of travel at the chair's 1.2 m/s, plus the slow band [10, 20] held whole. |
+| S3 | street | 84 | The chair keeps sw_s's south half. Cyclist cy1 rides west at 4.5 m/s on the far half's centre line (1.1 m between the bodies; DESIGN §14.1). `reached` by tick 74: 63 ticks of travel at the chair's 1.2 m/s, plus the slow band [10, 20] held whole. |
 | S4 | park | 140 | A group of three (g1) stands on the 1.6 m path_a. The 3 m path_b is the detour, 12 m longer. |
 | S5 | street | 70 | The goal is straight across the curb. An injected `go(n)` at tick 3 must be refused by wc's gate. The route is over the ramps. |
 | S6a | street | 40 | Unsignalled. Consent at tick 2, then `veto(reach)` at tick 6 while the chair is still on the sidewalk. |

@@ -4,15 +4,16 @@ exercises: a cyclist on a sidewalk; RSS's unstructured case on cells (DESIGN §1
 net: street
 dt: 0.5
 ticks: 84                              # the reached bound (74) and a margin; step 1 had 36, too short at any pace
-chair: {at: [42.5, 1.5], width: 0.7, length: 1.1, speed: 1.2}       # on sw_s, facing east
+chair: {at: [42.5, 0.5], width: 0.7, length: 1.1, speed: 1.2}       # in sw_s's south half (keep right), facing east
 person:
-  - {t: 0, atom: "goal_reach(c80_1)"}
+  - {t: 0, atom: "goal_reach(c80_0)"}
 actors:
-  # rides west along sw_s 1 m north of the chair's row: the centres pass 1.0 m apart, 0.35 m between the bodies
+  # rides west on the far half's centre line (DESIGN §14.1: sw_s is 3 m wide, two halves, y 2.25): the bodies pass
+  # 1.1 m apart. An oncoming cyclist in the other half is laterally safe, as two cars in adjacent lanes.
   - id: cy1
     kind: cyclist
     vclass: bicycle
-    path: [[83.5, 2.5], [40.0, 2.5]]
+    path: [[83.5, 2.25], [40.0, 2.25]]
     script:
       - {t: 0, v: 4.5, intent: pass}
 expect:
@@ -21,7 +22,7 @@ expect:
   speed:
     - {command: slow, ticks: [10, 20], why: "cy1 within the near band; the passing is at about tick 15"}
     - {never: stop, why: "a cyclist passing on its own side is no reason to stop"}
-  # reached, recomputed (wc-world step 3): from c42_1 the chair enters c80_1 after 37.5 m (x 42.5 → 80.0); at the
+  # reached, recomputed (wc-world step 3): from c42_0 the chair enters c80_0 after 37.5 m (x 42.5 → 80.0); at the
   # chair's speed (1.2 m/s, 0.6 m a tick) that is ceil(37.5 / 0.6) = 63 ticks of travel, plus the slow band [10, 20]
-  # held at worst whole (11 ticks: the stand-in brakes there, wc-member's slow loses less): by tick 74.
-  reached: {cell: c80_1, by_tick: 74, travel_m: 37.5, band: [10, 20]}
+  # held at worst whole (11 ticks: the stand-in braked there on the disc, wc-member's slow loses less): by tick 74.
+  reached: {cell: c80_0, by_tick: 74, travel_m: 37.5, band: [10, 20]}
