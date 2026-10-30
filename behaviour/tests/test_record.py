@@ -56,4 +56,5 @@ def test_s3_passes_the_cyclist_as_a_mover_without_a_brake():
     ticks = [json.loads(x) for x in lines[1:]]
     assert {p["type"] for t in ticks for p in t["pairs"]} == {"opp_dir"}
     assert "brake" not in {t["command"] for t in ticks}
-    assert all("cyclist_half(vru1,other)" in t["facts"] for t in ticks if t["pairs"] and t["binding"].get("vru1"))
+    bound = [t for t in ticks if t["pairs"] and t["binding"].get("vru1")]
+    assert all("cyclist_half(vru1,other)" in t["facts"] and "cyclist_gap(vru1,clear)" in t["facts"] for t in bound)

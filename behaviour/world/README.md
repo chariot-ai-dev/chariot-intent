@@ -45,7 +45,10 @@ Parameters (each one is stated in its module):
 - Strips (DESIGN amendment 4): each sidewalk, path and bike zone is also lanes, from its net `rect` and its width. Two
   halves unless the zone is narrow; then one lane for both ways. The axis runs east or north; keep right. A cyclist on
   them is a mover (`opp_dir` in the other half, lemma 4 deciding); a walker stays unstructured. The chair's vClass is
-  `wheelchair`, whose numbers are placeholders until the hardware project measures them.
+  `wheelchair`: a differential drive, its lateral dynamics neglected.
+- Chair to bicycle (the user's numbers): `LAT_LIMIT` 0.5 m, `LAT_COMFORT` 1 m, `CHAIR_MU` 0.05. `cyclist_gap(R, L)` reads
+  the bodies' lateral gap: `tight` under the limit (RSS dangerous once it is close along the way too), `near` under
+  comfort (item 6's `slow`), else `clear`. `CHAIR_MU` makes lemma 4's need the limit; `Host` refuses numbers that don't.
 
 ## The goldens
 

@@ -69,7 +69,8 @@ def play(v, atoms):
         birth = getattr(h, "birth_places", None)
     head = {"scene": v, "driver": "stand-in", "adapter": adapter(), "recorder": VERSION,
             "header": sc.header, "standin": {"speed": d.speed, "band_ahead": standin.BAND_AHEAD},
-            "levels": list(h.levels), "narrow": h.narrow, "group_band": h.group_band, "zones": sorted(h.zone_facts), "birth_places": birth}
+            "levels": list(h.levels), "narrow": h.narrow, "group_band": h.group_band,
+            "lateral": {"limit": host.LAT_LIMIT, "comfort": host.LAT_COMFORT, "chair_mu": host.CHAIR_MU}, "zones": sorted(h.zone_facts), "birth_places": birth}
     return sc, head, ticks
 
 

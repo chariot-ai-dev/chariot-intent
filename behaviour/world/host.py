@@ -21,7 +21,7 @@ only builds the map, places the chair and projects it on the crosswalk.
 - The strips (DESIGN amendment 4): each sidewalk, path and bike zone is also lanes, `_strip_of`'s, so the chair and a
   cyclist on them are movers with the road's structured RSS; the chair's vClass is mixed.CHAIR, `wheelchair`.
 - The readings a tick: the zones' (zone_kind, curb, ramp, path_width: static), signal(Z, S), the chair's and the
-  cyclists' on a strip (chair_half, chair_dir, chair_lat, cyclist_half, cyclist_dir), the people's
+  cyclists' on a strip (chair_half, chair_dir, chair_lat, cyclist_half, cyclist_dir, cyclist_gap), the people's
   (walker_at, cyclist_at, group_at), meets for every track with a belief, and the levels walker_level(R, L) /
   cyclist_level(R, L) over the bound roles at LEVELS; RSS: the pairs (the people's unstructured, the crosswalk lane's
   structured), each pair's state and the fold (Situation, its memory kept across ticks), and its facts.
@@ -30,7 +30,8 @@ The host's parameters (the library has no default for them; a Host may be given 
 - LEVELS, the thresholds that quantise meets into low | mid | high, FITTED on the scenes (amendment 1.5): at wc-member
   they are the wc manifest's `at:` (the architect's condition (2): the library computes the belief only);
 - the narrow-path threshold, the scene chair's width × 2 + NARROW_MARGIN (DESIGN §3.3; 1.9 m for the scenes);
-- GROUP_BAND, how close the standing tracks of a group_at are (the front of a group is what sensing sees)."""
+- GROUP_BAND, how close the standing tracks of a group_at are (the front of a group is what sensing sees);
+- LAT_LIMIT, LAT_COMFORT and CHAIR_MU, chair to bicycle (DESIGN amendment 4 item 1)."""
 import math
 import os
 import tempfile
@@ -44,6 +45,10 @@ from .reader import parse
 LEVELS = (0.02, 0.5)                   # meets < 0.02 low, < 0.5 mid, else high (fitted on S1–S6; the wc manifest's at:)
 NARROW_MARGIN = 0.5                    # path_width(Z, narrow) under the chair's width × 2 + this (m; §3.3)
 GROUP_BAND = 2.0                       # group_at(Z): two tracks standing within this of each other (m), Z narrow
+# chair to bicycle (the user, DESIGN amendment 4 item 1): the bodies' lateral gap, m. Under LAT_LIMIT dangerous, under
+# LAT_COMFORT `slow`, over it nothing. CHAIR_MU sizes lemma 4's need to the limit (the chair's own lateral is neglected):
+# the cyclist's lane-keeping 0.375 + (CHAIR_MU + its mu 0.2) / 2 = 0.5, which Host holds at build
+LAT_LIMIT, LAT_COMFORT, CHAIR_MU = 0.5, 1.0, 0.05
 PEOPLE_KINDS = ("sidewalk", "crossing", "path", "plaza")
 STRIP_KINDS = ("sidewalk", "path", "bike")
 LINK = {"curb": "curb", "ramp": "ramp", "join": "open"}
@@ -124,6 +129,11 @@ class Host:
         self.levels = tuple(levels)
         self.narrow = round(float(scene.chair["width"]) * 2 + narrow_margin, 6)
         self.group_band = group_band
+        chair, cyclist = dynamics_for(mixed.CHAIR, ego=True), dynamics_for("bicycle")
+        chair.mu = CHAIR_MU
+        if abs(situation.safe_lat_dist(chair, cyclist) - LAT_LIMIT) > 1e-9:
+            raise ValueError("lemma 4's need %.3f m is not the limit %.3f m" % (situation.safe_lat_dist(chair, cyclist),
+                                                                                LAT_LIMIT))
         self.dir = workdir or tempfile.mkdtemp(prefix="wc-host-")
         cell = scene.header["cell"]
         cells = {}
@@ -221,7 +231,7 @@ class Host:
         tracks = sorted(t for t in d["belief"] if d["belief"].get(t))
         meets = {t: r4(self.m.meets(t, d=d)) for t in tracks}
         facts = dict(self.m.people_facts(self.narrow, self.group_band))
-        facts.update(self.m.lane_facts())
+        facts.update(self.m.lane_facts(LAT_LIMIT, LAT_COMFORT))
         for r, t in sorted(binding.items()):
             th = d["things"].get(t) or {}
             if th.get("layer") == "people" and t in meets:
@@ -229,7 +239,7 @@ class Host:
                                            level(meets[t], self.levels))] = 1
         for z, s in sorted(lights.items()):
             facts["signal(%s,%s)" % (z, s)] = 1
-        pairs = self.m.pairs()
+        pairs = self.m.pairs(chair_mu=CHAIR_MU)
         states = self.sit.check(pairs)
         ego_dyn = dynamics_for(mixed.CHAIR, v=chair["v"], ego=True)
         fold = situation.Situation.fold(states, ego_dyn)
