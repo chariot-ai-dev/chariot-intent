@@ -254,3 +254,32 @@ item 3:
 - **On a sidewalk** §3 item 3 stands: `slow` at mid near, `yield_walker` at high, nothing at low.
 
 The stand-in driver of wc-world step 2 scripted this rule; the `wc` member states it as rules (wc-member).
+
+## 14. Amendment 4 — road semantics, not road geometry (the user, 2026-10-30; the architect's rulings on wc-member step 2's plan)
+
+1. **A sidewalk, a shared path or a bike lane IS A LANE** (replaces §3 item 4). It is a strip with a direction
+   convention (keep right, two halves), an s-coordinate and lateral bins; a cyclist on it is a mover in a
+   lane, and so is the chair. The road's structured RSS applies unchanged: an oncoming cyclist in the other
+   half is laterally safe (lemma 4), so no longitudinal constraint, as two cars pass in adjacent lanes; the
+   same half head-on is the opposite-direction rule and the responder's lateral response. A bike lane beside
+   the sidewalk is an adjacent lane the chair never enters. Walkers stay unstructured (they keep no lane).
+   In a lane the chair is a lane keeper with its OWN vehicle class `wheelchair` (differential drive, 1.2 m/s,
+   small lateral dynamics: placeholders marked as such until the hardware project measures them), not
+   `pedestrian`. The halves come from the zone's width; a scene whose clearance is below lemma 4's need gets
+   RSS's honest answer, a brake, and its bound restates. A path narrower than two chairs is a one-lane
+   bidirectional strip: `group_at` is a blocked lane, and wait-or-detour follows from lane capacity.
+2. **nav** (replaces §10 item 8): a COPY, committed in this repo and then modified, of the worlds catalog's
+   room-tree nav (metis-worlds alfworld, over roles, on the tick protocol), not consumed by name; no
+   `evaluate` instrument until a scene card reads one.
+3. **The planner decides, a mover moves** (amends §2 and §10 item 4): road's planner provides the behaviour
+   decision (its commands) on lanes and on cells alike; a SEPARATE chair mover executes them along the host's
+   route (framework rule 2: geometry in the host) with a short-horizon local planner. For now the mover is
+   FAKED by the stand-in's route and motion in `world/`, below the behaviour layer, not a member. The target
+   is behaviour in the semantic world. S4's first ticket row reads `holder: planner`. `detour` is a world
+   command: wc waits a bounded time at a blocked lane, issues it, the host replans, the planner goes on.
+4. **The veto stays at the director** (§12 item 4 holds): `veto(K)` is the person's stop. A holder with a
+   DECLARED COMMITTED ACTION (`committed(D, R)`, a finite atom the member emits while its action is atomic:
+   the crossing) is not revoked by a person's stop until it yields; the responder's preemption still beats it.
+   This is spec/15 amendment 9 and a change of the standard director unit, both runtimes, goldens.
+   The goal is cancelled at once (stop_cancel), the commitment completes (S6b clears to sw_n), the revoke's
+   latency is measured to the director's revoke. wc does not produce `tick__stop`.
