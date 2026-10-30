@@ -29,6 +29,7 @@ The stand-in's one function (`standin.decide` → a command) becomes a port set 
 | | `mover_stop` | cancel the current goal, hold |
 | | `mover_resume` | re-send the last goal |
 | | `mover_detour(Z)` | Z is blocked: keep-out around Z, replan to the same goal |
+| | `mover_away(S)` | the responder's unstructured drive-away: a short move (about one body length) into declared sector S of the eight, then hold; Nav2's backup/drive-on-heading behaviour, not a planned goal |
 | world.out (mover → behaviour) | `mover_state(idle \| moving \| arrived \| blocked \| failed)` | Nav2's result/feedback folded to five words |
 
 Everything that is not an atom is PERCEPTION, and goes to the HOST, not into the tick: the chair's pose and the
