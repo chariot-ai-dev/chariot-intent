@@ -4,7 +4,7 @@ boundaries:
     expect: {out: [tick__active(nav), tick__want(nav, controls)], status: running, fired: [begin]}
   - grant: [controls]
     deliver: [tick__grant(nav, controls)]
-    expect: {status: running, fired: [go]}
+    expect: {status: running, fired: [slow_by]}
   - lines: ["-person_on_plaza(mid)"]
     world: [plaza_clear, now]
     expect: {out: [tick__done(nav), tick__release(nav, controls)], status: success, fired: [here]}

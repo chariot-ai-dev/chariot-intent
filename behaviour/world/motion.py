@@ -30,10 +30,23 @@ DEAD_MAN = 2                           # ticks with no command the mover goes on
 OBJ_ROLES = ("lead", "follower", "leadleft", "followleft", "leadright", "followright", "a1", "a2", "a3", "vru1", "vru2",
              "vru3")
 RANK = {"low": 0, "mid": 1, "high": 2}
-GO = {"accel": "go", "keep_limit": "go", "keep_gap": "go", "keep_lead": "go", "keep_cross": "go",
-      "go_crossing": "go", "go_to_edge": "go", "go_on_crossing": "go", "slow": "slow", "slow_on_crossing": "slow", "go": "slow"}
+GO = {"accel": "go", "keep_limit": "go", "keep_gap": "go", "keep_lead": "go", "keep_cross": "go", "go": "go", "slow": "slow"}
 HOLD = {"brake_lon": "brake", "brake_follow": "hold", "brake_cross": "hold", "yield_zone": "hold", "yield_walker": "hold", "yield_merge": "hold",
-        "wait_crossing": "wait", "wait_group": "wait", "stop_lat_left": "hold", "stop_lat_right": "hold"}
+        "wait": "wait", "stop_lat_left": "hold", "stop_lat_right": "hold"}
+STILL = 2                              # ticks told to go and not moving: blocked(Z)
+
+
+def dests(scene):
+    """The destination slots: `d0`, `d1`, … over the places the scene's person asks for, in order. Both sides read them from the
+    same file, as they bind the zone roles from the same route; the image never sees a net's name."""
+    goals = []
+    for atoms in scene.ticks:
+        for a in atoms:
+            if a.startswith("goal_reach("):
+                c = a[len("goal_reach("):-1]
+                if c not in goals:
+                    goals.append(c)
+    return {"d%d" % i: c for i, c in enumerate(goals)}
 
 
 class Mover(standin.StandIn):
@@ -91,6 +104,7 @@ class Motion:
         self.scene = scene
         self.h = host.Host(scene, workdir, levels=levels)
         self.m = Mover(self.h)
+        self.dests = dests(scene)
         self.k = -1
         self.goal = None
         self.committed = False
@@ -98,6 +112,7 @@ class Motion:
         self.exit = None
         self.detours = []
         self.moved = False
+        self.still = 0                         # ticks told to go and not moving
         self.facts = {}
 
     # ── the world's clock ──
@@ -108,19 +123,16 @@ class Motion:
         """Read tick k + 1 under the last move."""
         self.k += 1
         route = self.m.route(self.goal)
-        if self.m.heading is None:
-            self.m.heading = self.m._toward(route[1]) if len(route) > 1 else 0.0
-        chair = {"x": self.m.x, "y": self.m.y, "heading": self.m.heading, "v": self.m.v}
+        if self.m.heading is None and len(route) > 1:
+            self.m.heading = self.m._toward(route[1])
+        chair = {"x": self.m.x, "y": self.m.y, "heading": self.m.heading or 0.0, "v": self.m.v}
         self.r = self.h.step(self.k, chair, route, self.m.band(route))
         self.route, self.pose = route, self.m.pose()
         self.facts = self._bind(route)
 
-    def set_goal(self, cell):
-        self.goal = cell
-
-    def stop(self):
-        """The person's stop (§14.4): the goal is cancelled at once. A committed crossing completes, to the first cell past
-        it; otherwise the chair stops where it is."""
+    def _stop(self):
+        """`reach(none)`, the person's stop (§14.4): the goal is cancelled at once. A committed crossing completes, to the first
+        cell past it; otherwise the chair stops where it is."""
         route = self.m.route(self.goal)
         if self.committed:
             on = [i for i, c in enumerate(route) if self.h.kind_of(c) == "crossing"]
@@ -144,7 +156,7 @@ class Motion:
             if p is None:
                 continue
             dx, dy = p["x"] - self.m.x, p["y"] - self.m.y
-            c, s = math.cos(self.m.heading), math.sin(self.m.heading)
+            c, s = math.cos(self.m.heading or 0.0), math.sin(self.m.heading or 0.0)
             out.append((t, lv, self.r["classes"].get(t), dx * c + dy * s, abs(-dx * s + dy * c)))
         return out
 
@@ -185,6 +197,8 @@ class Motion:
                     out["zone_signal(ahead,%s)" % phase] = 1
             elif kind(ahead) == "crossing":
                 out["unsignalled(ahead)"] = 1
+        if not ahead or kind(ahead) != "crossing":
+            out["no_crossing_ahead"] = 1
         fold = self.r["fold"]
         if fold["resp_lon"] == "none" and not any(p["type"].startswith("xing") and p["dangerous"] for p in self.r["pairs"]):
             out["pairs_safe"] = 1
@@ -234,8 +248,9 @@ class Motion:
                 out["arrived(here)"] = 1
             elif self.moved:
                 out["moving(here)"] = 1
-            elif self.m.mode != "hold":
+            elif self.still >= STILL:
                 out["blocked(here)"] = 1
+        out["way_free"] = 1                               # the cell mover gives way to no one: the local planner's readings
         out["now"] = 1
         return out
 
@@ -269,12 +284,17 @@ class Motion:
 
     # ── the one way in ──
     def tick(self, commands):
-        """The tick's COMMANDS in sequence, (command, arg): `commit`, `detour(role)` and at most one that moves the chair. Moves
+        """The tick's COMMANDS in sequence, (port, arg): `reach(dest)`, `commit(role)`, `detour(role)` and at most one that moves the chair. Moves
         by them and leaves the tick's verdict: → {command, by, rule, moved, off_crossing}; `by` is "restrictor" when it
         overruled, else None; `rule` is None when the mover was told nothing. Call `read` for the next tick."""
         rule = None
         for name, arg in commands:
-            if name.startswith("commit"):
+            if name == "reach":
+                if arg == "none":
+                    self._stop()
+                else:
+                    self.goal = self.dests[arg]
+            elif name == "commit":
                 self.committed = True
             elif name == "detour":
                 z = self.zones.get(arg)
@@ -286,6 +306,7 @@ class Motion:
                 rule = name
         word, by, why = self._restrict(rule)
         self.moved = self._drive(word, rule)
+        self.still = self.still + 1 if self.m.mode != "hold" and not self.moved else 0
         off = self.committed and self.h.kind_of(self.m.cell()) not in ("crossing",) and self.pose["zone"] and \
             self.h.m.zone_kind(self.pose["zone"]) == "crossing"
         if off:

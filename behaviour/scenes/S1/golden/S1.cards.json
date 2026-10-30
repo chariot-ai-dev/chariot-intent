@@ -6,9 +6,9 @@
     "collisions": [],
     "responses": {
      "resp_lon:brake_min": [
-      0,
+      1,
       12,
-      13
+      12
      ]
     },
     "situations": [
@@ -30,8 +30,13 @@
    "actual": {
     "holders": [
      [
-      "responder",
+      "planner",
       1,
+      1
+     ],
+     [
+      "responder",
+      2,
       13
      ],
      [
@@ -48,7 +53,7 @@
     "rows": [
      {
       "ok": true,
-      "requested": 0,
+      "requested": 1,
       "row": {
        "granted_after": "responder",
        "holder": "wc",
@@ -76,7 +81,7 @@
       "spans": [
        [
         "responder",
-        1,
+        2,
         13
        ]
       ]
@@ -150,6 +155,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "ed0273a72c73",
+ "image": "92e092d68090",
  "scene": "S1"
 }

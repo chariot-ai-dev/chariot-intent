@@ -32,7 +32,7 @@ stage act {
   cancel_none [dyn] : idle * tick__cancel(nav) -o idle.   % the race: its done and the stop in one director beat (path_pop, stop_cancel: the sampled order)
   % <<< generated
   %% I go by the person, along the route.
-  go [dyn] : $busy * $tick__grant(nav, controls) * $person_on_plaza(L) * $passable(L) * now -o ().
+  slow_by [dyn] : $busy * $tick__grant(nav, controls) * $person_on_plaza(L) * $passable(L) * now -o ().
   %% Nobody is near any more: the plan has the controls again.
   here [dyn] : busy * $plaza_clear -o idle * tick__done(nav) * tick__release(nav, controls).
 }

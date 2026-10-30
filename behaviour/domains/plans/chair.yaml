@@ -1,6 +1,7 @@
-# The chair's plan for wc-motion (docs/MOTION.md §3): the world's commands and the mover's readings cross to the bridge.
-# tests/test_domains.py holds this list equal to the composition's. Not run in wc-member, which is one process.
+# The chair's plan for wc-motion (docs/MOTION.md §3, §7): the motion process is the world endpoint, the command side and the reading
+# side; the person's atoms stay hosted with wc's process and nothing of them crosses. tests/test_domains.py holds this list equal
+# to the composition's. Not run in one process.
 processes:
   runtime: [responder, planner, nav, wc, chair_director]
-  bridge: {world: [brake_lon, stop_lat_left, stop_lat_right, drive_away, yield_zone, yield_walker, yield_merge, change, accel, keep_limit, keep_gap, keep_lead, keep_cross, brake_cross, brake_follow, go, slow, wait, detour, arrived, blocked, moving]}
+  motion: {world: [brake_lon, stop_lat_left, stop_lat_right, drive_away, yield_zone, yield_walker, yield_merge, change, accel, keep_limit, keep_gap, keep_lead, keep_cross, brake_cross, brake_follow, go, slow, wait, detour, commit, reach, type, safe_long, safe_lat, dangerous, safe_before, resp, safe_lat_left, safe_lat_right, resp_side, xing_case, xing_before, resp_lon, resp_lat, resp_lat_left, resp_lat_right, changing, settled, signalled, settled_to, now, resp_unst, drive_away_sector, adjacent, below_limit, at_limit, lead_slow, lead_ok, accel_ok, accel_no, keep_ok, keep_no, at_dest, zone_at, zprio, can_stop, late, zfree, zbusy, zclear, cross_settled, cross_unsettled, cross_overlap, conflict, share, turn, wait_turn, holder, crossing, tick__stop, person_on_plaza, plaza_clear, zone_kind, unsignalled, zone_signal, at_edge, short_of_edge, pairs_safe, walker_top, cyclists_clear, slow_for, at_ease, person_clear, walker_close, walker_gone, group_ahead, waited, path_open, group_in, curb_dir, open_dir, arrived, blocked, moving, gives_way, blocked_by, way_free, no_crossing_ahead]}
 transport: {carrier: socket, budget: 1}
