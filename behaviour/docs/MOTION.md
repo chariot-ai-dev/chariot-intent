@@ -17,38 +17,59 @@ own ports stays later.
 - Neither reasons in the other's terms. The behaviour never plans in metres; Nav2 never decides whether to
   cross. The semantic map lives with the behaviour; Nav2's costmap is the motion's own and is never a port.
 
-## 2. The boundary: the mover's ports
+## 2. The boundary: the image's own commands cross (v2, after the library's spec/17 review)
 
-The stand-in's one function (`standin.decide` → a command) becomes a port set of the WORLD, finite atoms only
-(spec/17 §5.2), the bridge being a world endpoint in its own process (spec/17 amendment 2):
+The world's COMMAND side is hosted by the bridge process; its READING side by the behaviour's host. The link
+derives the transport ports from the plan (spec/17 §5.2, amendment 2); nothing is translated into a second
+vocabulary. What crosses, runtime → bridge, is the image's `world.in` as the members fire it: road's verbs
+(`brake_lon`, `stop_lat_*`, `yield_zone`, `yield_walker`, `change`, `accel`, `keep_*`, `go`, `turn`, `wait`,
+`take_ramp`, `slow`, the responder's `drive_away(S)`) and wc-member's `detour(Z)`. The bridge is the mover:
+it holds the SEMANTIC ROUTE over the exported net (DESIGN amendment 4 item 3: geometry in the host) and the
+zone → pose table, and interprets each command against them: `go` = the next zone of the route as a Nav2
+goal, `slow` = a speed limit, `wait`/`brake_lon`/`stop_lat_*` = cancel and hold, `take_ramp` = the ramp's
+pose at `slow`, `detour(Z)` = a keep-out around Z and a replan, `drive_away(S)` = one body length into
+sector S then hold (Nav2's backup / drive-on-heading, not a planned goal).
 
-| direction | atom | meaning |
-|---|---|---|
-| world.in (behaviour → mover) | `mover_goto(Z)` | go to zone/cell Z of the route; the bridge maps Z to a pose from the net's table |
-| | `mover_speed(slow)` / `mover_speed(keep)` | the speed limit (Nav2 SpeedLimit) |
-| | `mover_stop` | cancel the current goal, hold |
-| | `mover_resume` | re-send the last goal |
-| | `mover_detour(Z)` | Z is blocked: keep-out around Z, replan to the same goal |
-| | `mover_away(S)` | the responder's unstructured drive-away: a short move (about one body length) into declared sector S of the eight, then hold; Nav2's backup/drive-on-heading behaviour, not a planned goal |
-| world.out (mover → behaviour) | `mover_state(idle \| moving \| arrived \| blocked \| failed)` | Nav2's result/feedback folded to five words |
+What crosses, bridge → runtime, are the mover's readings as world `out` atoms KEYED BY ZONE, so a stale copy
+cannot be mistaken for a new one (the library's finding 7): `arrived(Z)`, `blocked(Z)`, `moving(Z)`; `at_dest`
+stays. A missing message past the budget is folded by the endpoint into `blocked(Z)` (a world peer has no
+member for `tick__stuck`; a sentence in spec/17 closes it). Z ranges over ZONES only (finite, small);
+cells and poses live in the bridge's table (finding 6).
 
-Everything that is not an atom is PERCEPTION, and goes to the HOST, not into the tick: the chair's pose and the
-people's poses (HuNavSim's agents) as the recorder's `states` record, one JSON line per tick, the same shape as
-`scenes/<S>/<S>.states.jsonl` (`bodies: {name: {x, y, heading, length, width, v, vclass}}`, the chair's pose
-beside). The host runs `mixed.perceive` on it, as it does on a scene, and the beliefs, levels and RSS readings
-come out as atoms on the world's `out` as today. This is the user's "emulate it on two sockets and message to
-atom parser".
+**The dead-man.** A Nav2 goal is latched and would outlive a revoke or a socket loss. So motion continues
+only while the holder's command is refreshed every tick (a holder fires its command each tick as it does
+today; a committed crossing keeps its grant under a stop, amendment 9, so it keeps refreshing); the bridge
+cancels the goal when no refresh arrives within the budget: the stop is bounded by budget + 1 ticks, 1 s at
+dt 0.5, about 1.2 m at 1.2 m/s before Nav2's own braking. A socket loss mid-crossing therefore STOPS the
+chair in the lane: the responder is blind either way, and a blind chair clearing a crossing is no safer (the
+architect's ruling, for the user to overturn).
 
-## 3. Transport
+Perception is not a port: the chair's pose and the people's poses (HuNavSim's agents) go to the HOST on a
+SEPARATE connection as the recorder's `states` record, one JSON line per tick, `P tick=<n> <json>`, the shape
+of `scenes/<S>/<S>.states.jsonl`. The host runs `mixed.perceive` on it as on a scene, and beliefs, levels and
+RSS readings come out as atoms on the world's `out` as today. §8's rule holds: the transport carries only
+finite atoms.
 
-One TCP socket pair between the behaviour process and the bridge, the §5.3 lines for atoms
-(`M image=<h12> plan=<h12> from=bridge tick=<n>`, `+`/`-` atom lines, `.`), and one line per tick for the
-perception record: `P tick=<n> <json>`. The bridge is the world endpoint named in the plan
-(`processes: {runtime: [...], bridge: []}` with `world: [mover_goto, mover_speed, mover_stop, mover_resume,
-mover_detour, mover_state]` under `bridge`), so the link derives the transport ports and L18 bounds the latency
-with ρ = 2 at the scenes' tick of 0.5 s. Copy semantics (spec/17 amendment 4): the bridge samples the sim at its
-tick and applies the commands it has at its tick; the behaviour reads the bridge's last message at its tick;
-Nav2 runs at its own rate underneath. A missing message past the budget is the `stuck` report.
+## 3. Transport and plan
+
+```yaml
+processes:
+  runtime: [responder, planner, nav, wc, wc_director]
+  bridge:  {world: [brake_lon, stop_lat_left, stop_lat_right, yield_zone, yield_walker, change, accel,
+                    keep_speed, keep_lane, go, turn, wait, take_ramp, slow, drive_away, detour,
+                    arrived, blocked, moving]}
+transport: {carrier: socket, budget: 1}
+```
+
+`world:` sits INSIDE the process entry (a top-level key is ignored by the linker, deriving no ports). The
+composition carries `response: 3` from wc-member step 2 on: ρ ≥ 2 + budget (L18), and `response` is in the
+image hash, so the scenes and the sim share one image. The §5.4 handshake is the bridge's first line,
+`H image= plan= lock= process=bridge`, so the bridge is started with the three hashes and refuses a mismatch.
+The atoms travel as §5.3 messages (`M … from=bridge tick=<n>`, `+`/`-` lines, `.`); the BEHAVIOUR CLOCKS:
+the bridge answers tick n when it receives tick n (the carrier's lockstep receive), Nav2 free underneath.
+Copy semantics (amendment 4): the bridge applies tick n's commands after its own tick n−1; the behaviour
+reads the bridge's message for tick n at its tick n+1. L18 bounds the transport's latency plan-wide; the
+command → Nav2 reaction latency is NOT bounded by the link and is step 3's measured card.
 
 ## 4. The semantic map of a simulated world
 
