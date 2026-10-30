@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import chair
+from . import base, chair
 from .reader import read
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,15 +42,16 @@ def image():
     return I.image(DOMAINS)
 
 
-def play(atoms, seed=1):
-    """Plays one scene → (the Chair with its records, the image, the wall time in seconds)."""
+def play(atoms, seed=1, planned=False):
+    """Plays one scene → (the Chair with its records, the image, the wall time in seconds). PLANNED: under the local planner on the
+    fake base, not the cell mover (docs/MOTION.md §6.3)."""
     from metis_agent import service as S
     img = image()
     sc = read(atoms)
     agent = Path(S.__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="wc-live-") as wd:
         key = "%s-%f" % (sc.name, time.time())
-        world = chair.Chair(sc, wd)
+        world = chair.Chair(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt) if planned else None)
         chair.RUNS[key] = world
         os.environ["WC_RUN"] = key
         cfg = S.load_config(agent / "config.live.yaml")

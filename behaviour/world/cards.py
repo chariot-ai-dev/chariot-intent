@@ -266,3 +266,20 @@ def evaluate(sc, expect, ticks, driver="stand-in"):
                 actual = {"standin_commands": sorted({t["command"] for t in ticks})}
             card(name, bounds, actual, None)
     return out
+
+
+def motion_cards(log):
+    """MOTION §5's cards and §7's sixth over a motion log. Collisions and the minimum distance are between bodies, as discs; a freeze
+    is a tick told to go, at a standstill, with a free route and no one named."""
+    people = [(t, b) for t in log for b in t["people"] if b["class"] in ("pedestrian", "bicycle")]
+    gap = [(math.hypot(b["x"] - t["pose"]["x"], b["y"] - t["pose"]["y"]) - 0.45 - (0.9 if b["class"] == "bicycle" else 0.3), t["tick"])
+           for t, b in people]
+    arrived = next((t["tick"] for t in log if t["word"] == "arrived"), None)
+    plans = [t["plan"] for t in log if t["plan"]]
+    return {"collisions": sum(1 for g, _ in gap if g <= 0.0),
+            "freezes": [t["tick"] for t in log if t["told"] and t["word"] not in ("arrived", "idle") and not t["moved"] and
+                        (t["free"] or 0.0) >= 0.1 and not t["named"]],
+            "deviation": max((abs(p["offset"]) for p in plans), default=0.0),
+            "time_to_goal": arrived,
+            "min_distance": None if not gap else round(min(gap)[0], 3),
+            "floor_stops": sum(1 for t in log if t["floor"])}

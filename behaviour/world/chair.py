@@ -19,9 +19,9 @@ RUNS = {}                              # the run's key → its Chair (every memb
 
 
 class Chair:
-    def __init__(self, scene, workdir=None, levels=motion.host.LEVELS):
+    def __init__(self, scene, workdir=None, levels=motion.host.LEVELS, base=None):
         self.scene = scene
-        self.world = motion.Motion(scene, workdir, levels=levels)
+        self.world = motion.Motion(scene, workdir, levels=levels, base=base)
         self.slot = {c: d for d, c in motion.dests(scene).items()}
         self.asked = None                      # the person's goal, as last asked
         self.person = {}                       # this tick's atoms of the person's that are readings

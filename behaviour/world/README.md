@@ -68,3 +68,12 @@ Each variant V gets two files in `scenes/<S>/golden/`:
 - `<V>.cards.json`: one entry per card, with its owner. A wc-split card has `ok: null`: it is not played here.
 
 The header's `image` must equal `domains/image.golden`.
+
+## The motion side (wc-motion, docs/MOTION.md)
+
+`motion.py` is the semantic world, the route, the restrictor and the mover behind one function, `Motion.tick`. `chair.py` is the behaviour
+side: the person's atoms, the fired rules turned into the tick's commands, the record. `local.py` is the semantic local planner, stdlib
+only. `base.py` is what the planner needs of a robot, with a fake differential drive for the bench and a replay of a recorded run.
+
+    python -m world.record           S1-S6 on the cell mover, and PLANNED under the planner (scenes/<S>/golden/planned/)
+    python -m world.replay S4        the recorded motion log through Motion: readings and plans byte for byte, no image, no ROS

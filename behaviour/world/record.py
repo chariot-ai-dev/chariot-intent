@@ -9,6 +9,10 @@ Per scene variant V (S1 … S5, S6a, S6b), scenes/<S>/golden/:
                      pairs and fold, the mixed host's facts, refusals
   <V>.cards.json     each card of the scene's `expect`: its owner, the bounds, what the record shows, and ok (null: wc-split's)
 
+Under the local planner on the fake base (wc-motion step 3; docs/MOTION.md §5), for PLANNED, scenes/<S>/golden/planned/:
+  <V>.motion.jsonl   the motion side's log, a line a tick: pose, people, commands, facts, plan: what world/replay.py checks
+  <V>.cards.json     MOTION §5's cards, and the scene's own cards as they fare (their time bounds are the cell mover's)
+
     python -m world.record [V ...]      record (every scene without arguments)
     python -m world.record --check      record into a scratch directory and compare with the committed goldens"""
 import json
@@ -24,6 +28,7 @@ from . import cards
 ROOT = Path(__file__).resolve().parent.parent
 SCENES = ROOT / "scenes"
 VERSION = 1
+PLANNED = ("S2", "S4")
 
 
 def variants():
@@ -62,7 +67,7 @@ def expect_of(scene_dir, v):
 
 def play_image(v, atoms):
     """The scene played by the image on py Live (world/live.py): driver wc-member, the image's hash in the header."""
-    from . import chair, live, motion
+    from . import live, motion
     world, img, wall = live.play(atoms)
     head = {"scene": v, "driver": "wc-member", "image": img.hash, "adapter": adapter(), "recorder": VERSION,
             "header": world.scene.header, "mover": {"fake": "stand-in", "speed": world.m.speed, "slow": motion.SLOW},
@@ -100,11 +105,33 @@ def record(names=None, out_root=None):
     return res
 
 
+def record_planned(names=None, out_root=None):
+    from . import live
+    for s, v, atoms in variants():
+        if v not in PLANNED or (names and v not in names and s not in names):
+            continue
+        world, img, wall = live.play(atoms, planned=True)
+        out = (Path(out_root) / s if out_root else SCENES / s / "golden") / "planned"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / ("%s.motion.jsonl" % v)).write_text("".join(json.dumps(x, sort_keys=True, separators=(",", ":")) + "\n" for x in world.world.log))
+        scene = cards.evaluate(world.scene, expect_of(SCENES / s, v), world.rec, "wc-member")
+        mine = cards.motion_cards(world.world.log)
+        (out / ("%s.cards.json" % v)).write_text(json.dumps({"scene": v, "image": img.hash, "motion": mine, "cards": scene}, indent=1, sort_keys=True) + "\n")
+        print("%-4s planned %3d ticks %5.2f s %s" % (v, len(world.rec), wall, mine))
+
+
 def main(argv):
     if argv[:1] == ["--check"]:
         with tempfile.TemporaryDirectory() as t:
             record(argv[1:], t)
+            record_planned(argv[1:], t)
             diff = []
+            for s, v, _ in variants():
+                if v in PLANNED and (not argv[1:] or v in argv[1:] or s in argv[1:]):
+                    for f in ("%s.motion.jsonl" % v, "%s.cards.json" % v):
+                        a, b = Path(t) / s / "planned" / f, SCENES / s / "golden" / "planned" / f
+                        if not b.exists() or a.read_text() != b.read_text():
+                            diff.append(str(b.relative_to(ROOT)))
             for s, v, _ in variants():
                 if argv[1:] and v not in argv[1:] and s not in argv[1:]:
                     continue
@@ -115,6 +142,7 @@ def main(argv):
             print("goldens: %s" % ("identical" if not diff else "DIFFER: " + ", ".join(diff)))
             return 1 if diff else 0
     record(argv or None)
+    record_planned(argv or None)
     return 0
 
 

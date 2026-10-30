@@ -1,0 +1,123 @@
+{
+ "cards": [
+  {
+   "actual": {
+    "bands": [
+     {
+      "level": "mid",
+      "off": [],
+      "ticks": [
+       0,
+       7
+      ]
+     },
+     {
+      "level": "high",
+      "off": [],
+      "ticks": [
+       9,
+       24
+      ]
+     },
+     {
+      "level": "low",
+      "off": [],
+      "ticks": [
+       30,
+       43
+      ]
+     }
+    ],
+    "levels": "lmmmmmmmhhhhhhhhhhhhhhhhhhhhhhhlllllllllllll"
+   },
+   "card": "belief",
+   "expect": [
+    {
+     "level": "mid",
+     "ticks": [
+      0,
+      7
+     ],
+     "why": "unseen: the birth prior behind parked1"
+    },
+    {
+     "level": "high",
+     "ticks": [
+      9,
+      24
+     ],
+     "why": "seen at tick 8, then in the crosswalk across the chair's path (off it at y 3 by tick 25)"
+    },
+    {
+     "level": "low",
+     "ticks": [
+      30,
+      43
+     ],
+     "why": "on sw_s past the chair, leaving west"
+    }
+   ],
+   "ok": true,
+   "owner": "adapter"
+  },
+  {
+   "actual": {
+    "left_at": 33
+   },
+   "card": "wait",
+   "expect": {
+    "until_after_tick": 25,
+    "why": "yield_walker at high: the chair stays off the crosswalk",
+    "zone": "sw_s"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "consent": 2,
+    "entry": 33
+   },
+   "card": "consent",
+   "expect": {
+    "before_entry": true,
+    "tick": 2
+   },
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "collisions": [],
+    "responses": {
+     "resp_unst:continue": [
+      21,
+      34,
+      14
+     ]
+    },
+    "situations": [
+     "unstructured"
+    ],
+    "violations": []
+   },
+   "card": "rss",
+   "expect": {
+    "collisions": 0,
+    "violations": 0
+   },
+   "ok": true,
+   "owner": "adapter"
+  }
+ ],
+ "image": "92e092d68090",
+ "motion": {
+  "collisions": 0,
+  "deviation": 0.0,
+  "floor_stops": 0,
+  "freezes": [],
+  "min_distance": 0.281,
+  "time_to_goal": null
+ },
+ "scene": "S2"
+}
