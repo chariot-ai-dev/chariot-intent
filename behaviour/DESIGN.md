@@ -310,3 +310,37 @@ bridge is no longer "later"; the ROS 2 carrier for the image's own ports still i
 4. The levels' thresholds stay the host's (`world/host.py`) in this subject, rules reading the host's folded
    `walker_top(L)`; the spec/16 level-port form of `walker_level` is a follow-up once the host exposes the
    belief as a wire port.
+
+## 16. Amendment 7 — nav is the people member, wc the chair's own (the architect's review of the original intent; the user, 2026-10-31: "1-5 completely in line")
+
+The intent of §1 was four members over one perception and one semantic world: road's responder (the proper
+response), road's planner (the route), nav (free-space motion among people, with the belief levels) and the
+arbitration (the drive ticket, §2). The responder, the planner and the ticket held through S1–S6. nav did not:
+the copy of §14.2 holds two rules and no scene has fired it, because the people reasoning moved into `wc`
+(walker levels, groups, a blocker's role, the yield, the bounded wait and the detour: about half of wc's
+rules) and the geometric avoidance moved to the motion side (MOTION §2, the semantic local planner). So the
+chair is three members and a stub, and `wc` is two domains in one package, which §11 of the specialist-tree
+design forbids for testing: a people rule cannot be exercised without the crossing machinery around it.
+
+Rulings:
+
+1. **nav takes the people rules out of wc.** On the road's vocabulary (a sidewalk is a lane, a plaza a cell
+   region, §14.1), nav reads the belief levels and the zone kinds (`walker_top`, `walker_close`, `walker_gone`,
+   `slow_for`, `at_ease`, `group_ahead`, `group_in`, `blocked(Z)`, `blocked_by(R)`, `way_free`, `path_open`,
+   `waited`, `person_clear`) and emits `slow`, `wait`, `yield_walker`, `detour`, `go` on its own states
+   (`slowing`, `yielding`, `holding`, `detouring`). Its resource stays the controls. The two plaza rules of
+   §14.2 are subsumed.
+2. **wc keeps the chair's own concerns**: the person's goal and veto (`reach`, `reach_none`), consent, the
+   curb refusal (`refuse_go`, `ignore_go`), the crossing (approach, the edge, `commit_*`, the committed
+   action, `entered`, `cleared`) and the rules that hold while the chair is ON a crossing (`go_on_crossing`,
+   `slow_on_crossing`: the committed holder is not replaced mid-crossing, spec/15 amendment 9).
+3. **Responder and planner stay road's, by name, unchanged.** The responder covers vehicles and cyclists in
+   lanes, where RSS belongs (the user: RSS is for cars and an inspiration for the road semantics).
+4. **The priority stays** `[[responder, wc], [wc, nav], [wc, planner], [nav, planner]]`: a commit on a crossing
+   outranks a yield, a yield outranks the route.
+5. **The local planner stays geometric and below all of this** (MOTION §2): nav decides that the chair gives
+   way, slows, waits or detours; the planner decides where the body goes.
+
+The cost: wc re-cut into two packages, the goldens re-recorded, the image hash moves. The gain: the member of
+§1, testable on its own atoms (nav's cases run nav alone), and a wc small enough to read. S1–S6's cards keep
+their numbers; the ticket rows name nav where a people decision was wc's. Subject: wc-nav.
