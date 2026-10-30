@@ -477,6 +477,12 @@ class Motion:
         reading = "curb(%s,%s)" % (z1, z2) if "curb(%s,%s)" % (z1, z2) in self.h.zone_facts else None
         return {"to": to, "zone": z2, "reading": reading}
 
+    def halt(self):
+        """The behaviour side has gone quiet: cancel and hold until it is back (the dead-man, MOTION §2)."""
+        self.m.interpret("wait")
+        if isinstance(self.m, Planned):
+            self.m.base.hold()
+
     # ── the one way in ──
     def tick(self, commands):
         """The tick's COMMANDS in sequence, (port, arg): `reach(dest)`, `commit(role)`, `detour(role)` and at most one that moves the chair. Moves

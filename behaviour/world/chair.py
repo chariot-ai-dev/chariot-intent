@@ -19,12 +19,13 @@ RUNS = {}                              # the run's key → its Chair (every memb
 
 
 class Chair:
-    def __init__(self, scene, workdir=None, levels=motion.host.LEVELS, base=None):
+    def __init__(self, scene, workdir=None, levels=motion.host.LEVELS, base=None, world=None):
         self.scene = scene
-        self.world = motion.Motion(scene, workdir, levels=levels, base=base)
+        self.world = world or motion.Motion(scene, workdir, levels=levels, base=base)
         self.slot = {c: d for d, c in motion.dests(scene).items()}
         self.asked = None                      # the person's goal, as last asked
         self.person = {}                       # this tick's atoms of the person's that are readings
+        self.on_crossing = False
         self.h, self.m = self.world.h, self.world.m
         self.closed = False
         self.consent = False
@@ -75,6 +76,10 @@ class Chair:
                 self.consent = True
 
     def _person_facts(self):
+        on = "zone_kind(here,crossing)" in self.facts
+        if self.on_crossing and not on:        # off it: the consent was for that crossing
+            self.consent = False
+        self.on_crossing = on
         self.facts.update(self.person)
         if self.consent:
             self.facts["consent(cross)"] = 1

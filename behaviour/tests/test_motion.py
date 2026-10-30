@@ -167,3 +167,84 @@ def test_the_scenes_cards_under_the_planner_fail_only_where_known(v):
     assert {c["card"] for c in cs if c["ok"] is False} == KNOWN[v]
     m = cards.motion_cards(w.world.log)
     assert m["collisions"] == 0 and m["freezes"] == []
+
+
+def _ports():
+    import yaml
+    return yaml.safe_load((ROOT / "domains" / "plans" / "chair.yaml").read_text())["processes"]["motion"]["world"]
+
+
+def _carriers():
+    import socket
+    transport = pytest.importorskip("metis.transport")
+    socks = [socket.socket() for _ in range(2)]
+    for s in socks:
+        s.bind(("127.0.0.1", 0))
+    a, b = (("127.0.0.1", s.getsockname()[1]) for s in socks)
+    for s in socks:
+        s.close()
+    return transport.SocketCarrier("runtime", a, b), transport.SocketCarrier("motion", b, a)
+
+
+@needs_image
+@pytest.mark.parametrize("v", ["S2", "S4"])
+def test_the_split_over_a_socket_is_the_one_process_run(v):
+    """Behaviour and motion over the one socket pair on loopback: the motion side's log is the unsplit run's golden, byte for byte."""
+    pytest.importorskip("metis_agent.service")
+    import threading
+    from world import base, endpoint, live, motion
+    from world.reader import read
+    run, mot = _carriers()
+    atoms = ROOT / "scenes" / v[:2] / ("%s.atoms" % v)
+    sc = read(atoms)
+    img = live.image()
+    box = {}
+
+    def motion_side():
+        with tempfile.TemporaryDirectory() as wd:
+            mot.hello(img.hash, "p" * 12, "l" * 12)
+            box["world"] = motion.Motion(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt))
+            endpoint.serve(mot, box["world"], _ports(), wait=5.0)
+    t = threading.Thread(target=motion_side)
+    t.start()
+    run.hello(img.hash, "p" * 12, "l" * 12)
+    live.play(atoms, remote=lambda s: endpoint.Remote(run, s, wait=5.0))
+    t.join(timeout=60)
+    run.close()
+    mot.close()
+    mine = [json.dumps(x, sort_keys=True, separators=(",", ":")) for x in box["world"].log]
+    assert mine == (ROOT / "scenes" / v[:2] / "golden" / "planned" / ("%s.motion.jsonl" % v)).read_text().splitlines()
+
+
+def test_only_the_plans_ports_cross_and_a_lost_socket_holds():
+    pytest.importorskip("semantic_world.occupancy")
+    pytest.importorskip("metis.transport")
+    from metis.transport import Stuck
+    from world import base, endpoint, motion
+    from world.reader import read
+    sc = read(ROOT / "scenes" / "S4" / "S4.atoms")
+
+    class Fake:
+        closed = False
+
+        def __init__(self):
+            self.sent, self.n = [], 0
+
+        def receive(self, tick, beat, wait=None, lines=False):
+            self.n += 1
+            if self.n == 1:
+                return {}, []
+            if self.n == 2:
+                return {}, [("reach(d0)", 1), ("go", 1)]
+            self.closed = True
+            raise Stuck("runtime", tick, 2)
+
+        def send(self, tick, diff, sequence=()):
+            self.sent.append(diff)
+    c = Fake()
+    with tempfile.TemporaryDirectory() as wd:
+        w = motion.Motion(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt))
+        assert endpoint.serve(c, w, _ports()) == 2
+    names = {a.split("(")[0] for d in c.sent for a in d}
+    assert names and names <= set(_ports()) and "group_at" not in names
+    assert w.m.mode == "hold"
