@@ -111,7 +111,7 @@ def test_s3_it_says_it_gives_way_and_keeps_moving():
 
 def test_the_rss_set_as_a_wall_stops_the_chair_longer_and_is_no_safer_on_s2():
     from world import cards
-    floor, wall = (cards.motion_cards(go_always("S2", 60, wall=x).log) for x in (False, True))
+    floor, wall = (cards.motion_cards(go_always("S2", 44, wall=x).log) for x in (False, True))
     assert wall["time_to_goal"] > floor["time_to_goal"] + 10
     assert wall["min_distance"] <= floor["min_distance"]
 
