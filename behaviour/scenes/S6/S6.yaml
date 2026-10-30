@@ -27,6 +27,8 @@ variants:
   b:
     title: the person vetoes after the commit (signalled)
     chair: {at: [61.5, 2.5], width: 0.7, length: 1.1, speed: 1.2}
+    params:
+      min_walk: 15.0                     # s: the walk's own length here, what a commit can count on
     signals:
       xw: [[0, walk], [30, dont_walk]]
     person:

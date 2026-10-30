@@ -102,7 +102,7 @@ def holders(ticks):
 def _ticket_row(row, spans, ticks):
     """One row of a `tickets` bound against the record (a tick band is checked with ±TOL)."""
     if "command" in row:
-        hit = [t["tick"] for t in ticks if t["command"] == row["command"] and t["by"] == "wc"]
+        hit = [t["tick"] for t in ticks if t["command"] == row["command"] and t["by"] == row.get("by", "wc")]
         return {"row": row, "ticks": [hit[0], hit[-1]] if hit else None, "ok": bool(hit)}
     mine = [s for s in spans if s[0] == row["holder"]]
     res = {"row": row, "spans": mine}

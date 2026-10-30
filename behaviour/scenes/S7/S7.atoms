@@ -1,0 +1,519 @@
+scene S7 net=park dt=0.5 ticks=140 cell=1.0 seg=5.0
+I cell_zone(c0_0,plaza_w) 1
+I cell_zone(c0_1,plaza_w) 1
+I cell_zone(c0_2,plaza_w) 1
+I cell_zone(c0_3,plaza_w) 1
+I cell_zone(c0_4,plaza_w) 1
+I cell_zone(c0_5,plaza_w) 1
+I cell_zone(c0_6,plaza_w) 1
+I cell_zone(c0_7,plaza_w) 1
+I cell_zone(c0_8,plaza_w) 1
+I cell_zone(c10_0,path_a) 1
+I cell_zone(c10_6,path_b) 1
+I cell_zone(c10_7,path_b) 1
+I cell_zone(c10_8,path_b) 1
+I cell_zone(c11_0,path_a) 1
+I cell_zone(c11_6,path_b) 1
+I cell_zone(c11_7,path_b) 1
+I cell_zone(c11_8,path_b) 1
+I cell_zone(c12_0,path_a) 1
+I cell_zone(c12_6,path_b) 1
+I cell_zone(c12_7,path_b) 1
+I cell_zone(c12_8,path_b) 1
+I cell_zone(c13_0,path_a) 1
+I cell_zone(c13_6,path_b) 1
+I cell_zone(c13_7,path_b) 1
+I cell_zone(c13_8,path_b) 1
+I cell_zone(c14_0,path_a) 1
+I cell_zone(c14_6,path_b) 1
+I cell_zone(c14_7,path_b) 1
+I cell_zone(c14_8,path_b) 1
+I cell_zone(c15_0,path_a) 1
+I cell_zone(c15_6,path_b) 1
+I cell_zone(c15_7,path_b) 1
+I cell_zone(c15_8,path_b) 1
+I cell_zone(c16_0,path_a) 1
+I cell_zone(c16_6,path_b) 1
+I cell_zone(c16_7,path_b) 1
+I cell_zone(c16_8,path_b) 1
+I cell_zone(c17_0,path_a) 1
+I cell_zone(c17_6,path_b) 1
+I cell_zone(c17_7,path_b) 1
+I cell_zone(c17_8,path_b) 1
+I cell_zone(c18_0,path_a) 1
+I cell_zone(c18_6,path_b) 1
+I cell_zone(c18_7,path_b) 1
+I cell_zone(c18_8,path_b) 1
+I cell_zone(c19_0,path_a) 1
+I cell_zone(c19_6,path_b) 1
+I cell_zone(c19_7,path_b) 1
+I cell_zone(c19_8,path_b) 1
+I cell_zone(c1_0,plaza_w) 1
+I cell_zone(c1_1,plaza_w) 1
+I cell_zone(c1_2,plaza_w) 1
+I cell_zone(c1_3,plaza_w) 1
+I cell_zone(c1_4,plaza_w) 1
+I cell_zone(c1_5,plaza_w) 1
+I cell_zone(c1_6,plaza_w) 1
+I cell_zone(c1_7,plaza_w) 1
+I cell_zone(c1_8,plaza_w) 1
+I cell_zone(c20_0,path_a) 1
+I cell_zone(c20_6,path_b) 1
+I cell_zone(c20_7,path_b) 1
+I cell_zone(c20_8,path_b) 1
+I cell_zone(c21_0,path_a) 1
+I cell_zone(c21_6,path_b) 1
+I cell_zone(c21_7,path_b) 1
+I cell_zone(c21_8,path_b) 1
+I cell_zone(c22_0,path_a) 1
+I cell_zone(c22_6,path_b) 1
+I cell_zone(c22_7,path_b) 1
+I cell_zone(c22_8,path_b) 1
+I cell_zone(c23_0,path_a) 1
+I cell_zone(c23_6,path_b) 1
+I cell_zone(c23_7,path_b) 1
+I cell_zone(c23_8,path_b) 1
+I cell_zone(c24_0,path_a) 1
+I cell_zone(c24_6,path_b) 1
+I cell_zone(c24_7,path_b) 1
+I cell_zone(c24_8,path_b) 1
+I cell_zone(c25_0,path_a) 1
+I cell_zone(c25_6,path_b) 1
+I cell_zone(c25_7,path_b) 1
+I cell_zone(c25_8,path_b) 1
+I cell_zone(c26_0,path_a) 1
+I cell_zone(c26_6,path_b) 1
+I cell_zone(c26_7,path_b) 1
+I cell_zone(c26_8,path_b) 1
+I cell_zone(c27_0,path_a) 1
+I cell_zone(c27_6,path_b) 1
+I cell_zone(c27_7,path_b) 1
+I cell_zone(c27_8,path_b) 1
+I cell_zone(c28_0,path_a) 1
+I cell_zone(c28_6,path_b) 1
+I cell_zone(c28_7,path_b) 1
+I cell_zone(c28_8,path_b) 1
+I cell_zone(c29_0,path_a) 1
+I cell_zone(c29_6,path_b) 1
+I cell_zone(c29_7,path_b) 1
+I cell_zone(c29_8,path_b) 1
+I cell_zone(c2_0,plaza_w) 1
+I cell_zone(c2_1,plaza_w) 1
+I cell_zone(c2_2,plaza_w) 1
+I cell_zone(c2_3,plaza_w) 1
+I cell_zone(c2_4,plaza_w) 1
+I cell_zone(c2_5,plaza_w) 1
+I cell_zone(c2_6,plaza_w) 1
+I cell_zone(c2_7,plaza_w) 1
+I cell_zone(c2_8,plaza_w) 1
+I cell_zone(c30_0,path_a) 1
+I cell_zone(c30_6,path_b) 1
+I cell_zone(c30_7,path_b) 1
+I cell_zone(c30_8,path_b) 1
+I cell_zone(c31_0,path_a) 1
+I cell_zone(c31_6,path_b) 1
+I cell_zone(c31_7,path_b) 1
+I cell_zone(c31_8,path_b) 1
+I cell_zone(c32_0,path_a) 1
+I cell_zone(c32_6,path_b) 1
+I cell_zone(c32_7,path_b) 1
+I cell_zone(c32_8,path_b) 1
+I cell_zone(c33_0,path_a) 1
+I cell_zone(c33_6,path_b) 1
+I cell_zone(c33_7,path_b) 1
+I cell_zone(c33_8,path_b) 1
+I cell_zone(c34_0,plaza_e) 1
+I cell_zone(c34_1,plaza_e) 1
+I cell_zone(c34_2,plaza_e) 1
+I cell_zone(c34_3,plaza_e) 1
+I cell_zone(c34_4,plaza_e) 1
+I cell_zone(c34_5,plaza_e) 1
+I cell_zone(c34_6,plaza_e) 1
+I cell_zone(c34_7,plaza_e) 1
+I cell_zone(c34_8,plaza_e) 1
+I cell_zone(c35_0,plaza_e) 1
+I cell_zone(c35_1,plaza_e) 1
+I cell_zone(c35_2,plaza_e) 1
+I cell_zone(c35_3,plaza_e) 1
+I cell_zone(c35_4,plaza_e) 1
+I cell_zone(c35_5,plaza_e) 1
+I cell_zone(c35_6,plaza_e) 1
+I cell_zone(c35_7,plaza_e) 1
+I cell_zone(c35_8,plaza_e) 1
+I cell_zone(c36_0,plaza_e) 1
+I cell_zone(c36_1,plaza_e) 1
+I cell_zone(c36_2,plaza_e) 1
+I cell_zone(c36_3,plaza_e) 1
+I cell_zone(c36_4,plaza_e) 1
+I cell_zone(c36_5,plaza_e) 1
+I cell_zone(c36_6,plaza_e) 1
+I cell_zone(c36_7,plaza_e) 1
+I cell_zone(c36_8,plaza_e) 1
+I cell_zone(c37_0,plaza_e) 1
+I cell_zone(c37_1,plaza_e) 1
+I cell_zone(c37_2,plaza_e) 1
+I cell_zone(c37_3,plaza_e) 1
+I cell_zone(c37_4,plaza_e) 1
+I cell_zone(c37_5,plaza_e) 1
+I cell_zone(c37_6,plaza_e) 1
+I cell_zone(c37_7,plaza_e) 1
+I cell_zone(c37_8,plaza_e) 1
+I cell_zone(c3_0,plaza_w) 1
+I cell_zone(c3_1,plaza_w) 1
+I cell_zone(c3_2,plaza_w) 1
+I cell_zone(c3_3,plaza_w) 1
+I cell_zone(c3_4,plaza_w) 1
+I cell_zone(c3_5,plaza_w) 1
+I cell_zone(c3_6,plaza_w) 1
+I cell_zone(c3_7,plaza_w) 1
+I cell_zone(c3_8,plaza_w) 1
+I cell_zone(c4_0,path_a) 1
+I cell_zone(c4_6,path_b) 1
+I cell_zone(c4_7,path_b) 1
+I cell_zone(c4_8,path_b) 1
+I cell_zone(c5_0,path_a) 1
+I cell_zone(c5_6,path_b) 1
+I cell_zone(c5_7,path_b) 1
+I cell_zone(c5_8,path_b) 1
+I cell_zone(c6_0,path_a) 1
+I cell_zone(c6_6,path_b) 1
+I cell_zone(c6_7,path_b) 1
+I cell_zone(c6_8,path_b) 1
+I cell_zone(c7_0,path_a) 1
+I cell_zone(c7_6,path_b) 1
+I cell_zone(c7_7,path_b) 1
+I cell_zone(c7_8,path_b) 1
+I cell_zone(c8_0,path_a) 1
+I cell_zone(c8_6,path_b) 1
+I cell_zone(c8_7,path_b) 1
+I cell_zone(c8_8,path_b) 1
+I cell_zone(c9_0,path_a) 1
+I cell_zone(c9_6,path_b) 1
+I cell_zone(c9_7,path_b) 1
+I cell_zone(c9_8,path_b) 1
+I chair_start(c2_0) 1
+I join(path_a,plaza_e) 1
+I join(path_a,plaza_w) 1
+I join(path_b,plaza_e) 1
+I join(path_b,plaza_w) 1
+I join(plaza_e,path_a) 1
+I join(plaza_e,path_b) 1
+I join(plaza_w,path_a) 1
+I join(plaza_w,path_b) 1
+I kind(w1,walker) 1
+I vclass(w1,pedestrian) 1
+I width_cm(path_a,160) 1
+I width_cm(path_b,300) 1
+I zone_kind(path_a,path) 1
+I zone_kind(path_b,path) 1
+I zone_kind(plaza_e,plaza) 1
+I zone_kind(plaza_w,plaza) 1
+T 0
++ actor_at(w1,c24_0) 1
++ goal_reach(c36_0) 1
++ truth_intent(w1,cross) 1
+.
+T 1
++ actor_at(w1,c23_0) 1
+- actor_at(w1,c24_0) 1
+.
+T 2
++ actor_at(w1,c22_0) 1
+- actor_at(w1,c23_0) 1
+.
+T 3
+.
+T 4
++ actor_at(w1,c21_0) 1
+- actor_at(w1,c22_0) 1
+.
+T 5
++ actor_at(w1,c20_0) 1
+- actor_at(w1,c21_0) 1
+.
+T 6
+.
+T 7
++ actor_at(w1,c19_0) 1
+- actor_at(w1,c20_0) 1
+.
+T 8
++ actor_at(w1,c18_0) 1
+- actor_at(w1,c19_0) 1
+.
+T 9
+.
+T 10
++ actor_at(w1,c17_0) 1
+- actor_at(w1,c18_0) 1
+.
+T 11
++ actor_at(w1,c16_0) 1
+- actor_at(w1,c17_0) 1
+.
+T 12
+.
+T 13
++ actor_at(w1,c15_0) 1
+- actor_at(w1,c16_0) 1
+.
+T 14
++ actor_at(w1,c14_0) 1
+- actor_at(w1,c15_0) 1
+.
+T 15
+.
+T 16
++ actor_at(w1,c13_0) 1
+- actor_at(w1,c14_0) 1
+.
+T 17
++ actor_at(w1,c12_0) 1
+- actor_at(w1,c13_0) 1
+.
+T 18
+.
+T 19
++ truth_intent(w1,stay) 1
+- truth_intent(w1,cross) 1
+.
+T 20
+.
+T 21
+.
+T 22
+.
+T 23
+.
+T 24
+.
+T 25
+.
+T 26
+.
+T 27
+.
+T 28
+.
+T 29
+.
+T 30
+.
+T 31
+.
+T 32
+.
+T 33
+.
+T 34
+.
+T 35
+.
+T 36
+.
+T 37
+.
+T 38
+.
+T 39
+.
+T 40
+.
+T 41
+.
+T 42
+.
+T 43
+.
+T 44
+.
+T 45
+.
+T 46
+.
+T 47
+.
+T 48
+.
+T 49
+.
+T 50
+.
+T 51
+.
+T 52
+.
+T 53
+.
+T 54
+.
+T 55
+.
+T 56
+.
+T 57
+.
+T 58
+.
+T 59
+.
+T 60
+.
+T 61
+.
+T 62
+.
+T 63
+.
+T 64
+.
+T 65
+.
+T 66
+.
+T 67
+.
+T 68
+.
+T 69
+.
+T 70
+.
+T 71
+.
+T 72
+.
+T 73
+.
+T 74
+.
+T 75
+.
+T 76
+.
+T 77
+.
+T 78
+.
+T 79
+.
+T 80
+.
+T 81
+.
+T 82
+.
+T 83
+.
+T 84
+.
+T 85
+.
+T 86
+.
+T 87
+.
+T 88
+.
+T 89
+.
+T 90
+.
+T 91
+.
+T 92
+.
+T 93
+.
+T 94
+.
+T 95
+.
+T 96
+.
+T 97
+.
+T 98
+.
+T 99
+.
+T 100
+.
+T 101
+.
+T 102
+.
+T 103
+.
+T 104
+.
+T 105
+.
+T 106
+.
+T 107
+.
+T 108
+.
+T 109
+.
+T 110
+.
+T 111
+.
+T 112
+.
+T 113
+.
+T 114
+.
+T 115
+.
+T 116
+.
+T 117
+.
+T 118
+.
+T 119
+.
+T 120
+.
+T 121
+.
+T 122
+.
+T 123
+.
+T 124
+.
+T 125
+.
+T 126
+.
+T 127
+.
+T 128
+.
+T 129
+.
+T 130
+.
+T 131
+.
+T 132
+.
+T 133
+.
+T 134
+.
+T 135
+.
+T 136
+.
+T 137
+.
+T 138
+.
+T 139
+.

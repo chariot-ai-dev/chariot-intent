@@ -23,6 +23,7 @@ NEAR_AHEAD = 15.0                      # m: a person at mid or high this far ahe
 NEAR_BESIDE = 8.0                      # m: … and any person this close along the way, ahead or behind, until it has gone by
 NEAR_LATERAL = 3.0                     # m off the chair's line: farther than this is another path, not the near band
 WALKER_CLOSE = 3.0                     # m ahead: a walker at high here is yielded to, off a crossing (§3.3)
+WALKER_GONE = 5.0                      # m ahead: a walker close stays close this far, unless it is low or behind (it is held)
 GROUP_NEAR = 4.0                       # m: the group's nearest member this close along the route: the wait (§14.1)
 WAIT = 8                               # ticks: the bounded wait at a blocked lane, then `detour` (§14.3)
 SLOW = 0.6                             # m/s: the `slow` command's pace, half the chair's (a placeholder)
@@ -65,6 +66,7 @@ class Mover(standin.StandIn):
     def __init__(self, h):
         super().__init__(h)
         self.avoid, self.detoured = set(), set()
+        self.way = (1.0, 0.0)              # the unit vector along the route, as last read
         self.mode = "hold"                 # hold | go | slow
         self.away = None
         self.age = 0                       # ticks since the last command
@@ -86,13 +88,32 @@ class Mover(standin.StandIn):
             self.mode = "hold"
         elif verb == "detour":
             self.detoured.add(arg)
-            c, s = math.cos(self.heading), math.sin(self.heading)    # keep out of Z ahead; the way it came leads out
-            self.avoid |= {n for n, (_, _, z) in self.h.m.load()["cells"].items() if z == arg and
-                           (self.h.xy(n)[0] - self.x) * c + (self.h.xy(n)[1] - self.y) * s > 0}
+            self.avoid |= self._closing(arg)
         elif verb == "drive":
             self.mode, self.away = "hold", arg
         else:
             raise ValueError("mover: no command %r" % (command,))
+
+    def _closing(self, zone):
+        """The cells a detour keeps out of: ZONE ahead along the route, whichever way the chair faces; the way it came leads out."""
+        x, y = self.way
+        return {n for n, (_, _, z) in self.h.m.load()["cells"].items() if z == zone and
+                (self.h.xy(n)[0] - self.x) * x + (self.h.xy(n)[1] - self.y) * y > 0}
+
+    def route(self, to, without=None):
+        """The route to TO; WITHOUT: as a detour out of that zone would leave it."""
+        avoid = self.avoid
+        self.avoid = avoid | self._closing(without) if without else avoid
+        out = super().route(to)
+        self.avoid = avoid
+        if not without and len(out) > 1:
+            self.way = self._way_along(out)
+        return out
+
+    def _way_along(self, route):
+        x, y = self.h.xy(route[min(AHEAD, len(route) - 1)])
+        d = math.hypot(x - self.x, y - self.y) or 1.0
+        return (x - self.x) / d, (y - self.y) / d
 
     def causes(self):
         """(the tracks the mover gives way to, the tracks it is blocked by): the cell mover knows of no one."""
@@ -237,14 +258,15 @@ class Planned(Mover):
         prefer = self._prefer(line) if len(line) > 1 else 0.0
         if self.mode == "hold" or len(line) < 2:
             self.base.hold()
-            if self.stopped_for and len(line) > 1:             # told to wait: the way is still blocked if it would not go
+            if len(line) > 1:                                  # told to wait: what it would do if told to go
                 what_if = self._search(line, allowed, cap, people, prefer)
                 free = self._search(line, allowed, cap, [], prefer)
-                if free is not None and (what_if is None or what_if.first < STILL_M) and free.first >= STILL_M:
-                    who = self._attribute(what_if, free, line, allowed, cap, people, prefer)
+                who = self._attribute(what_if, free, line, allowed, cap, people, prefer) if free is not None else None
+                if self.stopped_for and free is not None and (what_if is None or what_if.first < STILL_M) and free.first >= STILL_M:
                     self.blocking = [who] if who else []
                 else:
                     self.stopped_for = 0
+                    self.giving = [who] if who else []
             return self._settled(before, False)
         plan = self._search(line, allowed, cap, people, prefer, wall)
         free = self._search(line, allowed, cap, [], prefer)
@@ -288,7 +310,11 @@ class Motion:
         self.k = -1
         self.goal = None
         self.committed = False
-        self.waiting = None                    # the tick the wait at a group began
+        self.waiting = None                    # the tick the bounded wait began (a group, a blocker, a walker held)
+        self.held = set()                      # the walkers close, held until they have gone (way_held)
+        self.passed = set()                    # … and those a detour went around, until they have gone
+        self.walk = {}                         # signalled zone → the tick its walk began
+        self.ramps = None                      # on a crossing: (the cell entered by, the ramps are slow)
         self.exit = None
         self.detours = []
         self.moved = False
@@ -340,6 +366,48 @@ class Motion:
             out.append((t, lv, self.r["classes"].get(t), dx * c + dy * s, abs(-dx * s + dy * c)))
         return out
 
+    def _time_left(self, zone, route):
+        """Seconds of ZONE's walk still sure: the signal's minimum walk (the scene's `min_walk`; with none, the crossing's time at the
+        cap, so only a walk just begun) less its age. A real signal may have no countdown: nothing here reads the phase's end."""
+        if zone not in self.walk:
+            return None
+        least = self.scene.header.get("min_walk")
+        least = float(least) if least is not None else self._cross_m(zone, route) / self.m.speed
+        return least - (self.k - self.walk[zone]) * self.scene.dt
+
+    def _cross_m(self, zone, route):
+        """Metres along ROUTE from the chair to the first cell past ZONE."""
+        at, total, seen = (self.m.x, self.m.y), 0.0, False
+        for c in route[1:]:
+            xy = self.h.xy(c)
+            total += math.hypot(xy[0] - at[0], xy[1] - at[1])
+            at = xy
+            seen = seen or self.h.zone_of(c) == zone
+            if seen and self.h.zone_of(c) != zone:
+                break
+        return total
+
+    def _on_ramp(self, here, route, crossing):
+        """The crossing's first and last route cells, slow only with time to spare: no deadline, or the walk outlasts the slow pace
+        over them. Decided on entering, so a crossing has one answer."""
+        if not crossing or not route:
+            self.ramps = None
+            return False
+        if self.ramps is None:
+            left = self._time_left(here, route)
+            ramp = 2 * float(self.scene.header["cell"])
+            need = max(0.0, self._cross_m(here, route) - ramp) / self.m.speed + ramp / SLOW
+            self.ramps = (route[0], here not in self.h.signalled or (left is not None and left >= need))
+        last = len(route) > 1 and self.h.zone_of(route[1]) != here
+        return self.ramps[1] and (route[0] == self.ramps[0] or last)
+
+    def _along(self, route, person):
+        """Metres PERSON is ahead along the ROUTE: a chair backing away still has the walker it backs from in front of it."""
+        if len(route) < 2:
+            return person[3]
+        at = self.h.m.load()["pos"][person[0]]
+        return (at["x"] - self.m.x) * self.m.way[0] + (at["y"] - self.m.y) * self.m.way[1]
+
     def _bind(self, route):
         here = self.pose["zone"]
         ahead = self._ahead(route)
@@ -379,6 +447,14 @@ class Motion:
                 out["unsignalled(ahead)"] = 1
         if not ahead or kind(ahead) != "crossing":
             out["no_crossing_ahead"] = 1
+        for z in self.h.signalled:
+            if "signal(%s,walk)" % z in src:
+                self.walk.setdefault(z, self.k)
+            else:
+                self.walk.pop(z, None)
+        left = self._time_left(ahead, route) if ahead else None
+        if left is not None and left >= self._cross_m(ahead, route) / self.m.speed:
+            out["can_clear(ahead)"] = 1
         fold = self.r["fold"]
         if fold["resp_lon"] == "none" and not any(p["type"].startswith("xing") and p["dangerous"] for p in self.r["pairs"]):
             out["pairs_safe"] = 1
@@ -394,6 +470,7 @@ class Motion:
                 ((0 <= p[3] <= NEAR_AHEAD and p[1] != "low") or abs(p[3]) <= NEAR_BESIDE)]
         narrow = "path_width(%s,narrow)" % here in self.h.zone_facts
         crossing = here is not None and kind(here) == "crossing"
+        out["on_ramp" if self._on_ramp(here, route, crossing) else "off_ramp"] = 1
         if near:
             out["slow_for(person)"] = 1
         else:
@@ -403,24 +480,17 @@ class Motion:
         if not near and not narrow:
             out["at_ease"] = 1
         close = [p for p in people if p[2] != "bicycle" and p[1] == "high" and 0 <= p[3] <= WALKER_CLOSE]
-        out["walker_close" if close and not crossing else "walker_gone"] = 1
+        stays = {p[0] for p in people if p[1] != "low" and 0 <= self._along(route, p) <= WALKER_GONE}
+        self.passed &= stays
+        self.held = set() if crossing else {p[0] for p in close if p[0] not in self.passed} | (self.held & stays)
+        out["walker_close" if self.held else "walker_gone"] = 1
         group = self._group(route, src)
         self.zones = {"here": here, "ahead": ahead}
         if group:
             out["group_ahead"] = 1
             out["group_in(%s)" % ("here" if group == here else "ahead")] = 1
-            if self.waiting is None:
-                self.waiting = self.k
-            if self.k - self.waiting >= WAIT:
-                out["waited"] = 1
         else:
             out["path_open"] = 1
-        on_plaza = [p[1] for p in people if p[3] <= NEAR_AHEAD and here and kind(here) == "plaza" and p[4] <= WALKER_CLOSE
-                    and 0 <= p[3] <= WALKER_CLOSE]
-        if on_plaza:
-            out["person_on_plaza(%s)" % max(on_plaza, key=RANK.get)] = 1
-        else:
-            out["plaza_clear"] = 1
         for d in standin.DIRS:
             out[("curb_dir(%s)" if self._curb(d) else "open_dir(%s)") % d] = 1
         if here:                                          # the mover's readings, keyed (MOTION §2)
@@ -437,17 +507,36 @@ class Motion:
         for t in blocking:
             if t in roles:
                 out["blocked_by(%s)" % roles[t]] = 1
-        if not giving and not blocking:
-            out["way_free"] = 1
         if blocking:
             out.pop("blocked(here)", None)
             out["group_in(here)"] = 1
-            if self.waiting is None:
-                self.waiting = self.k
-            if self.k - self.waiting >= WAIT:
-                out["waited"] = 1
+        out["way_held" if giving or blocking or self.held or group or "blocked(here)" in out else "way_free"] = 1
+        self._wait(out, bool(self.held or group or blocking), {t: r for t, r in roles.items() if t in self.held})
         out["now"] = 1
         return out
+
+    def _wait(self, out, waiting, held):
+        """The bounded wait's clock, which stops when the cause goes. Once it is over a walker held is a blocker by its role, and a
+        detour is offered only where it leaves a way to the goal: elsewhere the chair stays held, the cause named."""
+        if not waiting:
+            self.waiting = None
+            return
+        if self.waiting is None:
+            self.waiting = self.k
+        if self.k - self.waiting < WAIT:
+            return
+        out["waited"] = 1
+        pos = self.h.m.load().get("pos") or {}
+        for t, r in held.items():
+            out["blocked_by(%s)" % r] = 1
+            c = self.h.cell_at(pos[t]["x"], pos[t]["y"]) if t in pos else None
+            z = self.h.zone_of(c) if c else None
+            role = next((k for k, v in self.zones.items() if v == z), None)
+            if role:
+                out["group_in(%s)" % role] = 1
+        for role, z in self.zones.items():
+            if "group_in(%s)" % role in out and self.m.route(self.goal, without=z)[-1:] != [self.goal]:
+                del out["group_in(%s)" % role]
 
     def _group(self, route, src):
         """The zone of a group on the route ahead, its nearest member within GROUP_NEAR of the chair, else None."""
@@ -503,6 +592,8 @@ class Motion:
                     self.m.interpret("detour", z)
                     self.detours.append({"tick": self.k, "zone": z, "role": arg})
                 self.waiting = None
+                self.passed |= self.held
+                self.held = set()
             else:
                 rule = name
         word, by, why = self._restrict(rule)

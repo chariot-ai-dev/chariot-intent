@@ -1,4 +1,4 @@
-scene S1 net=street dt=0.5 ticks=40 cell=1.0 seg=5.0
+scene S1 net=street dt=0.5 ticks=40 cell=1.0 seg=5.0 min_walk=11.0
 I cell_zone(c40_0,sw_s) 1
 I cell_zone(c40_1,sw_s) 1
 I cell_zone(c40_10,sw_n) 1

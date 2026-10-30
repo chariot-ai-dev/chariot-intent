@@ -100,7 +100,7 @@ Group_at on a narrow path; wait vs detour, the detour the planner's goal (DESIGN
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S4 | tickets | planner; nav; planner after the wait | planner 1–5, nav 6–32, planner 33–33, nav 34–55, planner 56–126 | pass |
+| S4 | tickets | planner; wc `wait`; planner after the wait | planner 1–5, nav 6–32, planner 33–33, nav 34–55, planner 56–126 | pass |
 | S4 | path | ends plaza_w, path_b, plaza_e; never path_a beyond c12_0 | plaza_w, path_a, plaza_w, path_b, plaza_e; ends at c36_0 | pass |
 | S4 | reached | c36_0 by tick 140 | tick 126 | pass |
 
@@ -114,6 +114,24 @@ The route uses ramps only; a granted `go` into a curb is refused by wc's gate (D
 | S5 | route | sw_s, xw, sw_n over ramp, ramp | sw_s, xw, sw_n over ramp, ramp | pass |
 | S5 | lane_only_in | in a lane only in xw | xw; no tick in a lane zone | pass |
 | S5 | reached | c44_11 by tick 70 | tick 69 | pass |
+
+### S7: park path, one person stops on it
+
+The yield's bounded wait, then the standing walker a blocker by role and the detour (wc-nav step 3).
+
+| run | card | bound | recorded | |
+|---|---|---|---|---|
+| S7 | path | ends plaza_w, path_b, plaza_e; never path_a beyond c12_0 | plaza_w, path_a, plaza_w, path_b, plaza_e; ends at c36_0 | pass |
+| S7 | reached | c36_0 by tick 140 | tick 118 | pass |
+
+### S8: sidewalk, one person stops on the only way
+
+The yield's bounded wait with no detour to offer; the chair stays held, the cause named, and goes on when the person goes (wc-nav step 3).
+
+| run | card | bound | recorded | |
+|---|---|---|---|---|
+| S8 | rss | 0 violations, 0 collisions | 0, 0; unstructured; brake_min at 35–38; brake at 35–38; continue at 64–70; drive_away at 36–37 | pass |
+| S8 | reached | c80_0 by tick 110 | tick 100 | pass |
 
 ### S6: the person vetoes
 
