@@ -10,4 +10,4 @@ boundaries:
   - world: [zone_kind(here, crossing), zone_kind(ahead, sidewalk), person_clear, off_ramp, walker_top(low), cyclists_clear, now, no_crossing_ahead]
     expect: {status: running, fired: [entered, decide, go_on_crossing, back, again]}
   - world: [zone_kind(here, sidewalk), person_clear, walker_top(low), cyclists_clear, now, no_crossing_ahead]
-    expect: {out: [tick__done(wc), tick__release(wc, controls), tick__yield(wc, controls)], status: success, fired: [cleared, decide, back, drop, again]}
+    expect: {out: [tick__done(wc), tick__released(wc, controls, g0), tick__yield(wc, controls)], status: success, fired: [cleared, released, decide, back, drop, again]}

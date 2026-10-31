@@ -5,6 +5,7 @@ include "../nav_domain.llp".
 include "../capacity.llp".
 include "../tick_types.llp".
 
+#init tick__gen(nav, controls, g0) 1
 #steps 8
 #seeds 1
 #init idle 1
