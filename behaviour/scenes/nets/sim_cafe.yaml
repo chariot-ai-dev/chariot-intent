@@ -1,0 +1,84 @@
+# Exported by tools/bridge/export_net.py from sim_cafe_map.yaml, in Nav2's map frame.
+net: sim_cafe
+cell: 1.0
+seg: 5.0
+zones:
+- id: z0
+  kind: plaza
+  rect: [-4.0, -10.0, -2.0, 7.0]
+- id: z1
+  kind: plaza
+  rect: [-1.0, -1.0, 3.0, 7.0]
+- id: z2
+  kind: plaza
+  rect: [-1.0, -10.0, 2.0, -2.0]
+- id: z3
+  kind: path
+  rect: [-2.0, -5.0, -1.0, 3.0]
+  width: 1.0
+- id: z4
+  kind: path
+  rect: [-5.0, 1.0, -4.0, 7.0]
+  width: 1.0
+- id: z5
+  kind: path
+  rect: [-5.0, -10.0, -4.0, -6.0]
+  width: 1.0
+- id: z6
+  kind: path
+  rect: [2.0, -5.0, 3.0, -1.0]
+  width: 1.0
+- id: z7
+  kind: path
+  rect: [3.0, 7.0, 4.0, 10.0]
+  width: 1.0
+- id: z8
+  kind: path
+  rect: [-5.0, -5.0, -4.0, -3.0]
+  width: 1.0
+- id: z9
+  kind: path
+  rect: [-2.0, -8.0, -1.0, -6.0]
+  width: 1.0
+- id: z10
+  kind: path
+  rect: [2.0, -8.0, 3.0, -6.0]
+  width: 1.0
+- id: z11
+  kind: path
+  rect: [-5.0, -2.0, -4.0, -1.0]
+  width: 1.0
+- id: z12
+  kind: path
+  rect: [-1.0, -2.0, 0.0, -1.0]
+  width: 1.0
+- id: z13
+  kind: path
+  rect: [1.0, -2.0, 2.0, -1.0]
+  width: 1.0
+- id: z14
+  kind: path
+  rect: [2.0, 7.0, 3.0, 8.0]
+  width: 1.0
+lanes: []
+links:
+- {kind: join, a: z0, b: z3}
+- {kind: join, a: z0, b: z4}
+- {kind: join, a: z0, b: z5}
+- {kind: join, a: z0, b: z8}
+- {kind: join, a: z0, b: z9}
+- {kind: join, a: z0, b: z11}
+- {kind: join, a: z1, b: z3}
+- {kind: join, a: z1, b: z6}
+- {kind: join, a: z1, b: z12}
+- {kind: join, a: z1, b: z13}
+- {kind: join, a: z1, b: z14}
+- {kind: join, a: z2, b: z3}
+- {kind: join, a: z2, b: z6}
+- {kind: join, a: z2, b: z9}
+- {kind: join, a: z2, b: z10}
+- {kind: join, a: z2, b: z12}
+- {kind: join, a: z2, b: z13}
+- {kind: join, a: z3, b: z12}
+- {kind: join, a: z6, b: z13}
+- {kind: join, a: z7, b: z14}

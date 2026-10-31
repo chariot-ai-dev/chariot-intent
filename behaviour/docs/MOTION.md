@@ -61,7 +61,7 @@ One socket pair between the behaviour process and the motion process; the §5.3 
 (lockstep receive); `response: 3`; the `H` handshake first; the plan names the motion process as the world
 endpoint hosting the command side AND the reading side (`motion: {world: [<commands>, <readings>]}`); the
 plan list kept in step with the composition by a test; a command rule named for its command. Perception
-never crosses: it is the motion process's own input. The behaviour may run on the behaviour host (py Live) or on
+never crosses: it is the motion process's own input. The `P` lines on their own connection are the REPLAY TRACE, not perception: nothing reads them (wc-motion step 1 ruling). The behaviour may run on the behaviour host (py Live) or on
 the simulator host; the split that matters is behaviour ↔ motion through the semantic world, and the LLM agent remote
 (wc-split) stays as designed.
 
@@ -129,5 +129,9 @@ the discovery process for the maps; the ROS 2 carrier for the image's own ports.
    from realised motion, not from the plan.
 6. **A sixth card**: floor stops, the collision monitor's interventions, counted per run; the target is zero.
 7. For the tracker, from the planner's design: a pure tracker (RPP, no obstacle critics) under the local planner's path;
-   `/speed_limit` for the cap, a cut path plus cancel for hold; the collision monitor's stop as a reading;
+   `/speed_limit` for the cap, a plain cancel for hold (wc-motion step 1 measured: the cut path buys nothing, the base's 0.5 m/s2 sets the distance, about 0.46 m from top speed); the collision monitor's stop as a reading;
    python 3.10 on the simulator host against metispy's 3.12 is a packaging fact to settle in step 1.
+
+### 7.6 The plant, measured (wc-motion step 1, 2026-10-31)
+
+The plant, measured on PMB2 in Gazebo Classic (wc-motion step 1): about 0.8 x the commanded linear speed (about 0.6 x near 0.1 m/s); no reverse beyond about -0.15 m/s; 0.5 m/s2 and 1.05 rad/s2; commanded yaw rate below about 0.16 rad/s gives no motion. The smoother ramps through that dead zone, and RPP's max_angular_accel is 20 so that it never commands inside it. A caller's speed cap is therefore an upper bound and not a setpoint. The tracker is `tools/sim/nav2-tracker.yaml` (RPP, progress checker 0.25 m in 15 s, the smoother at the measured limits); the control run (DWB with only the measured limits: 7/8 and 2/8 against RPP's 8/8 and 8/8) shows the controller matters, by the dead zone at the goal heading. The floor: the collision monitor's static U round the body (the laser's edge rays hit the body itself, so a circle never clears); a second zone of the `approach` type (time_before_collision = v/a + latency, about 1.6 s at 0.68 m/s) is the ruling for the margin that grows with speed, the policy's own cap near people the first line (§7.5). `/speed_limit` 0 means no limit, so V <= 0 is a hold and never sent. The endpoint's wait is the caller's tick (0.5 s), not a constant (step 4). The evidence: `docs/evidence/wc-motion-step1/`.
