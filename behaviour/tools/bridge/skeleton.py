@@ -67,6 +67,8 @@ class Skeleton:
                 self.speed = SLOW
             elif port == "go":
                 self.speed = FAST
+        if self.dest and not self.path:        # a plan refused, as while TF fills at the start, is asked for again each tick
+            self.path = self.base.global_path(DESTS[self.dest])
         if self.dest and self.path:
             self.base.follow(self.path, self.speed, self.speed * DT)
         self.log.append({"k": self.k, "commands": commands, "pose": self.base.pose(), "people": self.base.people(self.k), "facts": sorted(self.facts)})
