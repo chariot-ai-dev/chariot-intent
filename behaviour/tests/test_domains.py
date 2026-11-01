@@ -1,7 +1,9 @@
 """The chair's packages (wc-member step 2): road's rules by name with nothing copied, the manifests' shared lists
 equal to road's at the pin, the cancels as their generator writes them, the members' cases through the interface stub, the
-traces their goldens, the mover's one function. Needs metis (metispy), metisc and metis-worlds road/domains at the pin
-(WC_ROAD_DOMAINS): skipped without them, so only CI's replay job and a full checkout run it."""
+traces their goldens, the mover's one function. Needs metis (metispy), metisc and the road FAMILY, metis-catalog
+domains/road at the pin (world/catalog.pin; WC_ROAD_DOMAINS): skipped without them, so only CI's replay job and a full
+checkout run it. road-family: the family moved from metis-worlds road/domains to the catalog; the chair's
+planner includes planner_domain.llp alone (no change.llp: the sidewalk has no lanes to change), DESIGN amendment 8."""
 import os
 import re
 import subprocess
@@ -12,9 +14,9 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 DOMAINS = ROOT / "domains"
-ROAD = Path(os.environ.get("WC_ROAD_DOMAINS") or ROOT.parent / "metis-worlds" / "road" / "domains")
+ROAD = Path(os.environ.get("WC_ROAD_DOMAINS") or ROOT.parent / "metis-catalog" / "domains" / "road")
 METISC = Path(os.environ.get("METISC") or ROOT.parent / "metis-lang" / "src" / "metisc")
-needs_road = pytest.mark.skipif(not (ROAD / "responder_domain.llp").is_file(), reason="no road/domains (WC_ROAD_DOMAINS)")
+needs_road = pytest.mark.skipif(not (ROAD / "responder_domain.llp").is_file(), reason="no road family (WC_ROAD_DOMAINS = metis-catalog domains/road)")
 needs_metisc = pytest.mark.skipif(not METISC.is_file() or not (ROAD / "responder_domain.llp").is_file(),
                                   reason="no metisc or no road/domains")
 

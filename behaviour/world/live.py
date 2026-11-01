@@ -1,6 +1,6 @@
 """live — a scene played by the IMAGE on py Live (wc-member step 2; DESIGN §5, one process, plan `runtime` only;
 the agent process is wc-split): road_tree's runner, with no model and no person's turn. The person's atoms enter from the
-scene file as the agent side's world.out (world/chair.py). Needs metis_agent and metis importable, and METIS_HOME at road's
+scene file as the agent side's world.out (world/chair.py). Needs metis_agent and metis importable, and METIS_HOME at the road family's (metis-catalog domains/road)
 domains for the build ($WC_ROAD_DOMAINS, the worlds checkout at the pin)."""
 import json
 import os
@@ -31,7 +31,7 @@ class NoModel:
 def environ():
     road = os.environ.get("WC_ROAD_DOMAINS") or os.environ.get("METIS_HOME")
     if not road:
-        raise SystemExit("live: set WC_ROAD_DOMAINS to metis-worlds road/domains at the pin")
+        raise SystemExit("live: set WC_ROAD_DOMAINS to the road family, metis-catalog domains/road at world/catalog.pin")
     os.environ["METIS_HOME"] = str(road)
     os.environ["METIS_CATALOG"] = str(ROOT)
 
