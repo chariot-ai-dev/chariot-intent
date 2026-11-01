@@ -94,7 +94,7 @@ def test_a_members_shared_list_is_what_its_rules_read_and_emit(member):
     atoms = set().union(*found.values())
     shared = manifest(DOMAINS / member / "domain.yaml")["shared"]
     assert {a for a, d in shared.items() if d == "world-private"} == declared == atoms & declared
-    assert {a for a, d in shared.items() if d == "out"} == {a for a in atoms if a.startswith("tick__") and a not in ("tick__grant", "tick__cancel")}
+    assert {a for a, d in shared.items() if d == "out"} == {a for a in atoms if a.startswith("tick__") and a not in ("tick__gen", "tick__release", "tick__grant", "tick__cancel")}
 
 
 def test_people_are_navs_and_the_crossing_is_wcs():
@@ -105,7 +105,7 @@ def test_people_are_navs_and_the_crossing_is_wcs():
                                              "consent", "pairs_safe", "walker_top", "cyclists_clear", "person_clear", "goal_reach", "veto",
                                              "asked_go", "approach", "commit", "on_crossing", "uncommitted"}
     assert {"to_slow", "to_yield", "to_blocked", "to_blocked_by", "to_blocked_still", "slow", "yield_walker", "wait_group", "detour"} <= set(nav)
-    assert not set(wc) & set(nav) - {"decide", "back", "drop", "again", "cancel", "cancel_none"}
+    assert not set(wc) & set(nav) - {"decide", "back", "drop", "again", "cancel", "cancel_none", "released"}
 
 
 def test_a_world_reading_no_member_reads_is_a_reading_for_the_cards():

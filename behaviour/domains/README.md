@@ -15,9 +15,7 @@ The ticket between them (`tests/test_tickets.py`, the image's director over a sc
 revoke, not a cancel: nav keeps its goal and its state with a new ticket, says nothing while wc holds, and goes on when the controls
 come back. A cancel comes only from the person's stop. The responder preempts both, through the closure of the priority list.
 
-A want cannot be taken back. If nav asks while wc holds and its reason passes, its ticket still comes up when wc is done, and nav holds the
-controls with nothing to do until the grant is old enough to release: 2 ticks with no command. It is documented, not fixed; a fix needs an
-un-want in the protocol (`test_a_reason_that_passes_while_wc_holds_costs_nav_two_ticks_of_the_controls`).
+A want is taken back by its member's release (spec/15 amendment 10). If nav asks while wc holds and its reason passes, its release of a grant that is over withdraws its ticket, so when wc is done the controls go on to whoever is next, with no idle ticks (`test_a_reason_that_passes_while_wc_holds_withdraws_navs_ticket`).
 
 `capacity.llp` is road's role vocabulary with the walker roles of §12.3 and wc's zone roles. Each member's
 `chair_host.py` names its package to the shared host, `world/mixed_host.py`.

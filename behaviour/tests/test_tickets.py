@@ -196,19 +196,18 @@ def test_the_responder_takes_the_controls_from_the_planner():
     assert rec[fired(rec, "responder:guard")[0] + 1][0] == "responder"
 
 
-def test_a_reason_that_passes_while_wc_holds_costs_nav_two_ticks_of_the_controls():
-    """nav asks while wc holds (a person near at the edge), and the person goes before wc is done. A want cannot be taken back, so nav's
-    ticket still comes up when wc gives the controls back: nav holds them, idle, until the grant is old enough for its release (the
-    director's hysteresis), and the chair has no command for those ticks. Then the planner has them. Nothing is left behind."""
+def test_a_reason_that_passes_while_wc_holds_withdraws_navs_ticket():
+    """nav asks while wc holds (a person near at the edge), and the person goes before wc is done. Its release of a grant
+    that is over withdraws the ticket (spec/15 amendment 10), so when wc gives the controls back they go to the planner,
+    with no idle ticks: before, nav held them for 2 ticks with nothing to do."""
     rec = play((6, set(), set()),
                (6, CROSSING, {"no_crossing_ahead"}),
                (2, CROSSING | {"slow_for(person)"}, {"no_crossing_ahead", "at_ease", "person_clear"}),
                (6, CROSSING, {"no_crossing_ahead"}),
                (14, set(), set()))
     assert fired(rec, "nav:to_slow") == [12] and fired(rec, "nav:slowing_done") == [14]
-    assert holders(rec) == ["planner", "wc", "nav", "planner"]
-    assert [k for k, (h, _) in enumerate(rec) if h == "nav"] == [21, 22]
-    assert not any(f for h, f in rec if h == "nav")
+    assert holders(rec) == ["planner", "wc", "planner"]
+    assert not [k for k, (h, _) in enumerate(rec) if h == "nav"]
 
 
 def test_a_member_given_the_controls_with_nothing_to_do_leaves_no_burst_behind():

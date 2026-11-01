@@ -141,7 +141,7 @@ The yield's bounded wait with no detour to offer; the chair stays held, the caus
 |---|---|---|---|---|
 | S6a | revoke | veto at 6: the chair stops on sw_s, never enters xw | stopped at tick 6, at c58_1 on sw_s; holders planner 1–3, wc 4–5, wc 7–8, planner 9–39 | pass |
 | S6a | split | the split trace equals the unsplit one | not played here: wc-split's | – |
-| S6b | revoke | veto at 8: the chair clears the lane to sw_n and stops there (§3.2: never stops mid-lane unless the responder stops it) | stopped at tick 19, at c61_10 on sw_n; holders planner 1–1, wc 2–19, planner 20–21 | pass |
+| S6b | revoke | veto at 8: the chair clears the lane to sw_n and stops there (§3.2: never stops mid-lane unless the responder stops it) | stopped at tick 19, at c61_10 on sw_n; holders planner 1–1, wc 2–19 | pass |
 | S6b | split | the split trace equals the unsplit one | not played here: wc-split's | – |
 
 <!-- /cards -->

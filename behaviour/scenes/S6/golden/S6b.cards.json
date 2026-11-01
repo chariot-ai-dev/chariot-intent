@@ -1,5 +1,5 @@
 {
- "adapter": "metis-worlds@4f635085f84e",
+ "adapter": "metis-worlds@5a79ccb529ce",
  "cards": [
   {
    "actual": {
@@ -17,11 +17,6 @@
       "wc",
       2,
       19
-     ],
-     [
-      "planner",
-      20,
-      21
      ]
     ],
     "stopped_at": "c61_10",
@@ -52,6 +47,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "ddf8abcdd9d5",
+ "image": "b598b5959139",
  "scene": "S6b"
 }
