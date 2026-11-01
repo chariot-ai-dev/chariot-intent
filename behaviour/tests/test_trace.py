@@ -122,6 +122,52 @@ stage act {
     assert (ROOT / "domains" / "wc" / "wc.llp").read_text() == src
 
 
+LATE = """
+stage safety {
+  %% The zone ahead comes too late to stop for: I ease off, {R}.
+  brake_late [dyn] : $busy * $tick__grant(planner, controls) * $late(nextzone) * $soft(R) * now -o ().
+}
+"""
+BESIDE = """
+pred went_on : planner.
+stage progress {
+  %% I go on, by a rule beside the ones that say how.
+  go_on [dyn] : go -o went_on.
+}
+"""
+
+
+def family_judged(tmp_path, pack):
+    """A pack on the road family's own unit, judged on the chair's trace, the road as the family's other consumer."""
+    import semantic_world
+    from metis.catalog import image as I
+    from metis_agent.trace import judge
+    live.play(ROOT / "scenes" / "S3" / "S3.atoms", trace=tmp_path / "t")
+    family = Path(os.environ["WC_ROAD_DOMAINS"])
+    road = Path(semantic_world.__file__).resolve().parents[3] / "road"
+    os.environ["METIS_HOME"] = str(family)
+    before = (family / "planner_domain.llp").read_text()
+    e = judge(tmp_path / "t", "planner", pack, ROOT, lambda root: live.config(I.image(Path(root) / "domains")), composition="domains",
+              unit=family / "planner_domain.llp", consumers=[("road", road, "domains")])
+    assert (family / "planner_domain.llp").read_text() == before, "the family itself is not touched"
+    return e
+
+
+def test_a_pack_on_the_family_is_judged_on_a_copy_with_its_other_consumers_goldens(tmp_path):
+    e = family_judged(tmp_path, LATE)
+    assert e["unit"] == "METIS_HOME/planner_domain.llp" and e["rules"] == ["brake_late"], e.get("reasons")
+    assert e["receipt"]["moved"] == ["planner"] and e["receipt"]["ei_holds"]
+    assert e["goldens"]["ran"]["planner"] >= 5 and e["goldens"]["ran"]["road/planner"] >= 5
+    assert e["verdict"] == "accepted", e["reasons"]
+    assert any("lead_lanes_free.yaml of planner" in x for x in e["goldens"]["already_failing"]), "a family's case of the lane change, on a planner without it: not the candidate's doing"
+
+
+def test_a_pack_on_the_family_a_consumers_golden_refuses_is_refused_naming_the_consumer(tmp_path):
+    e = family_judged(tmp_path, BESIDE)
+    assert e["verdict"] == "refused" and "the family's consumer road" in " ".join(e["reasons"]), e["reasons"]
+    assert any(x.get("consumer") == "road" and x["file"] == "drive.yaml" for x in e["goldens"]["failed"])
+
+
 def test_a_command_says_the_rule_and_its_bindings(tmp_path):
     live.play(ROOT / "scenes" / "S1" / "S1.atoms", trace=tmp_path / "t")
     cmds = [o for s in trace.read(tmp_path / "t") for t in s.ticks for o in t["members"].get("wc", {}).get("out", ()) if isinstance(o, dict)]
