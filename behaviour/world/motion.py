@@ -32,7 +32,7 @@ OBJ_ROLES = ("lead", "follower", "leadleft", "followleft", "leadright", "followr
              "vru3")
 RANK = {"low": 0, "mid": 1, "high": 2}
 GO = {"accel": "go", "keep_limit": "go", "keep_gap": "go", "keep_lead": "go", "keep_cross": "go", "go": "go", "slow": "slow"}
-HOLD = {"brake_lon": "brake", "brake_follow": "hold", "brake_target": "hold", "brake_cross": "hold", "yield_zone": "hold", "yield_walker": "hold", "yield_merge": "hold",
+HOLD = {"brake_lon": "brake", "brake_follow": "hold", "brake_target": "hold", "yield_hidden": "hold", "inch_hidden": "hold", "brake_unseen": "hold", "brake_cross": "hold", "yield_zone": "hold", "yield_walker": "hold", "yield_merge": "hold",
         "wait": "wait", "stop_lat_left": "hold", "stop_lat_right": "hold"}
 STILL = 2                              # ticks told to go and not moving: blocked(Z)
 
