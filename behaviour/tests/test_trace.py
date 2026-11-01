@@ -161,7 +161,7 @@ def test_a_pack_on_the_family_is_judged_on_a_copy_with_its_other_consumers_golde
     assert e["verdict"] == "accepted", e["reasons"]
     # a family's case of the lane change, the car's unit: not this consumer's, by the rule it expects; listed, never counted
     assert any(x["file"] == "lead_lanes_free.yaml" and x["member"] == "planner" and "change" in x["why"] for x in e["goldens"]["skipped"]), e["goldens"]["skipped"]
-    assert not any("lead_lanes_free" in x for x in e["goldens"]["already_failing"]) and e["goldens"]["ran"]["planner"] == 9 and e["goldens"]["ran"]["road/planner"] == 10
+    assert not any("lead_lanes_free" in x for x in e["goldens"]["already_failing"]) and e["goldens"]["ran"]["planner"] == 11 and e["goldens"]["ran"]["road/planner"] == 13
 
 
 def test_a_pack_dropping_a_command_the_composition_declares_is_refused_by_the_link(tmp_path):

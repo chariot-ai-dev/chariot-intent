@@ -32,7 +32,7 @@ OBJ_ROLES = ("lead", "follower", "leadleft", "followleft", "leadright", "followr
              "vru3")
 RANK = {"low": 0, "mid": 1, "high": 2}
 GO = {"accel": "go", "keep_limit": "go", "keep_gap": "go", "keep_lead": "go", "keep_cross": "go", "go": "go", "slow": "slow"}
-HOLD = {"brake_lon": "brake", "brake_follow": "hold", "brake_cross": "hold", "yield_zone": "hold", "yield_walker": "hold", "yield_merge": "hold",
+HOLD = {"brake_lon": "brake", "brake_follow": "hold", "brake_target": "hold", "brake_cross": "hold", "yield_zone": "hold", "yield_walker": "hold", "yield_merge": "hold",
         "wait": "wait", "stop_lat_left": "hold", "stop_lat_right": "hold"}
 STILL = 2                              # ticks told to go and not moving: blocked(Z)
 
@@ -425,7 +425,7 @@ class Motion:
                 out.update({"type(%s,not_relevant)" % r: 1, "safe_long(%s)" % r: 1, "safe_lat(%s)" % r: 1,
                             "safe_lat_left(%s)" % r: 1, "safe_lat_right(%s)" % r: 1})
         # the planner's: a chair at its pace with nothing to follow; the crossing is wc's, so no zone comes to it
-        out["below_limit" if self.m.v < self.m.speed - 0.1 else "at_limit"] = 1
+        out["below_target" if self.m.v < self.m.speed - 0.1 else "above_target" if self.m.v > self.m.speed + 0.5 else "at_target"] = 1
         # … cross_settled because no zone is ahead of the planner: exactly one of the three readings, or `accel` never fires
         out.update({"lead_ok": 1, "accel_ok": 1, "keep_ok": 1, "settled(left)": 1, "settled(right)": 1,
                     "zone_at(nextzone,none)": 1, "cross_settled(nextzone)": 1})
