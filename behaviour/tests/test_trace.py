@@ -159,7 +159,14 @@ def test_a_pack_on_the_family_is_judged_on_a_copy_with_its_other_consumers_golde
     assert e["receipt"]["moved"] == ["planner"] and e["receipt"]["ei_holds"]
     assert e["goldens"]["ran"]["planner"] >= 5 and e["goldens"]["ran"]["road/planner"] >= 5
     assert e["verdict"] == "accepted", e["reasons"]
-    assert any("lead_lanes_free.yaml of planner" in x for x in e["goldens"]["already_failing"]), "a family's case of the lane change, on a planner without it: not the candidate's doing"
+    # a family's case of the lane change, the car's unit: not this consumer's, by the rule it expects; listed, never counted
+    assert any(x["file"] == "lead_lanes_free.yaml" and x["member"] == "planner" and "change" in x["why"] for x in e["goldens"]["skipped"]), e["goldens"]["skipped"]
+    assert not any("lead_lanes_free" in x for x in e["goldens"]["already_failing"]) and e["goldens"]["ran"]["planner"] == 9 and e["goldens"]["ran"]["road/planner"] == 10
+
+
+def test_a_pack_dropping_a_command_the_composition_declares_is_refused_by_the_link(tmp_path):
+    e = family_judged(tmp_path, "drop accel\n")
+    assert e["verdict"] == "refused" and "accel is produced by no member" in " ".join(e["reasons"]), e["reasons"]
 
 
 def test_a_pack_on_the_family_a_consumers_golden_refuses_is_refused_naming_the_consumer(tmp_path):
