@@ -14,7 +14,8 @@ Under the local planner on the fake base (wc-motion step 3; docs/MOTION.md §5),
   <V>.cards.json     MOTION §5's cards, and the scene's own cards as they fare (their time bounds are the cell mover's)
 
     python -m world.record [V ...]      record (every scene without arguments)
-    python -m world.record --check      record into a scratch directory and compare with the committed goldens"""
+    python -m world.record --check      record into a scratch directory and compare with the committed goldens
+    python -m world.record --trace DIR [V ...]  each scene's trace (metis.trace) under DIR/<V>, the whole run; no golden is written"""
 import json
 import subprocess
 import sys
@@ -122,7 +123,19 @@ def record_planned(names=None, out_root=None):
         print("%-4s planned %3d ticks %5.2f s %s" % (v, len(world.rec), wall, mine))
 
 
+def trace(out_root, names=None):
+    """Each scene's trace under OUT_ROOT/<V>: what `metis.trace` replays (tests/test_trace.py holds it to the goldens)."""
+    from . import live
+    for s, v, atoms in variants():
+        if not names or v in names or s in names:
+            world, img, wall = live.play(atoms, trace=Path(out_root) / v)
+            print("%-4s %3d ticks %5.2f s, trace %s" % (v, len(world.rec), wall, Path(out_root) / v))
+
+
 def main(argv):
+    if argv[:1] == ["--trace"]:
+        trace(argv[1], argv[2:])
+        return 0
     if argv[:1] == ["--check"]:
         with tempfile.TemporaryDirectory() as t:
             record(argv[1:], t)

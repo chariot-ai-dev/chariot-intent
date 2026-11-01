@@ -39,6 +39,11 @@ class MixedHost:
         self.spent, self.spent_at = set(), None
         self.latched, self.latched_at, self.now_due = None, None, True
 
+    def trace_ref(self):
+        """Where the world is at a trace's checkpoint (metis.trace): the scene and its tick."""
+        w = self.world_
+        return {"scene": w.scene.name, "tick": w.k, "t": round(w.k * w.scene.dt, 3)}
+
     def reading(self):
         t = self.world_.k
         if self.latched is None or self.latched_at < t - t % self.period:

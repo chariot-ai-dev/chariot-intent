@@ -42,9 +42,10 @@ def image():
     return I.image(DOMAINS)
 
 
-def play(atoms, seed=1, planned=False, remote=None):
+def play(atoms, seed=1, planned=False, remote=None, trace=None):
     """Plays one scene → (the Chair with its records, the image, the wall time in seconds). PLANNED: under the local planner on the
-    fake base, not the cell mover (docs/MOTION.md §6.3). REMOTE(scene): the motion side in another process (world/endpoint.py)."""
+    fake base, not the cell mover (docs/MOTION.md §6.3). REMOTE(scene): the motion side in another process (world/endpoint.py).
+    TRACE: a directory for the run's trace, all of it (metis.trace; python -m world.record --trace DIR)."""
     from metis_agent import service as S
     img = image()
     sc = read(atoms)
@@ -63,6 +64,8 @@ def play(atoms, seed=1, planned=False, remote=None):
                               tick=True)
         for k in ("names", "clocks"):
             cfg["domains"].pop(k, None)
+        if trace:
+            cfg["trace"] = {"dir": str(trace), "every": 20, "ring": 0}
         lv = S.Live(cfg, NoModel())
         for ag in lv.agents.agents.values():
             ag.watch.blind = True                  # a world that moves by itself: no surprise from its motion
@@ -81,6 +84,8 @@ def play(atoms, seed=1, planned=False, remote=None):
             lv.tick()                              # the members read tick k and command
             world.step()                           # the chair moves by them; tick k + 1 is read
         wall = time.perf_counter() - t0
+        if lv.tracer is not None:
+            lv.tracer.close()
         chair.RUNS.pop(key, None)
     return world, img, wall
 
