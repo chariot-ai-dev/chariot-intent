@@ -123,6 +123,18 @@ def _strip(ln):
     return [(x0 + nx * h, y0 + ny * h), (x0 - nx * h, y0 - ny * h)]
 
 
+
+def fold_row(fold):
+    """The fold as the record carries it. `stay` (only when true): a dangerous crossing with both standing where the other has the
+    way holds the chair's acceleration at 0 through the fold's lon_range (semantic_world.situation.respond_standing); the
+    restrictor reads it, since no brake response says it (a standing chair must not start)."""
+    row = {"resp_lon": fold["resp_lon"], "resp_unst": fold.get("resp_unst"),
+           "drive_away_sector": fold.get("drive_away_sector"), "dangerous": fold["dangerous"]}
+    rng = fold.get("lon_range")
+    if rng is not None and rng[1] == 0.0:
+        row["stay"] = True
+    return row
+
 class Host:
     def __init__(self, scene, workdir=None, levels=LEVELS, narrow_margin=NARROW_MARGIN, group_band=GROUP_BAND):
         self.scene = scene
@@ -258,8 +270,7 @@ class Host:
             "pairs": [{"id": s.id, "type": s.type, "role": s.role, "dangerous": s.dangerous,
                        "resp_lon": s.resp_lon, "resp_unst": s.resp_unst, "d_lon": r4(s.d_lon), "d_safe": r4(s.d_safe),
                        "xing": s.xing} for s in states],
-            "fold": {"resp_lon": fold["resp_lon"], "resp_unst": fold.get("resp_unst"),
-                     "drive_away_sector": fold.get("drive_away_sector"), "dangerous": fold["dangerous"]},
+            "fold": fold_row(fold),
         }
 
     def _projection(self, chair, route):

@@ -261,3 +261,21 @@ def test_only_the_plans_ports_cross_and_a_lost_socket_holds():
     names = {a.split("(")[0] for d in c.sent for a in d}
     assert names and names <= set(_ports()) and "group_at" not in names
     assert w.m.mode == "hold"
+
+
+# ── the stay of a standing crossing (semantic_world.situation.respond_standing): the restrictor holds the chair ──
+def test_a_stay_in_the_fold_holds_the_chair_from_starting():
+    from world import host as whost, motion as wmotion
+    row = whost.fold_row({"resp_lon": "none", "dangerous": True, "lon_range": [-1.0, 0.0]})
+    assert row["stay"] is True and row["resp_lon"] == "none"
+    assert "stay" not in whost.fold_row({"resp_lon": "none", "dangerous": False, "lon_range": [-1.0, 1.0]})
+    assert "stay" not in whost.fold_row({"resp_lon": "none", "dangerous": False})
+    m = wmotion.Motion.__new__(wmotion.Motion)
+    m.r = {"fold": row}
+    m.goal, m.route, m.committed = "b", ["a"], False
+    m.m = type("M", (), {"cell": lambda self: "a"})()
+    assert m._restrict("drive") == ("wait", "restrictor", "stay")
+    rule = next(iter(wmotion.GO))
+    assert m._restrict(rule) == ("wait", "restrictor", "stay")
+    m.r = {"fold": {"resp_lon": "none", "resp_unst": None}}
+    assert m._restrict(rule) == (wmotion.GO[rule], None, None)

@@ -623,6 +623,8 @@ class Motion:
             return ("arrived" if target is not None else "idle"), None, None
         if fold["resp_lon"] == "brake_min" or fold.get("resp_unst") == "brake":
             return "brake", "restrictor", "resp_lon(%s)" % fold["resp_lon"]
+        if fold.get("stay"):
+            return "wait", "restrictor", "stay"                       # both standing, the other has the way: no start (host.fold_row)
         if rule is None:
             return None, None, None                                  # nobody told it anything new (a hand-over)
         if rule == "drive_away":
