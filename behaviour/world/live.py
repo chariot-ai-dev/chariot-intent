@@ -2,8 +2,11 @@
 the agent process is wc-split): road_tree's runner, with no model and no person's turn. The person's atoms enter from the
 scene file as the agent side's world.out (world/chair.py). Needs metis_agent and metis importable, and METIS_HOME at the road family's (metis-catalog domains/road)
 domains for the build ($WC_ROAD_DOMAINS, the worlds checkout at the pin)."""
+import importlib.util
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -42,6 +45,23 @@ def image():
     return I.image(DOMAINS)
 
 
+def has_reader():
+    return importlib.util.find_spec("metis_agent.trace") is not None
+
+
+def agent_commit():
+    """The metis-agent this runs on: its commit and where, for a refusal's words."""
+    import metis_agent
+    where = Path(metis_agent.__file__).resolve().parent
+    r = subprocess.run(["git", "-C", str(where), "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
+    return "%s at %s" % (r.stdout.strip() or "no git commit", where)
+
+
+def no_reader(why):
+    """A trace was asked and none would be written: never a silent run. The reader came in metis-agent 2f823c0."""
+    return SystemExit("%s: a trace was asked, and %s: no trace would be written. metis-agent %s (the reader came in 2f823c0)." % (Path(sys.argv[0]).name, why, agent_commit()))
+
+
 def config(img, journal=None, seed=1):
     """The Live's config for the image, no model: the run's and its replay's."""
     from metis_agent import service as S
@@ -59,6 +79,8 @@ def play(atoms, seed=1, planned=False, remote=None, trace=None):
     """Plays one scene → (the Chair with its records, the image, the wall time in seconds). PLANNED: under the local planner on the
     fake base, not the cell mover (docs/MOTION.md §6.3). REMOTE(scene): the motion side in another process (world/endpoint.py).
     TRACE: a directory for the run's trace, all of it (metis.trace; python -m world.record --trace DIR)."""
+    if trace and not has_reader():
+        raise no_reader("this metis-agent has no metis_agent.trace")
     from metis_agent import service as S
     img = image()
     sc = read(atoms)
@@ -72,6 +94,9 @@ def play(atoms, seed=1, planned=False, remote=None, trace=None):
         if trace:
             cfg["trace"] = {"dir": str(trace), "every": 20, "ring": 0}
         lv = S.Live(cfg, NoModel())
+        if trace and getattr(lv, "tracer", None) is None:
+            chair.RUNS.pop(key, None)
+            raise no_reader("this Live ignored the config's trace:")
         for ag in lv.agents.agents.values():
             ag.watch.blind = True                  # a world that moves by itself: no surprise from its motion
         lv.handle_due = lambda beat, due: None     # no person's turn in this process: the agent's side is wc-split
@@ -89,14 +114,13 @@ def play(atoms, seed=1, planned=False, remote=None, trace=None):
             lv.tick()                              # the members read tick k and command
             world.step()                           # the chair moves by them; tick k + 1 is read
         wall = time.perf_counter() - t0
-        if lv.tracer is not None:
+        if getattr(lv, "tracer", None) is not None:
             lv.tracer.close()
         chair.RUNS.pop(key, None)
     return world, img, wall
 
 
 if __name__ == "__main__":
-    import sys
     w, img, wall = play(ROOT / "scenes" / sys.argv[1][:2] / ("%s.atoms" % sys.argv[1]))
     print("image", img.name, img.hash, "wall %.2f s" % wall, "ticks", len(w.rec))
     for t in w.rec:

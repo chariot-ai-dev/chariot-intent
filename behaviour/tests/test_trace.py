@@ -175,6 +175,26 @@ def test_a_pack_on_the_family_a_consumers_golden_refuses_is_refused_naming_the_c
     assert any(x.get("consumer") == "road" and x["file"] == "drive.yaml" for x in e["goldens"]["failed"])
 
 
+def test_asking_a_trace_of_an_agent_without_the_reader_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(live, "has_reader", lambda: False)
+    with pytest.raises(SystemExit) as e:
+        record.trace(tmp_path, ["S1"])
+    assert "no trace would be written" in str(e.value) and "metis-agent " in str(e.value) and e.value.code
+    assert not (tmp_path / "S1").exists()
+
+
+def test_a_live_that_ignores_the_trace_key_is_refused(tmp_path, monkeypatch):
+    from metis_agent import service as S
+    init = S.Live.__init__
+
+    def older(self, cfg, llm, emit=None):
+        init(self, dict((k, v) for k, v in cfg.items() if k != "trace"), llm, emit)
+        del self.tracer
+    monkeypatch.setattr(S.Live, "__init__", older)
+    with pytest.raises(SystemExit, match="this Live ignored the config's trace:"):
+        record.trace(tmp_path, ["S1"])
+
+
 def test_a_command_says_the_rule_and_its_bindings(tmp_path):
     live.play(ROOT / "scenes" / "S1" / "S1.atoms", trace=tmp_path / "t")
     cmds = [o for s in trace.read(tmp_path / "t") for t in s.ticks for o in t["members"].get("wc", {}).get("out", ()) if isinstance(o, dict)]
