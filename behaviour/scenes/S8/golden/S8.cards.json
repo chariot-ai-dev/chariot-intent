@@ -1,5 +1,5 @@
 {
- "adapter": "metis-worlds@8fd4af2742b1",
+ "adapter": "metis-worlds@0df3874970b2",
  "cards": [
   {
    "actual": {
@@ -53,6 +53,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "41a0d58342b7",
+ "image": "de6441eb32a7",
  "scene": "S8"
 }
