@@ -52,6 +52,12 @@ def test_the_trace_replays_to_the_goldens_fired_column(v, tmp_path):
     assert reps[img.direct].rules
 
 
+def test_a_command_says_the_rule_and_its_bindings(tmp_path):
+    live.play(ROOT / "scenes" / "S1" / "S1.atoms", trace=tmp_path / "t")
+    cmds = [o for s in trace.read(tmp_path / "t") for t in s.ticks for o in t["members"].get("wc", {}).get("out", ()) if isinstance(o, dict)]
+    assert {"rule": "reach[D=d0]", "kind": "reach", "args": ["d0"]} in cmds
+
+
 def test_a_checkpoint_says_the_scene_and_its_tick(tmp_path):
     live.play(ROOT / "scenes" / "S1" / "S1.atoms", trace=tmp_path / "t")
     segs = trace.read(tmp_path / "t")
