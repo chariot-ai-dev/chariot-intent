@@ -52,6 +52,76 @@ def test_the_trace_replays_to_the_goldens_fired_column(v, tmp_path):
     assert reps[img.direct].rules
 
 
+@pytest.mark.parametrize("v", VARIANTS)
+def test_the_composition_replays_with_no_candidate_to_the_record(v, tmp_path):
+    """The whole bundle on the real Live, the hosts feeding the record, the agent's own relays: every tick's fired rows, takes and commands."""
+    from metis_agent.trace import replay_composition
+    _, img, _ = live.play(ROOT / "scenes" / v[:2] / ("%s.atoms" % v), trace=tmp_path / "t")
+    r = replay_composition(tmp_path / "t", live.config(img))
+    assert r.ok, (v, r.divergence)
+    assert r.ticks == len(golden(v)) and r.checkpoints == len(trace.read(tmp_path / "t")) - 1
+
+
+@pytest.mark.parametrize("v", ["S1", "S8"])
+def test_a_window_of_the_trace_replays_from_its_checkpoint(v, tmp_path):
+    from metis_agent.trace import replay_composition
+    _, img, _ = live.play(ROOT / "scenes" / v[:2] / ("%s.atoms" % v), trace=tmp_path / "t")
+    (tmp_path / "t" / "seg-0.jsonl").unlink()         # as the ring drops it
+    r = replay_composition(tmp_path / "t", live.config(img))
+    assert r.ok, (v, r.divergence)
+    assert r.ticks == len(golden(v)) - 20
+
+
+def domains():
+    from metis.catalog import manifests as mc
+    return {d.name: d for d in mc.domains(ROOT)}
+
+
+def test_a_surprise_from_a_trace_fails_in_the_packages_harness_until_it_holds(tmp_path):
+    """A case of the planner, written from the trace at a tick: the harness says the world's outcome is not the rules', and passes what the rules do."""
+    from metis.catalog import stub
+    live.play(ROOT / "scenes" / "S3" / "S3.atoms", trace=tmp_path / "t")
+    d = domains()["planner"]
+    k = 60
+    f = tmp_path / "c.yaml"
+    f.write_text(trace.case(tmp_path / "t", "planner", k, after=["tick__done(planner) 1"]))
+    r = stub.run_case(d, f)
+    assert not r.passed and any("after: tick__done(planner)" in x for b in r.boundaries for x in b.failures)
+    f.write_text(trace.case(tmp_path / "t", "planner", k, after=["tick__done(planner) 0"]))
+    assert stub.run_case(d, f).passed
+
+
+def test_blame_finds_a_director_take_on_a_real_trace(tmp_path):
+    """The planner lost the controls by a revoke the agent carried: whose it is, on the baseline, before any candidate."""
+    _, img, _ = live.play(ROOT / "scenes" / "S1" / "S1.atoms", trace=tmp_path / "t")
+    rows = [t for s in trace.read(tmp_path / "t") for t in s.ticks]
+    k = next(t["k"] for t in rows for i in t["members"].get("planner", {}).get("seq", ()) if any(x.startswith("-tick__grant(planner") for x in i.get("take", ())))
+    r = trace.blame(tmp_path / "t", "planner", k, ["tick__grant(planner,controls)"], program(img, "planner"))
+    assert r["verdict"] == "not this package's" and r["atoms"][0]["last"]["by"] == "relay" and r["atoms"][0]["last"]["k"] == k
+
+
+def test_a_candidate_on_the_chair_is_judged_on_a_copy_with_the_image_relinked(tmp_path):
+    """One member's rule added: the image links again on the copy, its fired diff from the first tick it is enabled, the repo untouched."""
+    from metis.catalog import image as I
+    from metis_agent.trace import fired_diff
+    live.play(ROOT / "scenes" / "S1" / "S1.atoms", trace=tmp_path / "t")
+    src = (ROOT / "domains" / "wc" / "wc.llp").read_text()
+    cand = src + """
+stage act {
+  %% A second way to the crossing: the same reading, another rule.
+  to_crossing_too [dyn] : idle * $uncommitted * $zone_kind(ahead, crossing) * $way_free -o approach * tick__active(wc) * tick__want(wc, controls).
+}
+"""
+
+    def config(root):
+        return live.config(I.image(Path(root) / "domains"))
+    r = fired_diff(tmp_path / "t", "wc", cand, ROOT, config)
+    assert r["baseline"] and r["rules"] == ["to_crossing_too"] and r["receipt"]["moved"] == ["wc"]
+    assert r["first_enabled"]["rule"] == "to_crossing_too" and r["first_fired_diff"]["member"] == "wc"
+    assert r["first_fired_diff"]["k"] == r["first_enabled"]["k"]
+    assert (ROOT / "domains" / "wc" / "wc.llp").read_text() == src
+
+
 def test_a_command_says_the_rule_and_its_bindings(tmp_path):
     live.play(ROOT / "scenes" / "S1" / "S1.atoms", trace=tmp_path / "t")
     cmds = [o for s in trace.read(tmp_path / "t") for t in s.ticks for o in t["members"].get("wc", {}).get("out", ()) if isinstance(o, dict)]

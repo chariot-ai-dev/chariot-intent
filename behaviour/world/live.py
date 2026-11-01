@@ -42,6 +42,19 @@ def image():
     return I.image(DOMAINS)
 
 
+def config(img, journal=None, seed=1):
+    """The Live's config for the image, no model: the run's and its replay's."""
+    from metis_agent import service as S
+    agent = Path(S.__file__).resolve().parents[1]
+    cfg = S.load_config(agent / "config.live.yaml")
+    cfg["intent"] = {"grammar": str(agent.parent / "go" / "grammar" / "e11-next.gbnf")}
+    cfg["v3"].update(journal=journal, catalog=[], loaded=[img.direct] + list(NAMES), image=str(img.dir))
+    cfg["domains"].update(narrate=None, consult=False, records=None, quiet=[img.direct] + list(NAMES), pairs=[], seed=seed, tick=True)
+    for k in ("names", "clocks"):
+        cfg["domains"].pop(k, None)
+    return cfg
+
+
 def play(atoms, seed=1, planned=False, remote=None, trace=None):
     """Plays one scene → (the Chair with its records, the image, the wall time in seconds). PLANNED: under the local planner on the
     fake base, not the cell mover (docs/MOTION.md §6.3). REMOTE(scene): the motion side in another process (world/endpoint.py).
@@ -49,21 +62,13 @@ def play(atoms, seed=1, planned=False, remote=None, trace=None):
     from metis_agent import service as S
     img = image()
     sc = read(atoms)
-    agent = Path(S.__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="wc-live-") as wd:
         key = "%s-%f" % (sc.name, time.time())
         world = chair.Chair(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt) if planned else None,
                             world=remote(sc) if remote else None)
         chair.RUNS[key] = world
         os.environ["WC_RUN"] = key
-        cfg = S.load_config(agent / "config.live.yaml")
-        cfg["intent"] = {"grammar": str(agent.parent / "go" / "grammar" / "e11-next.gbnf")}
-        cfg["v3"].update(journal=str(Path(wd) / "journal.jsonl"), catalog=[], loaded=[img.direct] + list(NAMES),
-                         image=str(img.dir))
-        cfg["domains"].update(narrate=None, consult=False, records=None, quiet=[img.direct] + list(NAMES), pairs=[], seed=seed,
-                              tick=True)
-        for k in ("names", "clocks"):
-            cfg["domains"].pop(k, None)
+        cfg = config(img, str(Path(wd) / "journal.jsonl"), seed)
         if trace:
             cfg["trace"] = {"dir": str(trace), "every": 20, "ring": 0}
         lv = S.Live(cfg, NoModel())
