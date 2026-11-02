@@ -75,9 +75,9 @@ def config(img, journal=None, seed=1):
     return cfg
 
 
-def play(atoms, seed=1, planned=False, remote=None, trace=None):
+def play(atoms, seed=1, planned=False, remote=None, trace=None, plant=False):
     """Plays one scene → (the Chair with its records, the image, the wall time in seconds). PLANNED: under the local planner on the
-    fake base, not the cell mover (docs/MOTION.md §6.3). REMOTE(scene): the motion side in another process (world/endpoint.py).
+    fake base, not the cell mover (docs/MOTION.md §6.3); PLANT: on the measured plant's (§7.6). REMOTE(scene): the motion side in another process (world/endpoint.py).
     TRACE: a directory for the run's trace, all of it (metis.trace; python -m world.record --trace DIR)."""
     if trace and not has_reader():
         raise no_reader("this metis-agent has no metis_agent.trace")
@@ -86,7 +86,7 @@ def play(atoms, seed=1, planned=False, remote=None, trace=None):
     sc = read(atoms)
     with tempfile.TemporaryDirectory(prefix="wc-live-") as wd:
         key = "%s-%f" % (sc.name, time.time())
-        world = chair.Chair(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt) if planned else None,
+        world = chair.Chair(sc, wd, base=(base.PlantBase if plant else base.FakeBase)(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt) if planned else None,
                             world=remote(sc) if remote else None)
         chair.RUNS[key] = world
         os.environ["WC_RUN"] = key

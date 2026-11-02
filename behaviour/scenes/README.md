@@ -21,6 +21,7 @@ for byte.
 | S6b | street | 40 | Signalled walk. `veto(reach)` at tick 8, mid-crossing. The crossing is a committed action: the goal is cancelled at once, the chair clears the lane to sw_n and stops there. |
 | S7 | park | 140 | one person stops on the narrow path: the yield's bounded wait, then the detour around a blocker by role (wc-nav step 3) |
 | S8 | street | 110 | one person stops on the only way: no detour to offer, the chair held with the cause named, on when the person goes (wc-nav step 3) |
+| S9 | sim_cafe | 240 | a person up and down the corridor at x -1.5 across the chair's way, not reacting: the live run's forced encounter on the simulator's own map, at PMB2's speed and braking (wc-motion step 4; the chair's own held and detoured, on the plant bench) |
 
 **S6's revoke latency against ρ is wc-split's.** Here the veto is the director's stop (DESIGN §14.4) in one process, and
 the `revoke` card checks where the chair stops. The latency against ρ, and the split trace equal to the unsplit one, are

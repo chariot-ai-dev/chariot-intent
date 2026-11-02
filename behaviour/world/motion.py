@@ -53,9 +53,12 @@ def dests(scene):
 PERSON_COMFORT = 0.5                   # m past the bodies a walker's risk falls to zero (a placeholder)
 BICYCLE_LIMIT = 0.5                    # m between the bodies, a cyclist's hard limit (the user's ruling, DESIGN amendment 4)
 BICYCLE_COMFORT = 0.5                  # … and 1 m comfortable
-STILL_M = 0.1                          # m a tick: under this the chair has not moved
+STILL_M = 0.1                          # m a tick: under this the chair has not moved (a slow chair's: a tenth of its top speed's tick, if less)
 LOST = 0.3                             # m of plan lost against the search with no one: the plan is doing something about someone
 BLOCKED_BY = 3                         # ticks told to go, not moving, for one track
+REPATH = 10                            # ticks between asking the base for a global path, as well as on a new goal or a detour
+PATH_STEP = 0.25                       # m between a global path's points as the planner reads them (Nav2's come every 5 cm)
+PATH_LEAST = 0.5                       # m of global path inside the allowed cells: less, and the semantic route's cells are the line
 
 
 class Mover(standin.StandIn):
@@ -142,6 +145,11 @@ class Planned(Mover):
         self.giving, self.blocking = [], []
         self.stopped_for = 0                   # ticks told to go and not moving, with a track to name
         self.floor = False
+        self.asked, self.asked_at = None, None # the last global path asked for: (goal, cells kept out of), the tick
+        self.gpath = None                      # the global path in force this tick (a replay's, from the log)
+        self.ticks = 0
+        self.still_m = min(STILL_M, self.speed * h.scene.dt / 10)
+        self.accel = float(h.scene.header.get("accel", local.ACCEL))
         base.bind(h.truth)
         h.truth = base.people
         self._sync()
@@ -175,6 +183,48 @@ class Planned(Mover):
         L = math.hypot(x1 - x0, y1 - y0)
         across = (-(px - x0) * (y1 - y0) + (py - y0) * (x1 - x0)) / L
         return (-sign * st["width"] / 4 - across) * sign
+
+    def _line(self, route, cut, allowed):
+        """The line the plan prefers: Nav2's global path where it stays inside the allowed cells, cut where it leaves them (it knows
+        the mask, not a crossing's gate or a detour); else the semantic route's cell centres. The path is asked for off the tick
+        (a planner can take seconds, MOTION §7.6): the line is the last answer, and a tick never waits for one."""
+        cells = [self.h.xy(c) for c in cut] if len(cut) > 1 else []
+        self.gpath = None
+        if len(route) < 2 or len(cells) < 2:
+            return cells
+        goal = self.h.xy(route[-1])
+        key = (goal, len(self.avoid))
+        if key != self.asked or self.ticks - self.asked_at >= REPATH:
+            self.asked, self.asked_at = key, self.ticks
+            self.base.ask_path(goal)
+        path = self.base.path()
+        if not path:
+            return cells
+        self.gpath = [list(p) for p in path]
+        i = min(range(len(path)), key=lambda n: (path[n][0] - self.x) ** 2 + (path[n][1] - self.y) ** 2)
+        line, at = [tuple(path[i])], path[i]
+        for p in path[i + 1:]:
+            if not allowed(p[0], p[1]):
+                break
+            if math.hypot(p[0] - at[0], p[1] - at[1]) >= PATH_STEP or p is path[-1]:
+                line.append(tuple(p))
+                at = p
+        length = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(line, line[1:]))
+        return line if length >= PATH_LEAST else cells
+
+    def _round_corners(self, cut, allowed):
+        """The route's cell centres, by a diagonal's open side where the other is closed: no body fits through a corner, and the search,
+        which holds the footprint inside the allowed cells, would find no way on: a freeze with nobody to name. For when that happens
+        (`advance`): elsewhere a diagonal is the shorter way past a corner the footprint clears."""
+        line = [self.h.xy(cut[0])]
+        for c in cut[1:]:
+            (x0, y0), (x1, y1) = line[-1], self.h.xy(c)
+            if abs(x1 - x0) > 1e-9 and abs(y1 - y0) > 1e-9:
+                a, b = allowed(x1, y0), allowed(x0, y1)
+                if a != b:
+                    line.append((x1, y0) if a else (x0, y1))
+            line.append((x1, y1))
+        return line
 
     def _people(self):
         """The people's tracks of the occupancy as the planner reads them (vehicles are the fold's, MOTION §7)."""
@@ -217,7 +267,7 @@ class Planned(Mover):
         return lambda tau, x, y, vi: all(t.clear(tau, x, y, dyn[vi]) for t in tracks)
 
     def _search(self, line, allowed, cap, people, prefer, wall=None):
-        return local.search(self.x, self.y, self.v, line, allowed, cap, self.speed, self.h.scene.dt, people, prefer, wall)
+        return local.search(self.x, self.y, self.v, line, allowed, cap, self.speed, self.h.scene.dt, people, prefer, wall, self.accel)
 
     def _attribute(self, plan, free, line, allowed, cap, people, prefer):
         """The track whose removal alone gives back what the plan lost against the search with no one, or None."""
@@ -251,18 +301,23 @@ class Planned(Mover):
             self.mode = "hold"
         self.age += 1
         cut, allowed = self._allowed(route, committed)
-        line = [self.h.xy(c) for c in cut] if len(cut) > 1 else []
+        line = self._line(route, cut, allowed)
+        self.ticks += 1
         people, occ = self._people()
         wall = self._wall(occ) if self.wall else None
-        cap = SLOW if self.mode == "slow" else self.speed
+        cap = min(SLOW, self.speed / 2) if self.mode == "slow" else self.speed
         prefer = self._prefer(line) if len(line) > 1 else 0.0
+        if self.gpath is None and len(cut) > 1 and self.mode != "hold":
+            empty = self._search(line, allowed, cap, [], prefer)
+            if empty is None or empty.distance < self.still_m:
+                line = self._round_corners(cut, allowed)
         if self.mode == "hold" or len(line) < 2:
             self.base.hold()
             if len(line) > 1:                                  # told to wait: what it would do if told to go
                 what_if = self._search(line, allowed, cap, people, prefer)
                 free = self._search(line, allowed, cap, [], prefer)
                 who = self._attribute(what_if, free, line, allowed, cap, people, prefer) if free is not None else None
-                if self.stopped_for and free is not None and (what_if is None or what_if.first < STILL_M) and free.first >= STILL_M:
+                if self.stopped_for and free is not None and (what_if is None or what_if.first < self.still_m) and free.first >= self.still_m:
                     self.blocking = [who] if who else []
                 else:
                     self.stopped_for = 0
@@ -283,8 +338,8 @@ class Planned(Mover):
         self.base.settle()
         self._sync()
         turned = before[2] is not None and self.heading is not None and abs(before[2] - self.heading) >= 0.05
-        moved = math.hypot(self.x - before[0], self.y - before[1]) >= STILL_M or turned
-        if told and who and not moved and free is not None and free.first >= STILL_M:
+        moved = math.hypot(self.x - before[0], self.y - before[1]) >= self.still_m or turned
+        if told and who and not moved and free is not None and free.first >= self.still_m:
             self.stopped_for += 1
         elif told and moved:
             self.stopped_for = 0
@@ -606,6 +661,8 @@ class Motion:
                              "facts": sorted(self.facts), "word": word, "told": self.m.mode != "hold", "plan": plan,
                              "free": round(self.m.free.first, 4) if self.m.free else None, "named": sorted(giving + blocking),
                              "floor": self.m.floor, "moved": bool(self.moved)})
+            if self.m.gpath:
+                self.log[-1]["gpath"] = self.m.gpath
         self.still = self.still + 1 if self.m.mode != "hold" and not self.moved else 0
         off = self.committed and self.h.kind_of(self.m.cell()) not in ("crossing",) and self.pose["zone"] and \
             self.h.m.zone_kind(self.pose["zone"]) == "crossing"

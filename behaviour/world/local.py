@@ -88,10 +88,10 @@ def _point(line, ss, q):
     return b[0], b[1], (b[0] - a[0]) / L, (b[1] - a[1]) / L
 
 
-def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, wall=None):
+def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, wall=None, accel=ACCEL):
     """The best plan from (x, y) at V along LINE, or None when no plan is feasible. ALLOWED(x, y): the cell there may be used; CAP,
     SPEED: m/s, the command's cap and the chair's; PEOPLE: [Person]; PREFER: the preferred lateral. WALL(tau, x, y, speed index): an
-    extra hard test, for measuring (None here)."""
+    extra hard test, for measuring (None here). ACCEL: of the chair's speed, a tick; a base's braking is the plant's (MOTION §7.6)."""
     if len(line) < 2:
         return None
     levels = [speed * i / LEVELS for i in range(LEVELS + 1)]
@@ -99,7 +99,7 @@ def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, wall=N
     ds = levels[1] * dt / 2 if len(levels) > 1 else 0.0
     if not ds:
         return None
-    step_v = int(round(ACCEL * LEVELS))                                    # speed levels a tick
+    step_v = max(1, int(round(accel * LEVELS)))                            # speed levels a tick
     ss = _along(line)
     s0, d0 = project(line, x, y)
     stop_bins = [_stop_bins(i, step_v) for i in range(len(levels))]

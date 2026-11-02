@@ -1,0 +1,738 @@
+scene S9 net=sim_cafe dt=0.5 ticks=240 cell=1.0 seg=5.0 accel=0.25
+I cell_zone(c-1_-1,z1) 1
+I cell_zone(c-1_-10,z2) 1
+I cell_zone(c-1_-2,z12) 1
+I cell_zone(c-1_-3,z2) 1
+I cell_zone(c-1_-4,z2) 1
+I cell_zone(c-1_-5,z2) 1
+I cell_zone(c-1_-6,z2) 1
+I cell_zone(c-1_-7,z2) 1
+I cell_zone(c-1_-8,z2) 1
+I cell_zone(c-1_-9,z2) 1
+I cell_zone(c-1_0,z1) 1
+I cell_zone(c-1_1,z1) 1
+I cell_zone(c-1_2,z1) 1
+I cell_zone(c-1_3,z1) 1
+I cell_zone(c-1_4,z1) 1
+I cell_zone(c-1_5,z1) 1
+I cell_zone(c-1_6,z1) 1
+I cell_zone(c-2_-1,z3) 1
+I cell_zone(c-2_-2,z3) 1
+I cell_zone(c-2_-3,z3) 1
+I cell_zone(c-2_-4,z3) 1
+I cell_zone(c-2_-5,z3) 1
+I cell_zone(c-2_-7,z9) 1
+I cell_zone(c-2_-8,z9) 1
+I cell_zone(c-2_0,z3) 1
+I cell_zone(c-2_1,z3) 1
+I cell_zone(c-2_2,z3) 1
+I cell_zone(c-3_-1,z0) 1
+I cell_zone(c-3_-10,z0) 1
+I cell_zone(c-3_-2,z0) 1
+I cell_zone(c-3_-3,z0) 1
+I cell_zone(c-3_-4,z0) 1
+I cell_zone(c-3_-5,z0) 1
+I cell_zone(c-3_-6,z0) 1
+I cell_zone(c-3_-7,z0) 1
+I cell_zone(c-3_-8,z0) 1
+I cell_zone(c-3_-9,z0) 1
+I cell_zone(c-3_0,z0) 1
+I cell_zone(c-3_1,z0) 1
+I cell_zone(c-3_2,z0) 1
+I cell_zone(c-3_3,z0) 1
+I cell_zone(c-3_4,z0) 1
+I cell_zone(c-3_5,z0) 1
+I cell_zone(c-3_6,z0) 1
+I cell_zone(c-4_-1,z0) 1
+I cell_zone(c-4_-10,z0) 1
+I cell_zone(c-4_-2,z0) 1
+I cell_zone(c-4_-3,z0) 1
+I cell_zone(c-4_-4,z0) 1
+I cell_zone(c-4_-5,z0) 1
+I cell_zone(c-4_-6,z0) 1
+I cell_zone(c-4_-7,z0) 1
+I cell_zone(c-4_-8,z0) 1
+I cell_zone(c-4_-9,z0) 1
+I cell_zone(c-4_0,z0) 1
+I cell_zone(c-4_1,z0) 1
+I cell_zone(c-4_2,z0) 1
+I cell_zone(c-4_3,z0) 1
+I cell_zone(c-4_4,z0) 1
+I cell_zone(c-4_5,z0) 1
+I cell_zone(c-4_6,z0) 1
+I cell_zone(c-5_-10,z5) 1
+I cell_zone(c-5_-2,z11) 1
+I cell_zone(c-5_-4,z8) 1
+I cell_zone(c-5_-5,z8) 1
+I cell_zone(c-5_-7,z5) 1
+I cell_zone(c-5_-8,z5) 1
+I cell_zone(c-5_-9,z5) 1
+I cell_zone(c-5_1,z4) 1
+I cell_zone(c-5_2,z4) 1
+I cell_zone(c-5_3,z4) 1
+I cell_zone(c-5_4,z4) 1
+I cell_zone(c-5_5,z4) 1
+I cell_zone(c-5_6,z4) 1
+I cell_zone(c0_-1,z1) 1
+I cell_zone(c0_-10,z2) 1
+I cell_zone(c0_-3,z2) 1
+I cell_zone(c0_-4,z2) 1
+I cell_zone(c0_-5,z2) 1
+I cell_zone(c0_-6,z2) 1
+I cell_zone(c0_-7,z2) 1
+I cell_zone(c0_-8,z2) 1
+I cell_zone(c0_-9,z2) 1
+I cell_zone(c0_0,z1) 1
+I cell_zone(c0_1,z1) 1
+I cell_zone(c0_2,z1) 1
+I cell_zone(c0_3,z1) 1
+I cell_zone(c0_4,z1) 1
+I cell_zone(c0_5,z1) 1
+I cell_zone(c0_6,z1) 1
+I cell_zone(c1_-1,z1) 1
+I cell_zone(c1_-10,z2) 1
+I cell_zone(c1_-2,z13) 1
+I cell_zone(c1_-3,z2) 1
+I cell_zone(c1_-4,z2) 1
+I cell_zone(c1_-5,z2) 1
+I cell_zone(c1_-6,z2) 1
+I cell_zone(c1_-7,z2) 1
+I cell_zone(c1_-8,z2) 1
+I cell_zone(c1_-9,z2) 1
+I cell_zone(c1_0,z1) 1
+I cell_zone(c1_1,z1) 1
+I cell_zone(c1_2,z1) 1
+I cell_zone(c1_3,z1) 1
+I cell_zone(c1_4,z1) 1
+I cell_zone(c1_5,z1) 1
+I cell_zone(c1_6,z1) 1
+I cell_zone(c2_-1,z1) 1
+I cell_zone(c2_-2,z6) 1
+I cell_zone(c2_-3,z6) 1
+I cell_zone(c2_-4,z6) 1
+I cell_zone(c2_-5,z6) 1
+I cell_zone(c2_-7,z10) 1
+I cell_zone(c2_-8,z10) 1
+I cell_zone(c2_0,z1) 1
+I cell_zone(c2_1,z1) 1
+I cell_zone(c2_2,z1) 1
+I cell_zone(c2_3,z1) 1
+I cell_zone(c2_4,z1) 1
+I cell_zone(c2_5,z1) 1
+I cell_zone(c2_6,z1) 1
+I cell_zone(c2_7,z14) 1
+I cell_zone(c3_7,z7) 1
+I cell_zone(c3_8,z7) 1
+I cell_zone(c3_9,z7) 1
+I chair_start(c0_0) 1
+I join(z0,z11) 1
+I join(z0,z3) 1
+I join(z0,z4) 1
+I join(z0,z5) 1
+I join(z0,z8) 1
+I join(z0,z9) 1
+I join(z1,z12) 1
+I join(z1,z13) 1
+I join(z1,z14) 1
+I join(z1,z3) 1
+I join(z1,z6) 1
+I join(z10,z2) 1
+I join(z11,z0) 1
+I join(z12,z1) 1
+I join(z12,z2) 1
+I join(z12,z3) 1
+I join(z13,z1) 1
+I join(z13,z2) 1
+I join(z13,z6) 1
+I join(z14,z1) 1
+I join(z14,z7) 1
+I join(z2,z10) 1
+I join(z2,z12) 1
+I join(z2,z13) 1
+I join(z2,z3) 1
+I join(z2,z6) 1
+I join(z2,z9) 1
+I join(z3,z0) 1
+I join(z3,z1) 1
+I join(z3,z12) 1
+I join(z3,z2) 1
+I join(z4,z0) 1
+I join(z5,z0) 1
+I join(z6,z1) 1
+I join(z6,z13) 1
+I join(z6,z2) 1
+I join(z7,z14) 1
+I join(z8,z0) 1
+I join(z9,z0) 1
+I join(z9,z2) 1
+I kind(w1,walker) 1
+I vclass(w1,pedestrian) 1
+I width_cm(z10,100) 1
+I width_cm(z11,100) 1
+I width_cm(z12,100) 1
+I width_cm(z13,100) 1
+I width_cm(z14,100) 1
+I width_cm(z3,100) 1
+I width_cm(z4,100) 1
+I width_cm(z5,100) 1
+I width_cm(z6,100) 1
+I width_cm(z7,100) 1
+I width_cm(z8,100) 1
+I width_cm(z9,100) 1
+I zone_kind(z0,plaza) 1
+I zone_kind(z1,plaza) 1
+I zone_kind(z10,path) 1
+I zone_kind(z11,path) 1
+I zone_kind(z12,path) 1
+I zone_kind(z13,path) 1
+I zone_kind(z14,path) 1
+I zone_kind(z2,plaza) 1
+I zone_kind(z3,path) 1
+I zone_kind(z4,path) 1
+I zone_kind(z5,path) 1
+I zone_kind(z6,path) 1
+I zone_kind(z7,path) 1
+I zone_kind(z8,path) 1
+I zone_kind(z9,path) 1
+T 0
++ actor_at(w1,c-2_-3) 1
++ goal_reach(c-3_0) 1
++ truth_intent(w1,cross) 1
+.
+T 1
+.
+T 2
++ actor_at(w1,c-2_-2) 1
+- actor_at(w1,c-2_-3) 1
+.
+T 3
+.
+T 4
++ actor_at(w1,c-2_-1) 1
+- actor_at(w1,c-2_-2) 1
+.
+T 5
++ actor_at(w1,c-2_0) 1
+- actor_at(w1,c-2_-1) 1
+.
+T 6
+.
+T 7
++ actor_at(w1,c-2_1) 1
+- actor_at(w1,c-2_0) 1
+.
+T 8
+.
+T 9
++ actor_at(w1,c-2_2) 1
+- actor_at(w1,c-2_1) 1
+.
+T 10
+- actor_at(w1,c-2_2) 1
+.
+T 11
++ actor_at(w1,c-2_2) 1
+.
+T 12
++ actor_at(w1,c-2_1) 1
+- actor_at(w1,c-2_2) 1
+.
+T 13
+.
+T 14
++ actor_at(w1,c-2_0) 1
+- actor_at(w1,c-2_1) 1
+.
+T 15
+.
+T 16
++ actor_at(w1,c-2_-1) 1
+- actor_at(w1,c-2_0) 1
+.
+T 17
++ actor_at(w1,c-2_-2) 1
+- actor_at(w1,c-2_-1) 1
+.
+T 18
+.
+T 19
++ actor_at(w1,c-2_-3) 1
+- actor_at(w1,c-2_-2) 1
+.
+T 20
++ actor_at(w1,c-2_-4) 1
+- actor_at(w1,c-2_-3) 1
+.
+T 21
++ actor_at(w1,c-2_-3) 1
+- actor_at(w1,c-2_-4) 1
+.
+T 22
++ actor_at(w1,c-2_-2) 1
+- actor_at(w1,c-2_-3) 1
+.
+T 23
+.
+T 24
++ actor_at(w1,c-2_-1) 1
+- actor_at(w1,c-2_-2) 1
+.
+T 25
+.
+T 26
++ actor_at(w1,c-2_0) 1
+- actor_at(w1,c-2_-1) 1
+.
+T 27
++ actor_at(w1,c-2_1) 1
+- actor_at(w1,c-2_0) 1
+.
+T 28
+.
+T 29
++ actor_at(w1,c-2_2) 1
+- actor_at(w1,c-2_1) 1
+.
+T 30
+- actor_at(w1,c-2_2) 1
+.
+T 31
++ actor_at(w1,c-2_2) 1
+.
+T 32
++ actor_at(w1,c-2_1) 1
+- actor_at(w1,c-2_2) 1
+.
+T 33
+.
+T 34
++ actor_at(w1,c-2_0) 1
+- actor_at(w1,c-2_1) 1
+.
+T 35
++ actor_at(w1,c-2_-1) 1
+- actor_at(w1,c-2_0) 1
+.
+T 36
+.
+T 37
++ actor_at(w1,c-2_-2) 1
+- actor_at(w1,c-2_-1) 1
+.
+T 38
+.
+T 39
++ actor_at(w1,c-2_-3) 1
+- actor_at(w1,c-2_-2) 1
+.
+T 40
+.
+T 41
+.
+T 42
++ actor_at(w1,c-2_-2) 1
+- actor_at(w1,c-2_-3) 1
+.
+T 43
+.
+T 44
++ actor_at(w1,c-2_-1) 1
+- actor_at(w1,c-2_-2) 1
+.
+T 45
++ actor_at(w1,c-2_0) 1
+- actor_at(w1,c-2_-1) 1
+.
+T 46
+.
+T 47
++ actor_at(w1,c-2_1) 1
+- actor_at(w1,c-2_0) 1
+.
+T 48
+.
+T 49
++ actor_at(w1,c-2_2) 1
+- actor_at(w1,c-2_1) 1
+.
+T 50
+- actor_at(w1,c-2_2) 1
+.
+T 51
+.
+T 52
+.
+T 53
+.
+T 54
+.
+T 55
+.
+T 56
+.
+T 57
+.
+T 58
+.
+T 59
+.
+T 60
+.
+T 61
+.
+T 62
+.
+T 63
+.
+T 64
+.
+T 65
+.
+T 66
+.
+T 67
+.
+T 68
+.
+T 69
+.
+T 70
+.
+T 71
+.
+T 72
+.
+T 73
+.
+T 74
+.
+T 75
+.
+T 76
+.
+T 77
+.
+T 78
+.
+T 79
+.
+T 80
+.
+T 81
+.
+T 82
+.
+T 83
+.
+T 84
+.
+T 85
+.
+T 86
+.
+T 87
+.
+T 88
+.
+T 89
+.
+T 90
+.
+T 91
+.
+T 92
+.
+T 93
+.
+T 94
+.
+T 95
+.
+T 96
+.
+T 97
+.
+T 98
+.
+T 99
+.
+T 100
+.
+T 101
+.
+T 102
+.
+T 103
+.
+T 104
+.
+T 105
+.
+T 106
+.
+T 107
+.
+T 108
+.
+T 109
+.
+T 110
+.
+T 111
+.
+T 112
+.
+T 113
+.
+T 114
+.
+T 115
+.
+T 116
+.
+T 117
+.
+T 118
+.
+T 119
+.
+T 120
+.
+T 121
+.
+T 122
+.
+T 123
+.
+T 124
+.
+T 125
+.
+T 126
+.
+T 127
+.
+T 128
+.
+T 129
+.
+T 130
+.
+T 131
+.
+T 132
+.
+T 133
+.
+T 134
+.
+T 135
+.
+T 136
+.
+T 137
+.
+T 138
+.
+T 139
+.
+T 140
+.
+T 141
+.
+T 142
+.
+T 143
+.
+T 144
+.
+T 145
+.
+T 146
+.
+T 147
+.
+T 148
+.
+T 149
+.
+T 150
+.
+T 151
+.
+T 152
+.
+T 153
+.
+T 154
+.
+T 155
+.
+T 156
+.
+T 157
+.
+T 158
+.
+T 159
+.
+T 160
+.
+T 161
+.
+T 162
+.
+T 163
+.
+T 164
+.
+T 165
+.
+T 166
+.
+T 167
+.
+T 168
+.
+T 169
+.
+T 170
+.
+T 171
+.
+T 172
+.
+T 173
+.
+T 174
+.
+T 175
+.
+T 176
+.
+T 177
+.
+T 178
+.
+T 179
+.
+T 180
+.
+T 181
+.
+T 182
+.
+T 183
+.
+T 184
+.
+T 185
+.
+T 186
+.
+T 187
+.
+T 188
+.
+T 189
+.
+T 190
+.
+T 191
+.
+T 192
+.
+T 193
+.
+T 194
+.
+T 195
+.
+T 196
+.
+T 197
+.
+T 198
+.
+T 199
+.
+T 200
+.
+T 201
+.
+T 202
+.
+T 203
+.
+T 204
+.
+T 205
+.
+T 206
+.
+T 207
+.
+T 208
+.
+T 209
+.
+T 210
+.
+T 211
+.
+T 212
+.
+T 213
+.
+T 214
+.
+T 215
+.
+T 216
+.
+T 217
+.
+T 218
+.
+T 219
+.
+T 220
+.
+T 221
+.
+T 222
+.
+T 223
+.
+T 224
+.
+T 225
+.
+T 226
+.
+T 227
+.
+T 228
+.
+T 229
+.
+T 230
+.
+T 231
+.
+T 232
+.
+T 233
+.
+T 234
+.
+T 235
+.
+T 236
+.
+T 237
+.
+T 238
+.
+T 239
+.

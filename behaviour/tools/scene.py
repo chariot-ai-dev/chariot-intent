@@ -47,7 +47,7 @@ KINDS = {"sidewalk", "crossing", "lane", "path", "plaza"}
 LINKS = {"curb", "ramp", "join"}
 ACTORS = {"walker", "cyclist", "car"}
 VCLASS = {"pedestrian", "bicycle", "passenger", "truck"}
-PERSON = re.compile(r"(goal_reach\([a-z0-9_]+\)|consent\(cross\)|veto\([a-z_]+\))")
+PERSON = re.compile(r"(goal_reach\([a-z0-9_-]+\)|consent\(cross\)|veto\([a-z_]+\))")
 CHAR = {"sidewalk": ".", "crossing": "=", "lane": "-", "path": ":", "plaza": ","}
 
 

@@ -5,7 +5,9 @@ first speed, a cut path and a cancel hold, the collision monitor's stop is `floo
     bind(truth)             the host's own bodies, for a base with no sensing of its own
     pose()                  → {x, y, heading, v}
     people(k)               → the bodies at tick k, the host's truth's shape
-    global_path(goal)       → [(x, y)] on the metric map, or None: the planner keeps to the semantic route's cells
+    global_path(goal)       → [(x, y)] on the metric map, or None; it may block for seconds
+    ask_path(goal)          ask for that off the tick: never blocks
+    path()                  → the last answer, or None: the planner keeps to the semantic route's cells
     follow(path, v, along)  go on along PATH: V, the plan's speed this tick; ALONG, the metres it plans this tick (a fake's only)
     hold()                  stop now
     away(sector, length)    one short move into SECTOR, then hold
@@ -36,6 +38,12 @@ class FakeBase:
         return self.truth(k)
 
     def global_path(self, goal):
+        return None
+
+    def ask_path(self, goal):
+        pass
+
+    def path(self):
         return None
 
     def follow(self, path, v, along):
@@ -83,6 +91,53 @@ class FakeBase:
             self.heading = round(self.heading, 6)
 
 
+class PlantBase(FakeBase):
+    """FakeBase with the measured plant under it (PMB2 in Gazebo, MOTION §7.6): the speed comes at the base's acceleration, a hold slides
+    (about 0.46 m from top speed), a turn takes time and the chair turns on the spot past TURN_STOP, as RPP's rotate to heading does.
+    The bench's stand-in for the tracker, so that a plan a real base cannot do shows offline. The adapter's gain is taken as done."""
+    ACCEL, YAW = 0.5, 0.68             # m/s2, rad/s
+
+    def __init__(self, x, y, dt):
+        super().__init__(x, y, dt)
+        self.goal_v, self.track = 0.0, None
+
+    def follow(self, path, v, along):
+        if len(path) < 2 or v <= 0.0:
+            return self.hold()
+        self.goal_v, self.track = v, [tuple(p) for p in path]
+
+    def hold(self):
+        self.goal_v = 0.0              # the track is kept: the chair slides on along it
+
+    def settle(self):
+        v0 = self.v
+        self.v = min(self.goal_v, v0 + self.ACCEL * self.dt) if self.goal_v > v0 else max(self.goal_v, v0 - self.ACCEL * self.dt)
+        left = (v0 + self.v) / 2 * self.dt
+        if self.track:
+            i = 1
+            while i < len(self.track) and math.hypot(self.track[i][0] - self.x, self.track[i][1] - self.y) < 0.05:
+                i += 1
+            if i < len(self.track):
+                want = math.atan2(self.track[i][1] - self.y, self.track[i][0] - self.x)
+                err = 0.0 if self.heading is None else _wrap(want - self.heading)
+                turn = max(-self.YAW * self.dt, min(self.YAW * self.dt, err))
+                self.heading = want if self.heading is None else self.heading + turn
+                if abs(err) > TURN_STOP and self.goal_v > 0.0:
+                    self.v, left = 0.0, 0.0
+            while left > 1e-9 and i < len(self.track):
+                dx, dy = self.track[i][0] - self.x, self.track[i][1] - self.y
+                d = math.hypot(dx, dy)
+                u = min(left, d)
+                if d > 1e-9:
+                    self.x += dx / d * u
+                    self.y += dy / d * u
+                left -= u
+                i += 1
+            if left > 1e-9:            # the track has ended under it: a real base stops at its goal
+                self.v = 0.0
+        super().settle()
+
+
 class ReplayBase:
     """A recorded run's poses and people (a <V>.motion.jsonl log): the commands and plans are what is checked against it."""
 
@@ -100,6 +155,12 @@ class ReplayBase:
 
     def global_path(self, goal):
         return None
+
+    def ask_path(self, goal):
+        pass
+
+    def path(self):
+        return self.log[self.i].get("gpath")
 
     def follow(self, path, v, along):
         pass

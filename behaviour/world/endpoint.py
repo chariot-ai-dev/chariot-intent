@@ -6,7 +6,8 @@ readings in the diff, and only the plan's ports cross. Perception never crosses:
 The carrier is metispy's SocketCarrier, or anything with its hello, send, receive and closed; the motion process on the simulator host needs no image."""
 from metis.transport import Stuck
 
-WAIT = 0.25                            # s a tick's message may be late: with budget 1, Stuck after one tick of 0.5 s
+WAIT = 0.25                            # s a tick's message may be late, for a replay's bench: budget 1 is Stuck after 0.5 s. On a live clock that
+                                       # is the tick itself, so the caller gives its own: the tick, one whole tick missed (MOTION §7.6)
 
 
 def wire(commands):
