@@ -54,6 +54,28 @@ def adapter():
         return "metis-worlds@unknown"
 
 
+def doctor(scene_dir, v):
+    """T9 run doctor (checks-open; Check the world first): the scene's bodies (its actors, and the occluders the renders
+    pose) against its start: the first tick of `<V>.states.jsonl`, and the members its groups name. → the problems in words, [] when
+    the world is the one meant. A void run is never read for behaviour."""
+    s = yaml.safe_load((scene_dir / ("%s.yaml" % scene_dir.name)).read_text())
+    var = v[len(scene_dir.name):]
+    if var:
+        s = {**s, **((s.get("variants") or {}).get(var) or {})}
+    actors = [a["id"] for a in s.get("actors") or ()]
+    named = actors + [o["id"] for o in s.get("occluders") or ()]
+    out = ["group %s names %s, which the scene lacks" % (g["id"], m) for g in s.get("groups") or () for m in g.get("members") or ()
+           if m not in actors]
+    states = scene_dir / ("%s.states.jsonl" % v)
+    if states.is_file():
+        with states.open() as f:
+            f.readline()                                   # the header: the chair, dt, ticks
+            first = json.loads(f.readline() or "{}").get("bodies") or {}
+        out += ["%s has no pose at the start" % a for a in actors if a not in first]
+        out += ["the start poses %s, which the scene lacks" % b for b in sorted(first) if b not in named]
+    return out
+
+
 def expect_of(scene_dir, v, planned=False):
     """A scene's bounds; PLANNED: with those its `expect.planned` restates for the run under the local planner."""
     s = yaml.safe_load((scene_dir / ("%s.yaml" % scene_dir.name)).read_text())
@@ -91,6 +113,9 @@ def record(names=None, out_root=None):
     for s, v, atoms in variants():
         if names and v not in names and s not in names:
             continue
+        bad = doctor(SCENES / s, v)
+        if bad:
+            raise RuntimeError("run doctor, %s: %s" % (v, "; ".join(bad)))
         sc, head, ticks, wall = play_image(v, atoms)
         cs = cards.evaluate(sc, expect_of(SCENES / s, v), ticks, head["driver"])
         out = (Path(out_root) / s if out_root else SCENES / s / "golden")
@@ -115,6 +140,9 @@ def record_planned(names=None, out_root=None):
     for s, v, atoms in variants():
         if v not in PLANNED or (names and v not in names and s not in names):
             continue
+        bad = doctor(SCENES / s, v)
+        if bad:
+            raise RuntimeError("run doctor, %s: %s" % (v, "; ".join(bad)))
         world, img, wall = live.play(atoms, planned=True)
         out = (Path(out_root) / s if out_root else SCENES / s / "golden") / "planned"
         out.mkdir(parents=True, exist_ok=True)
