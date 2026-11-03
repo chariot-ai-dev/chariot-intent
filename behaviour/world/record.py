@@ -105,6 +105,8 @@ def record(names=None, out_root=None):
         print("%-4s %3d ticks %s %s" % (v, len(ticks), "%5.2f s" % wall, "  ".join("%s:%s" % (c["card"], {True: "ok", False: "FAIL",
                                                                                        None: c["owner"]}[c["ok"]])
                                                              for c in cs)) + ("   <- %s" % ", ".join(bad) if bad else ""))
+        for c in cards.unowned(cs):
+            print("scene %s: card %s has no owner" % (v, c["card"]))
     return res
 
 
@@ -121,6 +123,8 @@ def record_planned(names=None, out_root=None):
         mine = cards.motion_cards(world.world.log)
         (out / ("%s.cards.json" % v)).write_text(json.dumps({"scene": v, "image": img.hash, "motion": mine, "cards": scene}, indent=1, sort_keys=True) + "\n")
         print("%-4s planned %3d ticks %5.2f s %s" % (v, len(world.rec), wall, mine))
+        for c in cards.unowned(scene):
+            print("scene %s planned: card %s has no owner" % (v, c["card"]))
 
 
 def trace(out_root, names=None):

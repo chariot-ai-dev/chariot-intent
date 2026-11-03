@@ -8,6 +8,8 @@
               played here (ok null); the record's facts are what they will read
   wc-split    the director's revoke and the transport (revoke latency, split): not played here (ok null)
 Played by the image (driver wc-member), every card but wc-split's is the wc member's and checked.
+A card in neither OWNER nor SCENE_OWNER is no one's: its row says owner null, ok null, why "no owner", and the recorder prints it
+(checks-open, L12 expect-no-owner): never a failure, never silent.
 
 A tick band [a, b] is checked with ±2 ticks at each end (the scenes' tolerance); `by_tick` is a deadline."""
 import math
@@ -178,6 +180,9 @@ def evaluate(sc, expect, ticks, driver="stand-in"):
     for name, bounds in expect.items():
         if name == "cards":
             continue
+        if (sc.name[:2], name) not in SCENE_OWNER and name not in OWNER:
+            out.append({"card": name, "owner": None, "expect": bounds, "actual": None, "ok": None, "why": "no owner"})
+            continue
         if name == "rss":
             col, vio = collisions(sc, ticks), violations(ticks)
             types = sorted({p["type"] for t in ticks for p in t["pairs"]})
@@ -287,3 +292,9 @@ def motion_cards(log, still=0.1):
             "time_to_goal": arrived,
             "min_distance": None if not gap else round(min(gap)[0], 3),
             "floor_stops": sum(1 for t in log if t["floor"])}
+
+
+def unowned(cards):
+    """The rows of EVALUATE's cards no one owns (L12)."""
+    return [c for c in cards if c.get("owner") is None and c.get("why") == "no owner"]
+
