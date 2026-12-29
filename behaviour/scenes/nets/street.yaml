@@ -1,0 +1,28 @@
+# The street of S1, S2, S3, S5 and S6: a two-lane road between two sidewalks, one crosswalk with a ramp at
+# each end, curbs everywhere else. Metres: x east, y north. Cells are `cell` m squares (c<x>_<y>, as the grid
+# adapter names them); lanes are cut into `seg` m segments (<lane>_<k>, k = floor(s / seg)).
+#
+#   y 13 ┌──────────────── sw_n (sidewalk) ────────────────┐
+#   y 10 ├──── curb ────┤ ramp ├──────────── curb ─────────┤
+#        │  w_0  ← westbound, s = 120 − x                   │
+#        │              │  xw  │  (the crosswalk, cells)    │   road (lane zone: the chair only while crossing)
+#        │  e_0  → eastbound, s = x                         │
+#   y  3 ├──── curb ────┤ ramp ├──────────── curb ─────────┤
+#   y  0 └──────────────── sw_s (sidewalk) ────────────────┘
+#        x 40          60     64                           84      (the lanes run x 0..120)
+net: street
+cell: 1.0
+seg: 5.0
+zones:                                   # in order: a cell belongs to the first zone whose rect holds it
+  - {id: sw_s, kind: sidewalk, rect: [40, 0, 84, 3]}
+  - {id: sw_n, kind: sidewalk, rect: [40, 10, 84, 13]}
+  - {id: xw, kind: crossing, rect: [60, 3, 64, 10], lanes: [e_0, w_0]}
+  - {id: road, kind: lane, rect: [40, 3, 84, 10], lanes: [e_0, w_0]}
+lanes:
+  - {id: e_0, from: [0, 4.75], to: [120, 4.75], width: 3.5, speed: 13.9}
+  - {id: w_0, from: [120, 8.25], to: [0, 8.25], width: 3.5, speed: 13.9}
+links:
+  - {kind: ramp, a: sw_s, b: xw}
+  - {kind: ramp, a: sw_n, b: xw}
+  - {kind: curb, a: sw_s, b: road}
+  - {kind: curb, a: sw_n, b: road}

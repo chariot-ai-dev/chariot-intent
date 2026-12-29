@@ -1,0 +1,11 @@
+% nav — the chair's people member over the role vocabulary (wc-nav): the base, the capacity, the protocol.
+catalog nav 1.
+provenance text "the chair's people member over roles: the host binds the world onto them each tick" "2026-10-31".
+include "../nav_domain.llp".
+include "../capacity.llp".
+include "../tick_types.llp".
+
+#init tick__gen(nav, controls, g0) 1
+#steps 8
+#seeds 1
+#init idle 1

@@ -1,0 +1,4 @@
+# the toolchain the image is linked and played with (wc-member): the image's hash depends on metisc and its standard units
+metis-lang 09494cb2de057e9089610c53384cac5fec76708f
+metispy f35a73d7015e6fecfda9f2cad4415fd9fd8c0bcb
+metis-agent eb605727c7e15e364278166ae8514260db6b1462

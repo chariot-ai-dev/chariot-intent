@@ -1,0 +1,11 @@
+# nav — the chair's people member (wc-nav; DESIGN amendment 7): it reads the host's readings of people and the mover's,
+# and holds road's controls while it slows, yields or waits. The levels' thresholds stay the host's (world/host.py LEVELS).
+program: nav.llp
+host: chair_host.py:make
+clock: {beats: 4, period: 1}
+display: the chair's nav
+line: "free-space motion among people: it slows, yields, waits at a group and asks for a detour"
+voice: third
+shared: {slow_for: world-private, at_ease: world-private, walker_close: world-private, walker_gone: world-private, group_ahead: world-private, waited: world-private, path_open: world-private, group_in: world-private, blocked: world-private, blocked_by: world-private, way_free: world-private, now: world-private, tick__active: out, tick__done: out, tick__want: out, tick__released: out, tick__gen: in, tick__cancel: in, tick__grant: in, controls: resource}
+status: {success: [tick__done], failure: []}
+gating: program

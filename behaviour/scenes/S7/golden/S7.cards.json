@@ -1,0 +1,47 @@
+{
+ "adapter": "metis-worlds@005ef6198b2f",
+ "cards": [
+  {
+   "actual": {
+    "end": "c36_0",
+    "past_never": [],
+    "zones": [
+     "plaza_w",
+     "path_a",
+     "plaza_w",
+     "path_b",
+     "plaza_e"
+    ]
+   },
+   "card": "path",
+   "expect": {
+    "never": [
+     "path_a beyond c12_0"
+    ],
+    "why": "the walker stays: the detour",
+    "zones": [
+     "plaza_w",
+     "path_b",
+     "plaza_e"
+    ]
+   },
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "tick": 118
+   },
+   "card": "reached",
+   "expect": {
+    "by_tick": 140,
+    "cell": "c36_0"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  }
+ ],
+ "driver": "wc-member",
+ "image": "749f6a5392ba",
+ "scene": "S7"
+}

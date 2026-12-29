@@ -1,0 +1,9 @@
+case: "slowing, a walker comes close: nav yields on the controls it holds, with no new ask"
+boundaries:
+  - world: [walker_gone, path_open, way_free, now, slow_for(narrow)]
+    expect: {out: [tick__active(nav), tick__want(nav, controls)], status: running, fired: [to_slow]}
+  - grant: [controls]
+    deliver: [tick__grant(nav, controls)]
+    expect: {status: running, fired: [decide, slow, back, again]}
+  - world: [walker_close, walker_gone 0, path_open, way_free, now, slow_for(narrow)]
+    expect: {status: running, fired: [slowing_to_yield, decide, yield_walker, back, again]}

@@ -1,0 +1,10 @@
+% responder — road's responder as the chair's member (wc-member step 2): road's base by name, the chair's capacity.
+catalog responder 1.
+provenance text "road's responder over the chair's roles" "2026-10-30".
+include "responder_domain.llp".      % road's rules, by name: METIS_HOME = metis-worlds road/domains
+include "../capacity.llp".
+include "../tick_types.llp".
+#init idle 1
+#init tick__gen(responder, controls, g0) 1
+#steps 6
+#seeds 1

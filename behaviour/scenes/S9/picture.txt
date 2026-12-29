@@ -1,0 +1,31 @@
+S9 — the cafe, a person crossing the chair's way
+
+           0   
+y   9         :
+y   8         :
+y   7        ::
+y   6 :,, ,,,, 
+y   5 :,, ,,,, 
+y   4 :,, ,,,, 
+y   3 :,,*,,,, 
+y   2 :,,*,,,, 
+y   1 :,,*,,,, 
+y   0  ,G*,H,, 
+y  -1  ,,*,,,, 
+y  -2 :,,*: :: 
+y  -3  ,,w,,,: 
+y  -4 :,,:,,,: 
+y  -5 :,,:,,,: 
+y  -6  ,, ,,,  
+y  -7 :,,:,,,: 
+y  -8 :,,:,,,: 
+y  -9 :,, ,,,  
+y -10 :,, ,,,  
+      567890123
+
+legend: . sidewalk  = crossing  - lane zone (curb on both sides)  / ramp cell  : path  , plaza
+        H the chair's start  G the goal  P occluder  w walker  g a group's walker  b cyclist  c car (start)  * a later position
+
+timeline:
+  tick   0  the person: goal_reach(c-3_0)
+  tick   0  w1: v 1.2, intent cross

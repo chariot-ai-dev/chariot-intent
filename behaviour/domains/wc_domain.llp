@@ -1,0 +1,116 @@
+% wc_domain — the chair's own concerns: what the wheelchair knows that a car and a dungeon agent do not (wc-member step 2;
+% DESIGN §3 with amendments 3, 4 and 7). World facts on the left, a command on the right; every number stays in the host, the
+% rules read classes. The member holds road's controls only while it acts at a crossing; people in free space are nav's.
+%   the crossing (§3.2, §13)  entered only by a commit. Signalled: walk with the time to clear, every crosswalk pair safe, no walker at high.
+%                             Unsignalled: the person's consent, every pair safe, no cyclist about, no walker at mid or
+%                             high. Once on it the chair goes on, slowly with a person near or on a ramp (§16.1); only the responder's
+%                             preemption stops it. It asks and goes on to the edge only with `way_free`; with `way_held` short
+%                             of the edge it stops and gives the controls back, so nav can yield or detour there. At the edge
+%                             it holds.
+%   curb and ramp (§3.5)      the gate: a `go` asked into a curb is refused, even with the controls held.
+%   the mover (MOTION §2, §7) the person's goal and stop reach it as `reach`, the crossing's gate as `commit`; no commit while
+%                             it gives way.
+% The veto is the director's (§14.4): it reaches wc as the stop's cancel. The crossing is a COMMITTED ACTION (spec/15
+% amendment 9): it runs on tokens no goal holds (`commit`, `on_crossing`, `uncommitted`), so a cancel takes the goal and the
+% commitment completes; the director's revoke comes on tick__yield.
+catalog wc_domain 1.
+provenance text "the wheelchair's own rules: the person's goal, the crossing, the curb" "2026-10-31".
+layers (dyn).
+stages (act fallback spent).
+types (zrole zkind phase level dir cause person_act veto_kind dest).   % completed by the instance (capacity.llp)
+include "iface/protocol_domain.llp".
+
+namespace wc produce (dyn).
+% the mixed host's readings, over the zone roles
+pred zone_kind(zrole, zkind) : wc.
+pred unsignalled(zrole) : wc.
+pred zone_signal(zrole, phase) : wc.
+pred consent(person_act) : wc.         % the person's: the host latches it until the chair has crossed
+pred no_crossing_ahead : wc.           % no crossing is next on the route, or there is no route
+pred at_edge : wc.                     % the next step of the route is onto the crossing ahead
+pred short_of_edge : wc.               % … it is ahead, not yet the next step
+pred pairs_safe : wc.                  % the crosswalk's structured pairs: none dangerous, the fold asks no brake
+pred walker_top(level) : wc.           % the highest walker level over the bound roles (low with none bound)
+pred cyclists_clear : wc.              % no cyclist at mid or high
+pred slow_for(cause) : wc.             % a reason to go slowly here
+pred person_clear : wc.                % no person in the near band (narrow or not)
+pred way_free : wc.                    % the motion side's: nothing holds the way (no track it gives way to or that blocks it, no walker held, no group, no block; MOTION §2)
+pred way_held : wc.                    % … its complement: exactly one of the two stands (a hold does not clear it)
+pred can_clear(zrole) : wc.            % at its cap the chair is off this crossing before the walk ends, or the walk is fresh enough to say so
+pred on_ramp : wc.                     % on a ramp, with the time to slow there (no deadline, or one to spare)
+pred off_ramp : wc.                    % … not: exactly one of the two stands
+pred goal_reach(dest) : wc.            % the person's, hosted with this process (MOTION §7.2)
+pred veto(veto_kind) : wc.             % … likewise
+pred asked_go(dir) : wc.               % a `go` asked of the chair (a fault of the harness; one tick)
+pred curb_dir(dir) : wc.               % the step in that direction crosses a curb
+pred open_dir(dir) : wc.               % … it does not
+pred now : wc.                         % the host's beat: one command a beat
+% the member's own
+pred idle : wc.
+pred approach : wc.                    % it holds the controls at a crossing's edge, not yet committed
+pred uncommitted : wc.                 % no committed action runs (the instance's start)
+pred commit : wc.                      % committed, still before the crossing
+pred on_crossing : wc.                 % committed and on it
+pred left : wc.                        % no decision this beat: the fallback's (the planner's `go`)
+bwd below_high(level).
+below_high(low).
+below_high(mid).
+
+stage act {
+  %% The person asks for {D}: it is the mover's destination.
+  reach [dyn] : goal_reach(D) -o ().
+  %% The person says stop: the mover has no destination.
+  reach_none [dyn] : veto(K) -o ().
+  %% The gate: going {D} from here crosses a curb. I refuse.
+  refuse_go [dyn] : asked_go(D) * $curb_dir(D) -o ().
+  %% Going {D} is open; the route is the mover's, so it needs nothing of me.
+  ignore_go [dyn] : asked_go(D) * $open_dir(D) -o ().
+  %% A crossing is next: I take the controls at its edge.
+  to_crossing [dyn] : idle * $uncommitted * $zone_kind(ahead, crossing) * $way_free -o approach * tick__active(wc) * tick__want(wc, controls).
+  % >>> generated by metis.catalog.protocol_stub: the stop's cancels and the release's echo (regenerate, do not edit)
+  %% Stopped: I drop my goal.
+  cancel [dyn] : tick__cancel(wc) * approach -o idle.
+  %% Stopped as I finished: nothing left to drop.
+  cancel_none [dyn] : idle * tick__cancel(wc) -o idle.   % the race: its done and the stop in one director beat (path_pop, stop_cancel: the sampled order)
+  %% I gave {R} back: I say which grant.
+  released [dyn] : tick__release(wc, R) * $tick__gen(wc, R, G) -o tick__released(wc, R, G).
+  % <<< generated
+  %% No crossing is next any more (the person has stopped me, the route has changed): the plan has the controls again.
+  approach_off [dyn] : approach * $uncommitted * $no_crossing_ahead -o idle * tick__done(wc) * tick__release(wc, controls).
+  %% Walk, the crosswalk's pairs safe, no walker at high: I commit to the crossing.
+  commit_signalled [dyn] : $approach * uncommitted * $at_edge * $tick__grant(wc, controls) * $zone_signal(Z, walk) * $can_clear(Z) * $pairs_safe * $way_free * $walker_top(L) * $below_high(L) -o commit * tick__committed(wc, controls).
+  %% Unsignalled, the person has consented, the pairs safe, no cyclist, no walker I cannot rule out: I commit to the crossing.
+  commit_unsignalled [dyn] : $approach * uncommitted * $at_edge * $tick__grant(wc, controls) * $unsignalled(Z) * $consent(cross) * $pairs_safe * $way_free * $cyclists_clear * $walker_top(low) -o commit * tick__committed(wc, controls).
+  %% I am on the crossing.
+  entered [dyn] : commit * $zone_kind(here, crossing) -o on_crossing.
+  %% I am off the crossing: the commitment is over and the plan has the controls again.
+  cleared [dyn] : on_crossing * approach * $zone_kind(here, sidewalk) -o idle * uncommitted * tick__done(wc) * tick__yield(wc, controls) * tick__release(wc, controls).
+  %% I am off the crossing, stopped on the way: the commitment is over, and the director's owed revoke frees the controls.
+  cleared_stopped [dyn] : on_crossing * $idle * $zone_kind(here, sidewalk) -o uncommitted * tick__yield(wc, controls).
+}
+%% Nothing changes my state this beat, and the controls are mine: what I do is the fallback's.
+qui decide [dyn] : act * $tick__grant(wc, controls) * now -o fallback * left.
+stage fallback {
+  %% I go on to the crossing's edge: the way is free.
+  go_to_edge [dyn] : $approach * $uncommitted * $short_of_edge * $way_free * left -o ().
+  %% The way is held before the edge: I stop and give the controls back, so nav can yield or detour here.
+  wait_way [dyn] : approach * $uncommitted * $short_of_edge * $way_held * left -o idle * tick__done(wc) * tick__release(wc, controls).
+  %% Not yet: I wait at the crossing's edge, whatever holds the way.
+  wait_crossing [dyn] : $approach * $uncommitted * $at_edge * left -o ().
+  %% I go on over the crossing.
+  go_crossing [dyn] : $commit * left -o ().
+  %% I go on over the crossing.
+  go_on_crossing [dyn] : $on_crossing * $person_clear * $off_ramp * left -o ().
+  %% I go on over the crossing, slowly: a person is near (§16.1).
+  slow_on_crossing [dyn] : $on_crossing * $slow_for(person) * left -o ().
+  %% I go on over the crossing, slowly: I am on a ramp, with the time to spare (§16.1).
+  slow_on_ramp [dyn] : $on_crossing * $on_ramp * left -o ().
+}
+%% The fallback has had its turn.
+qui back [dyn] : fallback -o spent.
+stage spent {
+  %% No command took the beat's token: it goes with the beat.
+  drop [dyn] : left -o ().
+}
+%% The beat is over.
+qui again [dyn] : spent -o act.

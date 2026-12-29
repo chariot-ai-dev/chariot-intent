@@ -1,0 +1,22 @@
+scene: S9
+title: the cafe, a person crossing the chair's way
+exercises: MOTION §5's walker on the simulator's own map (the exported net, sim_cafe); the plant's speed and braking (§7.6); the same encounter the live run forces (tools/sim/make-scenarios.py blindcross)
+net: sim_cafe
+dt: 0.5
+ticks: 240
+params:
+  accel: 0.25                            # of the chair's speed, a tick: the base's 0.5 m/s2 at 0.68 m/s (the planner's stop must be the plant's)
+chair: {at: [0.0, 0.0], width: 0.7, length: 1.1, speed: 0.68}   # PMB2's measured top speed (§7.6), the chair's body for the cards
+person:
+  - {t: 0, atom: "goal_reach(c-3_0)"}
+actors:
+  # agent1 of blindcross: up and down the corridor at x -1.5, not reacting to anything
+  - id: w1
+    kind: walker
+    vclass: pedestrian
+    path: [[-1.5, -3.0], [-1.5, 3.0], [-1.5, -3.0], [-1.5, 3.0], [-1.5, -3.0], [-1.5, 3.0]]
+    script:
+      - {t: 0, v: 1.2, intent: cross}
+expect:
+  cards: [reached]
+  reached: {cell: c-3_0, by_tick: 240}

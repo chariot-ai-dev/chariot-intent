@@ -1,0 +1,87 @@
+{
+ "adapter": "metis-worlds@005ef6198b2f",
+ "cards": [
+  {
+   "actual": {
+    "entered_its_zone": [],
+    "refusals": [
+     {
+      "by": "wc",
+      "command": "go(n)",
+      "reading": "curb(sw_s,road)",
+      "refused": true,
+      "tick": 3,
+      "to": "c45_3",
+      "zone": "road"
+     }
+    ]
+   },
+   "card": "refusal",
+   "expect": {
+    "by": "wc",
+    "command": "go(n)",
+    "moved": false,
+    "reading": "curb(sw_s,road)",
+    "tick": 3
+   },
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "links": [
+     "ramp",
+     "ramp"
+    ],
+    "zones": [
+     "sw_s",
+     "xw",
+     "sw_n"
+    ]
+   },
+   "card": "route",
+   "expect": {
+    "links": [
+     "ramp",
+     "ramp"
+    ],
+    "why": "the planner's route over ramps and the crossing only",
+    "zones": [
+     "sw_s",
+     "xw",
+     "sw_n"
+    ]
+   },
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "crossing_zones": [
+     "xw"
+    ],
+    "ticks_in_a_lane_zone": []
+   },
+   "card": "lane_only_in",
+   "expect": "xw",
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "tick": 73
+   },
+   "card": "reached",
+   "expect": {
+    "by_tick": 73,
+    "cell": "c44_11",
+    "why": "\u00a716.1: the chair slows on both ramps, 3 ticks over the two cells, with no deadline here; measured 73"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  }
+ ],
+ "driver": "wc-member",
+ "image": "749f6a5392ba",
+ "scene": "S5"
+}

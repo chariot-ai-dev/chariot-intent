@@ -1,0 +1,52 @@
+{
+ "adapter": "metis-worlds@005ef6198b2f",
+ "cards": [
+  {
+   "actual": {
+    "chair_latency": 11,
+    "chair_stop": 19,
+    "director_revoke": "wc-split",
+    "entered_crossing": 4,
+    "holders": [
+     [
+      "planner",
+      1,
+      1
+     ],
+     [
+      "wc",
+      2,
+      19
+     ]
+    ],
+    "stopped_at": "c61_10",
+    "stopped_in": "sw_n",
+    "veto": 8
+   },
+   "card": "revoke",
+   "expect": {
+    "latency_ticks": {
+     "max": 2,
+     "rho": 2
+    },
+    "then": "the chair clears the lane to sw_n and stops there (\u00a73.2: never stops mid-lane unless the responder stops it)",
+    "veto_tick": 8
+   },
+   "not_played": "latency to the director's revoke (wc-split)",
+   "ok": true,
+   "owner": "wc-member + wc-split"
+  },
+  {
+   "actual": null,
+   "card": "split",
+   "expect": {
+    "trace_equal": true
+   },
+   "ok": null,
+   "owner": "wc-split"
+  }
+ ],
+ "driver": "wc-member",
+ "image": "749f6a5392ba",
+ "scene": "S6b"
+}

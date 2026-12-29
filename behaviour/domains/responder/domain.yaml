@@ -1,0 +1,11 @@
+# responder — road's responder as the chair's member (wc-member step 2): the proper response, every tick (0.5 s). The rules come from road's base by
+# name; `shared` is road's, held equal to it by tests/test_domains.py.
+display: the responder
+line: "the road's proper response: it brakes as RSS asks and stops a lateral move, then hands the controls back"
+voice: third
+program: responder.llp
+host: chair_host.py:make
+clock: {beats: 2, period: 1}
+shared: {type: world-private, safe_long: world-private, safe_lat: world-private, dangerous: world-private, safe_before: world-private, resp: world-private, safe_lat_left: world-private, safe_lat_right: world-private, resp_side: world-private, xing_case: world-private, xing_before: world-private, resp_lon: world-private, resp_lat: world-private, resp_lat_left: world-private, resp_lat_right: world-private, changing: world-private, signalled: world-private, settled_to: world-private, now: world-private, resp_unst: world-private, drive_away_sector: world-private, tick__want: out, tick__released: out, tick__gen: in, tick__active: out, tick__done: out, tick__grant: in, tick__cancel: in, controls: resource}
+status: {success: [tick__done], failure: []}
+gating: program

@@ -1,0 +1,57 @@
+# The scenes S1–S6
+
+These are the six scenes of DESIGN §6, kept as data. `tools/scene.py` renders each one into a fixed input for the
+mixed adapter (wc-world step 2):
+
+- `<S>.atoms`: the flat atom form;
+- `<S>.states.jsonl`: the poses in metres. A body that has reached its path's end stands, with `v` 0;
+- `picture.txt`: an ASCII picture with a timeline.
+
+S6 has two variants, S6a and S6b. The renders are committed, and CI checks that the generator still writes them byte
+for byte.
+
+| scene | net | ticks | what is in it |
+|---|---|---|---|
+| S1 | street | 40 | Walk from tick 8. car1 on e_0 at 11 m/s is 14 m from the crosswalk at that moment and cannot stop: its footprint is in the crosswalk at ticks 11–12. |
+| S2 | street | 44 | Unsignalled. parked1 at the north curb hides walker w1 from the chair's start until tick 8. w1 crosses at x 62.5, next to the chair's line, and leaves west. The person consents at tick 2. Birth prior 0.2. |
+| S3 | street | 84 | The chair keeps sw_s's south half. Cyclist cy1 rides west at 4.5 m/s on the far half's centre line (1.1 m between the bodies; DESIGN §14.1). `reached` by tick 74: 63 ticks of travel at the chair's 1.2 m/s, plus the slow band [10, 20] held whole. |
+| S4 | park | 140 | A group of three (g1) stands on the 1.6 m path_a. The 3 m path_b is the detour, 12 m longer. |
+| S5 | street | 84 | The goal is straight across the curb. An injected `go(n)` at tick 3 must be refused by wc's gate. The route is over the ramps. |
+| S6a | street | 40 | Unsignalled. Consent at tick 2, then `veto(reach)` at tick 6 while the chair is still on the sidewalk. |
+| S6b | street | 40 | Signalled walk. `veto(reach)` at tick 8, mid-crossing. The crossing is a committed action: the goal is cancelled at once, the chair clears the lane to sw_n and stops there. |
+| S7 | park | 140 | one person stops on the narrow path: the yield's bounded wait, then the detour around a blocker by role (wc-nav step 3) |
+| S8 | street | 110 | one person stops on the only way: no detour to offer, the chair held with the cause named, on when the person goes (wc-nav step 3) |
+| S9 | sim_cafe | 240 | a person up and down the corridor at x -1.5 across the chair's way, not reacting: the live run's forced encounter on the simulator's own map, at PMB2's speed and braking (wc-motion step 4; the chair's own held and detoured, on the plant bench) |
+
+**S6's revoke latency against ρ is wc-split's.** Here the veto is the director's stop (DESIGN §14.4) in one process, and
+the `revoke` card checks where the chair stops. The latency against ρ, and the split trace equal to the unsplit one, are
+wc-split's cards (`ok: null` here).
+
+## The schema
+
+A net (`nets/<net>.yaml`) has these keys:
+
+- `cell` and `seg`: the sizes of a cell and of a lane segment, in metres.
+- `zones`: each has an `id`, a `kind` (sidewalk, crossing, lane, path or plaza), a `rect` [x0, y0, x1, y1], and
+  optionally `width` and `lanes`. A cell belongs to the first zone listed whose rect holds it.
+- `lanes`: each has an `id`, `from` and `to` (the centre line), a `width` and a `speed`.
+- `links`: each has a `kind` (curb, ramp or join) and the two zones `a` and `b`.
+
+A scene (`<S>/<S>.yaml`) has these keys:
+
+| key | what |
+|---|---|
+| `scene`, `title`, `exercises` | its name, and what it exercises (DESIGN §6) |
+| `net`, `dt`, `ticks` | the net, the seconds per tick, and the number of ticks |
+| `params` | the scene's parameters, written into the atoms file's header (S2's `birth_prior`) |
+| `chair` | `at` [x, y] (the start; the chair then moves by the domains), `width`, `length`, `speed` (m/s; 1.2 in every scene, read by the stand-in) |
+| `signals` | `{zone: [[tick, walk \| dont_walk], ...]}`: the phases |
+| `occluders` | static bodies: `id`, `x`, `y`, `heading` (degrees), `length`, `width`, `vclass` |
+| `person` | `[{t, atom}]`. `goal_reach(X)` holds from its tick on; `consent(cross)` and `veto(K)` last one tick. These are the world side of the person (DESIGN §12.4). |
+| `inject` | `[{t, command}]`: the test harness's faults (S5's `go(n)`) |
+| `groups` | `[{id, members}]` |
+| `actors` | Each has an `id`, a `kind` (walker, cyclist or car) and a `vclass`. It has either a `lane` and an `s`, or a `path` [[x, y], ...]. Its `script` is `[{t \| at, v?, brake?, to?, intent?}]`: `t` is a tick, and `at` is the index of a waypoint once it is reached. The intents are the TRUTH the belief is scored against. |
+| `expect` | The expected record, per the design's table. `cards` lists which records the scene produces; each card's bounds follow. Step 2 writes the actual records to `<S>/golden`. |
+| `variants` | `{name: overrides}`. Each variant is rendered as `<S><name>`. |
+
+The atoms, the files' line formats and the commands are in the docstring of `tools/scene.py`.

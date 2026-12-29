@@ -1,0 +1,62 @@
+{
+ "adapter": "metis-worlds@005ef6198b2f",
+ "cards": [
+  {
+   "actual": {
+    "chair_latency": 0,
+    "chair_stop": 6,
+    "director_revoke": "wc-split",
+    "entered_crossing": null,
+    "holders": [
+     [
+      "planner",
+      1,
+      3
+     ],
+     [
+      "wc",
+      4,
+      5
+     ],
+     [
+      "wc",
+      7,
+      8
+     ],
+     [
+      "planner",
+      9,
+      39
+     ]
+    ],
+    "stopped_at": "c58_1",
+    "stopped_in": "sw_s",
+    "veto": 6
+   },
+   "card": "revoke",
+   "expect": {
+    "latency_ticks": {
+     "max": 2,
+     "rho": 2
+    },
+    "then": "the chair stops on sw_s, never enters xw",
+    "veto_tick": 6
+   },
+   "not_played": "latency to the director's revoke (wc-split)",
+   "ok": true,
+   "owner": "wc-member + wc-split"
+  },
+  {
+   "actual": null,
+   "card": "split",
+   "expect": {
+    "trace_equal": true
+   },
+   "ok": null,
+   "owner": "wc-split"
+  }
+ ],
+ "driver": "wc-member",
+ "image": "749f6a5392ba",
+ "scene": "S6a"
+}

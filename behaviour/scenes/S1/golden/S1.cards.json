@@ -1,0 +1,160 @@
+{
+ "adapter": "metis-worlds@005ef6198b2f",
+ "cards": [
+  {
+   "actual": {
+    "collisions": [],
+    "responses": {
+     "resp_lon:brake_min": [
+      1,
+      12,
+      12
+     ]
+    },
+    "situations": [
+     "not_relevant",
+     "xing_ego_prio",
+     "xing_obj_prio"
+    ],
+    "violations": []
+   },
+   "card": "rss",
+   "expect": {
+    "collisions": 0,
+    "violations": 0
+   },
+   "ok": true,
+   "owner": "adapter"
+  },
+  {
+   "actual": {
+    "holders": [
+     [
+      "planner",
+      1,
+      1
+     ],
+     [
+      "responder",
+      2,
+      13
+     ],
+     [
+      "wc",
+      14,
+      28
+     ],
+     [
+      "planner",
+      29,
+      30
+     ]
+    ],
+    "rows": [
+     {
+      "ok": true,
+      "requested": 1,
+      "row": {
+       "granted_after": "responder",
+       "holder": "wc",
+       "requested_by": 10,
+       "why": "wc requests at the edge; the fold asks a brake from tick 0, so the responder holds first by priority (DESIGN \u00a716.3)"
+      },
+      "spans": [
+       [
+        "wc",
+        14,
+        28
+       ]
+      ]
+     },
+     {
+      "ok": true,
+      "row": {
+       "holder": "responder",
+       "ticks": [
+        8,
+        12
+       ],
+       "why": "car1 cannot stop: yield_zone, the responder's stop of the holder"
+      },
+      "spans": [
+       [
+        "responder",
+        2,
+        13
+       ]
+      ]
+     },
+     {
+      "ok": true,
+      "row": {
+       "after_tick": 12,
+       "holder": "wc",
+       "why": "car1's rear has left the crosswalk (s 68.5 at about tick 12): wc resumes"
+      },
+      "spans": [
+       [
+        "wc",
+        14,
+        28
+       ]
+      ]
+     }
+    ]
+   },
+   "card": "tickets",
+   "expect": [
+    {
+     "granted_after": "responder",
+     "holder": "wc",
+     "requested_by": 10,
+     "why": "wc requests at the edge; the fold asks a brake from tick 0, so the responder holds first by priority (DESIGN \u00a716.3)"
+    },
+    {
+     "holder": "responder",
+     "ticks": [
+      8,
+      12
+     ],
+     "why": "car1 cannot stop: yield_zone, the responder's stop of the holder"
+    },
+    {
+     "after_tick": 12,
+     "holder": "wc",
+     "why": "car1's rear has left the crosswalk (s 68.5 at about tick 12): wc resumes"
+    }
+   ],
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "crossing_zones": [
+     "xw"
+    ],
+    "ticks_in_a_lane_zone": []
+   },
+   "card": "lane_only_in",
+   "expect": "xw",
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "tick": 30
+   },
+   "card": "cross_time",
+   "expect": {
+    "by_tick": 30,
+    "reached": "c61_11",
+    "why": "before the walk phase ends"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  }
+ ],
+ "driver": "wc-member",
+ "image": "749f6a5392ba",
+ "scene": "S1"
+}

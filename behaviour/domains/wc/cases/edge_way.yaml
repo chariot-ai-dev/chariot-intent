@@ -1,0 +1,9 @@
+case: "short of the edge: the chair goes on to it while the way is free; with the way held wc stops and gives the controls back, so nav can yield or detour there"
+boundaries:
+  - world: [short_of_edge, zone_kind(ahead, crossing), way_free, way_held 0, walker_top(low), cyclists_clear, unsignalled(ahead), consent(cross), pairs_safe, now]
+    expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_crossing]}
+  - grant: [controls]
+    deliver: [tick__grant(wc, controls)]
+    expect: {status: running, fired: [decide, go_to_edge, back, again]}
+  - world: [short_of_edge, zone_kind(ahead, crossing), way_free 0, way_held, walker_top(low), cyclists_clear, unsignalled(ahead), consent(cross), pairs_safe, now]
+    expect: {out: [tick__done(wc), tick__released(wc, controls, g0)], status: success, fired: [decide, wait_way, back, again, released]}

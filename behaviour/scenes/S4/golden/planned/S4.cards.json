@@ -1,0 +1,166 @@
+{
+ "cards": [
+  {
+   "actual": {
+    "holders": [
+     [
+      "planner",
+      1,
+      6
+     ],
+     [
+      "nav",
+      7,
+      33
+     ],
+     [
+      "planner",
+      34,
+      34
+     ],
+     [
+      "nav",
+      35,
+      61
+     ],
+     [
+      "planner",
+      62,
+      136
+     ]
+    ],
+    "rows": [
+     {
+      "ok": true,
+      "row": {
+       "holder": "planner",
+       "why": "the planner decides, the chair sets off along path_a (DESIGN \u00a714.3)"
+      },
+      "spans": [
+       [
+        "planner",
+        1,
+        6
+       ],
+       [
+        "planner",
+        34,
+        34
+       ],
+       [
+        "planner",
+        62,
+        136
+       ]
+      ]
+     },
+     {
+      "ok": true,
+      "row": {
+       "by": "nav",
+       "command": "wait",
+       "why": "group_at(g1) on a path narrower than the chair's need: nav takes the controls and waits (DESIGN amendment 7)"
+      },
+      "ticks": [
+       25,
+       32
+      ]
+     },
+     {
+      "ok": true,
+      "row": {
+       "after": "wait",
+       "holder": "planner",
+       "why": "the planner's detour goal granted after nav's wait"
+      },
+      "spans": [
+       [
+        "planner",
+        1,
+        6
+       ],
+       [
+        "planner",
+        34,
+        34
+       ],
+       [
+        "planner",
+        62,
+        136
+       ]
+      ]
+     }
+    ]
+   },
+   "card": "tickets",
+   "expect": [
+    {
+     "holder": "planner",
+     "why": "the planner decides, the chair sets off along path_a (DESIGN \u00a714.3)"
+    },
+    {
+     "by": "nav",
+     "command": "wait",
+     "why": "group_at(g1) on a path narrower than the chair's need: nav takes the controls and waits (DESIGN amendment 7)"
+    },
+    {
+     "after": "wait",
+     "holder": "planner",
+     "why": "the planner's detour goal granted after nav's wait"
+    }
+   ],
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "end": "c36_0",
+    "past_never": [],
+    "zones": [
+     "plaza_w",
+     "path_a",
+     "plaza_w",
+     "path_b",
+     "plaza_e"
+    ]
+   },
+   "card": "path",
+   "expect": {
+    "never": [
+     "path_a beyond c12_0"
+    ],
+    "why": "the group stays: the detour",
+    "zones": [
+     "plaza_w",
+     "path_b",
+     "plaza_e"
+    ]
+   },
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "tick": 136
+   },
+   "card": "reached",
+   "expect": {
+    "by_tick": 140,
+    "cell": "c36_0"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  }
+ ],
+ "image": "749f6a5392ba",
+ "motion": {
+  "collisions": 0,
+  "deviation": 0.5,
+  "floor_stops": 0,
+  "freezes": [],
+  "min_distance": 3.051,
+  "time_to_goal": 136
+ },
+ "scene": "S4"
+}

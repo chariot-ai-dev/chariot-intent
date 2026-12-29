@@ -1,0 +1,20 @@
+{
+ "adapter": "metis-worlds@005ef6198b2f",
+ "cards": [
+  {
+   "actual": {
+    "tick": 52
+   },
+   "card": "reached",
+   "expect": {
+    "by_tick": 240,
+    "cell": "c-3_0"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  }
+ ],
+ "driver": "wc-member",
+ "image": "749f6a5392ba",
+ "scene": "S9"
+}

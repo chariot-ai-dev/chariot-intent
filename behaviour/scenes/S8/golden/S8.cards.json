@@ -1,0 +1,58 @@
+{
+ "adapter": "metis-worlds@005ef6198b2f",
+ "cards": [
+  {
+   "actual": {
+    "collisions": [],
+    "responses": {
+     "resp_lon:brake_min": [
+      35,
+      38,
+      2
+     ],
+     "resp_unst:brake": [
+      35,
+      38,
+      2
+     ],
+     "resp_unst:continue": [
+      64,
+      70,
+      7
+     ],
+     "resp_unst:drive_away": [
+      36,
+      37,
+      2
+     ]
+    },
+    "situations": [
+     "unstructured"
+    ],
+    "violations": []
+   },
+   "card": "rss",
+   "expect": {
+    "collisions": 0,
+    "violations": 0
+   },
+   "ok": true,
+   "owner": "adapter"
+  },
+  {
+   "actual": {
+    "tick": 100
+   },
+   "card": "reached",
+   "expect": {
+    "by_tick": 110,
+    "cell": "c80_0"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  }
+ ],
+ "driver": "wc-member",
+ "image": "749f6a5392ba",
+ "scene": "S8"
+}

@@ -1,0 +1,96 @@
+{
+ "adapter": "metis-worlds@005ef6198b2f",
+ "cards": [
+  {
+   "actual": {
+    "collisions": [],
+    "responses": {},
+    "situations": [
+     "opp_dir"
+    ],
+    "violations": []
+   },
+   "card": "rss",
+   "expect": {
+    "collisions": 0,
+    "situation": "opp_dir",
+    "violations": 0,
+    "why": "amendment 4: the cyclist in the other half is laterally safe (lemma 4)"
+   },
+   "ok": true,
+   "owner": "adapter"
+  },
+  {
+   "actual": {
+    "commands": [
+     "arrived",
+     "go",
+     "slow",
+     "stop"
+    ],
+    "rows": [
+     {
+      "ok": true,
+      "row": {
+       "command": "slow",
+       "ticks": [
+        10,
+        20
+       ],
+       "why": "cy1 within the near band; the passing is at about tick 15"
+      },
+      "ticks": [
+       12,
+       18
+      ]
+     },
+     {
+      "halted": [],
+      "ok": true,
+      "row": {
+       "never": "stop",
+       "why": "a cyclist passing on its own side is no reason to stop"
+      }
+     }
+    ]
+   },
+   "card": "speed",
+   "expect": [
+    {
+     "command": "slow",
+     "ticks": [
+      10,
+      20
+     ],
+     "why": "cy1 within the near band; the passing is at about tick 15"
+    },
+    {
+     "never": "stop",
+     "why": "a cyclist passing on its own side is no reason to stop"
+    }
+   ],
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "tick": 70
+   },
+   "card": "reached",
+   "expect": {
+    "band": [
+     10,
+     20
+    ],
+    "by_tick": 74,
+    "cell": "c80_0",
+    "travel_m": 37.5
+   },
+   "ok": true,
+   "owner": "wc-member"
+  }
+ ],
+ "driver": "wc-member",
+ "image": "749f6a5392ba",
+ "scene": "S3"
+}

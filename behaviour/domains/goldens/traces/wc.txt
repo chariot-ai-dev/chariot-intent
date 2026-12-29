@@ -1,0 +1,6 @@
+case wc steps=8 seeds=1
+I idle 1
+I uncommitted 1
+I tick__gen(wc,controls,g0) 1
+T 1 -
+F 1 (done) idle:1 tick__gen(wc,controls,g0):1 uncommitted:1

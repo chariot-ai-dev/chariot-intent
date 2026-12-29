@@ -1,0 +1,41 @@
+{"chair": {"length": 1.1, "speed": 1.2, "width": 0.7, "x": 61.5, "y": 2.5}, "dt": 0.5, "scene": "S1", "ticks": 40}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 2.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 2.0, "y": 4.75}}, "signals": {"xw": "dont_walk"}, "t": 0.0, "tick": 0}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 7.5, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 7.5, "y": 4.75}}, "signals": {"xw": "dont_walk"}, "t": 0.5, "tick": 1}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 13.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 13.0, "y": 4.75}}, "signals": {"xw": "dont_walk"}, "t": 1.0, "tick": 2}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 18.5, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 18.5, "y": 4.75}}, "signals": {"xw": "dont_walk"}, "t": 1.5, "tick": 3}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 24.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 24.0, "y": 4.75}}, "signals": {"xw": "dont_walk"}, "t": 2.0, "tick": 4}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 29.5, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 29.5, "y": 4.75}}, "signals": {"xw": "dont_walk"}, "t": 2.5, "tick": 5}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 35.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 35.0, "y": 4.75}}, "signals": {"xw": "dont_walk"}, "t": 3.0, "tick": 6}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 40.5, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 40.5, "y": 4.75}}, "signals": {"xw": "dont_walk"}, "t": 3.5, "tick": 7}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 46.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 46.0, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 4.0, "tick": 8}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 51.5, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 51.5, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 4.5, "tick": 9}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 57.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 57.0, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 5.0, "tick": 10}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 62.5, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 62.5, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 5.5, "tick": 11}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 68.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 68.0, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 6.0, "tick": 12}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 73.5, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 73.5, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 6.5, "tick": 13}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 79.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 79.0, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 7.0, "tick": 14}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 84.5, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 84.5, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 7.5, "tick": 15}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 90.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 90.0, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 8.0, "tick": 16}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 95.5, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 95.5, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 8.5, "tick": 17}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 101.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 101.0, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 9.0, "tick": 18}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 106.5, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 106.5, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 9.5, "tick": 19}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 112.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 112.0, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 10.0, "tick": 20}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 117.5, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 117.5, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 10.5, "tick": 21}
+{"bodies": {"car1": {"heading": 0.0, "lane": "e_0", "length": 4.5, "s": 123.0, "v": 11.0, "vclass": "passenger", "width": 1.8, "x": 123.0, "y": 4.75}}, "signals": {"xw": "walk"}, "t": 11.0, "tick": 22}
+{"bodies": {}, "signals": {"xw": "walk"}, "t": 11.5, "tick": 23}
+{"bodies": {}, "signals": {"xw": "walk"}, "t": 12.0, "tick": 24}
+{"bodies": {}, "signals": {"xw": "walk"}, "t": 12.5, "tick": 25}
+{"bodies": {}, "signals": {"xw": "walk"}, "t": 13.0, "tick": 26}
+{"bodies": {}, "signals": {"xw": "walk"}, "t": 13.5, "tick": 27}
+{"bodies": {}, "signals": {"xw": "walk"}, "t": 14.0, "tick": 28}
+{"bodies": {}, "signals": {"xw": "walk"}, "t": 14.5, "tick": 29}
+{"bodies": {}, "signals": {"xw": "dont_walk"}, "t": 15.0, "tick": 30}
+{"bodies": {}, "signals": {"xw": "dont_walk"}, "t": 15.5, "tick": 31}
+{"bodies": {}, "signals": {"xw": "dont_walk"}, "t": 16.0, "tick": 32}
+{"bodies": {}, "signals": {"xw": "dont_walk"}, "t": 16.5, "tick": 33}
+{"bodies": {}, "signals": {"xw": "dont_walk"}, "t": 17.0, "tick": 34}
+{"bodies": {}, "signals": {"xw": "dont_walk"}, "t": 17.5, "tick": 35}
+{"bodies": {}, "signals": {"xw": "dont_walk"}, "t": 18.0, "tick": 36}
+{"bodies": {}, "signals": {"xw": "dont_walk"}, "t": 18.5, "tick": 37}
+{"bodies": {}, "signals": {"xw": "dont_walk"}, "t": 19.0, "tick": 38}
+{"bodies": {}, "signals": {"xw": "dont_walk"}, "t": 19.5, "tick": 39}

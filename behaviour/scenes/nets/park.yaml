@@ -1,0 +1,23 @@
+# The park of S4: two plazas joined by a NARROW straight path (path_a, 1.6 m: one cell row) and a WIDE detour
+# (path_b, 3 m, 6 m further north: 12 m longer). Lawn between them (no cells: impassable). Metres, x east, y north.
+#
+#   y 9 ┌plaza_w┬──────────── path_b (3.0 m) ───────────┬plaza_e┐
+#   y 6 │       ├───────────────────────────────────────┤       │
+#       │       │                lawn                   │       │
+#   y 1 │       ├──────────── path_a (1.6 m) ───────────┤       │
+#   y 0 └───────┴───────────────────────────────────────┴───────┘
+#       x 0     4                                       34      38
+net: park
+cell: 1.0
+seg: 5.0
+zones:
+  - {id: plaza_w, kind: plaza, rect: [0, 0, 4, 9]}
+  - {id: plaza_e, kind: plaza, rect: [34, 0, 38, 9]}
+  - {id: path_a, kind: path, rect: [4, 0, 34, 1], width: 1.6}
+  - {id: path_b, kind: path, rect: [4, 6, 34, 9], width: 3.0}
+lanes: []
+links:
+  - {kind: join, a: plaza_w, b: path_a}
+  - {kind: join, a: plaza_w, b: path_b}
+  - {kind: join, a: plaza_e, b: path_a}
+  - {kind: join, a: plaza_e, b: path_b}
