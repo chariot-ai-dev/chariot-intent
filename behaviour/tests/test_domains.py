@@ -50,7 +50,7 @@ def test_the_members_cancels_are_as_their_generator_writes_them(member):
 
 
 @needs_road
-@pytest.mark.parametrize("member", ["wc", "nav"])
+@pytest.mark.parametrize("member", ["wc", "nav", "planner"])
 def test_the_members_own_cases_pass_through_the_interface_stub(member, monkeypatch):
     stub = pytest.importorskip("metis.catalog.stub")
     manifests = pytest.importorskip("metis.catalog.manifests")
