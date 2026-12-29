@@ -1,5 +1,5 @@
-<!-- The approved design (v5, approved by the user 2026-10-29), copied as it stands.
-     §12 holds the four architectural positions. Changes to it go through a subject, never by an edit here alone. -->
+<!-- The prototype's design, imported with its history. The code cites it by section. What runs today: README.md. The simulator
+     path (§8, §11) and the bridge are not in this repository. -->
 
 # The wheelchair behaviour manager — design (architect, 2026-10-28; wheelchair-design step 3)
 

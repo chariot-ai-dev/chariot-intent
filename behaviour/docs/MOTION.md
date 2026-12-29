@@ -1,5 +1,8 @@
 # Behaviour and motion: the wheelchair's policy with Nav2 (design v1, 2026-10-30)
 
+<!-- The prototype's design, imported with its history. The code cites it by section. The simulator bridge, its tools and the
+     measurements it names (tools/sim, docs/evidence, most of tools/bridge) are not in this repository. -->
+
 The user's word: the simulator host already has the motion model (Nav2 on the simulator) and experiments with it; the
 behaviour policy is the wc-member composition; a cross-area subject coordinates the two. This is the design
 of that boundary. It supersedes DESIGN §9 item 4's "later" for the bridge; the ROS 2 carrier for the image's

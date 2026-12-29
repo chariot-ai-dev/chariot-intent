@@ -1,64 +1,77 @@
-# metis-wheelchair
+# behaviour
 
-This repo is the behaviour layer of a semi-autonomous wheelchair. It sits between perception and the drive, and it
-decides what the chair does next: cross, wait, yield, slow, or take the ramp. It never decides how the chair steers.
-It is one metis image of four members (responder, planner, nav, wc) under the generic director. Two processes load
-it: the domain runtime, and the agent, which is the person in the chair (their voice, their consent, their veto).
-The design is [DESIGN.md](DESIGN.md), approved 2026-10-29.
+The rules that decide what the chair does next: cross, wait, yield, slow, take the ramp, ask for a detour. They never decide
+how it steers. They are linear logic (`.llp`), compiled by the [Metis](https://github.com/metis-lang-dev/metis-lang) toolchain into one image
+of four members under a generated director. Not connected to the chair: nothing in Chariot loads this image yet.
 
-## What it is not
+## How the chair inherits the road rules
 
-- **Not hardware.** The real chair and its sensor suite are a separate project. This repo is the behaviour layer
-  only.
-- **Not ROS 2, yet.** The first proof is the two processes over sockets on recorded scenes (DESIGN §5, §8). A ROS 2
-  carrier and a crowd simulator come later, as their own subject (wc-ros2).
-- **Not a simulator.** The scenes are scripted worlds, rendered as data. The mixed adapter of the semantic-world
-  library plays them.
+The road rules are shared with a car project and live in [metis-catalog](https://github.com/metis-lang-dev/metis-catalog), `domains/road`. None is
+copied here ([DESIGN.md](DESIGN.md) section 17).
 
-## Layout (DESIGN §7)
+| member | whose rules | what it decides |
+|---|---|---|
+| `responder` | the road's `responder_domain.llp`, included by name | the proper response to vehicles and cyclists (RSS); it preempts everything |
+| `planner` | the road's `planner_domain.llp`, included by name, without `change.llp` (the lane change) | going on along the route |
+| `nav` | `domains/nav_domain.llp`, the chair's | people: slow, yield, wait a bounded time, ask for a detour |
+| `wc` | `domains/wc_domain.llp`, the chair's | the person's goal, the curb, the crossing: when to commit, never to stop on it by itself |
+
+- The priority is responder, then wc, then nav, then planner (`domains/composition.yaml`).
+- The commit that is included is `world/catalog.pin`. The chair's own numbers (margins, speeds, thresholds) are in `world/`, never in a rule.
+- A road rule the chair cannot live with is changed in metis-catalog, not overridden here. A new pin changes the image, so every record is played again.
+
+## Run it
+
+From a clean clone, with git, make, an OCaml compiler (`ocaml-nox`) and Python 3.12:
+
+```sh
+behaviour/check.sh
+```
+
+It fetches five public repositories at the commits in `world/*.pin`, builds the compiler, links the image, plays S1 to S9 and compares
+every record byte for byte, then runs the tests. `behaviour/check.sh deps`, then `scenes`, `records` or `tests`, runs one part.
+`METIS_DEPS=<directory>` keeps the five checkouts elsewhere; a directory that already has them at the pins is used as it is.
+
+| pin | what |
+|---|---|
+| `world/catalog.pin` | metis-catalog: the road rules |
+| `world/toolchain.pin` | metis-lang (the compiler), metispy and metis-agent (the runtime) |
+| `world/semantic-world.pin` | metis-worlds: only its library `libs/semantic-world`, the world model the scenes play in |
+
+A record names the metis-worlds commit in its header, so the library must be a Git checkout: from an export without `.git` every
+record differs in that one line.
+
+## Layout
 
 | path | what |
 |---|---|
-| `DESIGN.md` | the approved design, v5, with the four architectural positions (§12) |
-| `scenes/` | S1–S6 as data (yaml), the nets they share, and their renders: the flat atom form, the poses, a picture. See [scenes/README.md](scenes/README.md). |
-| `tools/scene.py` | the scene generator: `check`, `render`, `sizes`, `picture S` |
-| `tools/cards_readme.py` | writes the cards below from the goldens |
-| `domains/` | the image's composition and members: `wc`, `nav`, and road's responder and planner by name. See [domains/README.md](domains/README.md). |
-| `world/` | the chair's world on py Live, the faked mover, the mixed host over semantic-world, and the recorder. See [world/README.md](world/README.md). |
-| `tests/` | each scene holds the situation the design names for it; the goldens replay; the packages hold their rules |
+| `domains/` | the composition, the members, their cases and traces ([README](domains/README.md)); `image.golden`, the hash of the linked image |
+| `world/` | the scenes' host, the idealised mover, the recorder ([README](world/README.md)) |
+| `scenes/` | S1 to S9 as data, their renders and records ([README](scenes/README.md)) |
+| `tests/` | the scenes, the members' rules, the ticket between them, the motion side, the traces |
+| `tools/` | the scene generator, the table below, the plot, the net export, a test endpoint |
+| `DESIGN.md`, `docs/MOTION.md` | the prototype's design, which the code cites by section. They also describe a simulator bridge that is not in this repository |
 
-## Status (wc-world)
+## What the scenes show, and what they do not
 
-1. **Step 1:** the six scenes as data, the generator, and CI.
-2. **Step 2:** the mixed adapter in metis-worlds/libs/semantic-world, and `world/`: the mixed host, the stand-in
-   driver, and the recorder. S1–S6 are recorded in `scenes/<S>/golden`.
-3. **Step 3:** CI replays the goldens. CI installs the library from metis-worlds at the one pin,
-   `world/semantic-world.pin`, then requires `python -m world.record --check` to reproduce the goldens byte for byte.
-   S2's belief is plotted below. S6's revoke latency against ρ moves to wc-split (see scenes/README.md).
+Evidence:
 
-### S2: the belief behind the parked car
+- The rules make the same decisions as in the prototype, tick by tick, in ten runs of nine scenes, and each scene's bounds hold.
+- Each member's rules pass its own cases, and the road rules come from the pinned commit by name.
 
-![S2: meets and level per tick](docs/S2-belief.png)
+Not evidence:
 
-- Ticks 0–7: the walker is unseen. The birth prior at the parked car's shadow holds it at **mid** (meets about 0.04,
-  above the low | mid threshold of 0.02).
-- Tick 8: it is first seen. From then until it has crossed, it is **high**, and the chair waits on sw_s.
-- Tick 31: it is **low**, and the chair goes.
-
-The plot is drawn by `tools/plot_s2.py` from `scenes/S2/golden/S2.record.jsonl`.
-
-## Status (wc-member)
-
-The behaviour runs: S1–S6 are played by the linked image on py Live, in one process. The motion underneath is faked by the
-stand-in's route and motion, standing for Nav2 (docs/MOTION.md); the person's atoms come from the scene file (the agent
-process is wc-split).
-
-**Image `chair v-2abeea34a821`** (`domains/image.golden`; CI fails on a changed image and names the hash). It last moved for wc-nav step 3: wc asks for a crossing only with `way_free`, stops and releases on `way_held` short of the edge, and commits on a walk only with the time to clear it; nav's yield is bounded; the chair slows on a ramp with time to spare. S5's `reached` moves from 70 to 73 and S6b stops 3 ticks later for the ramps; no other card number moved. Before that, for wc-nav (DESIGN amendment 7): the people rules moved from wc to nav, and the director runs on the priority's closure, so the responder preempts nav and the planner directly; no chair's pose or command changed in S1–S6. Before that, for wc-motion (MOTION §7): the person's goal and stop reach the mover as `reach(dest)`, the crossing's gate as `commit(Z)`, wc reads the local planner's `blocked_by(R)`, `blocked(Z)` and `way_free`, and rules that are not commands no longer carry a command's name (`slowing_done`, nav's `slow_by`). The goal now takes one tick to reach the mover, so the chair's start is one tick later where a scene asks at tick 0; every bound still holds. The planner's image reading stands: no zone is ever ahead of the chair's planner, because the crossing is wc's, so the host always says `cross_settled`.
+- **The scenes are small and drawn by hand:** sidewalks, a crossing, ramps, a park path and one room on a 1 m grid, with scripted
+  people, cyclists and cars. The chair is moved by an idealised mover. Perception is the scene's truth with occlusion.
+- **The rules have never run in SUMO, in CARLA or on the chair.** The same road rules in a car's image say nothing about this one.
+- **Some numbers are placeholders:** the near band is fitted to S3, and the `slow` pace and the lateral motion are not the chair's.
+- **Not played:** the split between two processes that S6 names (`–` in the table).
+- They are not a safety function. The limits of the vehicle controller and the motion side hold whatever the rules say.
 
 ## The cards
 
-DESIGN §6's table with the recorded values. A tick band is checked with ±2 ticks at each end. `–` marks a card that wc-split
-plays.
+What each scene must show and what its record has. A band of ticks is checked with 2 ticks of tolerance at each end. S9 has one
+card, the goal reached, and is not in the table.
 
 <!-- cards: generated by tools/cards_readme.py -->
 
@@ -146,27 +159,6 @@ The yield's bounded wait with no detour to offer; the chair stays held, the caus
 
 <!-- /cards -->
 
-Three things here are not what a real chair would show. The near band's distances are fitted to S3, and the `slow` pace and
-the chair's lateral dynamics are placeholders. `slow` on a ramp (DESIGN §16.1) gives way to a walk deadline: S1 goes over
-its ramps at the cap. `nav` holds the controls where a people decision is taken off a crossing (S3, S4).
+S2's belief about the hidden walker, from its record (`tools/plot_s2.py`, needs matplotlib):
 
-## Running
-
-```
-python3 -m pip install pyyaml pytest
-python3 tools/scene.py check            # every scene parses and is consistent
-python3 tools/scene.py render           # rewrite the renders (CI checks that they match)
-python3 tools/scene.py picture S2       # the net, the actors' paths, the timeline
-python3 -m pytest -q tests
-python3 tools/cards_readme.py --check   # the cards below are the goldens'
-# the replay, with the library and the toolchain at their pins (world/semantic-world.pin, world/toolchain.pin):
-export METISC=<metis-lang>/src/metisc WC_ROAD_DOMAINS=<metis-worlds>/road/domains
-python3 -m pip install -e <metispy> -e <metis-worlds>/libs/semantic-world
-python3 -m pip install --no-deps -e <metis-agent>/py
-python3 -m world.record --check         # the goldens, byte for byte, played by the image
-python3 tools/plot_s2.py                # docs/S2-belief.png (needs matplotlib)
-```
-
-## License
-
-Apache-2.0 (see LICENSE and NOTICE).
+![S2: meets and level per tick](docs/S2-belief.png)

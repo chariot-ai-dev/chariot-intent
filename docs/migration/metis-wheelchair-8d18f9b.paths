@@ -1,0 +1,14 @@
+domains/
+world/
+scenes/
+regex:^tests/(?!test_bridge_motion\.py)
+tools/scene.py
+tools/cards_readme.py
+tools/plot_s2.py
+tools/bridge/export_net.py
+tools/bridge/skeleton.py
+docs/MOTION.md
+docs/S2-belief.png
+DESIGN.md
+README.md
+NOTICE

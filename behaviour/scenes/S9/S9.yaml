@@ -1,6 +1,6 @@
 scene: S9
 title: the cafe, a person crossing the chair's way
-exercises: MOTION §5's walker on the simulator's own map (the exported net, sim_cafe); the plant's speed and braking (§7.6); the same encounter the live run forces (tools/sim/make-scenarios.py blindcross)
+exercises: MOTION §5's walker on the simulator's own map (the exported net, sim_cafe); the plant's speed and braking (§7.6); the same encounter the live run forces
 net: sim_cafe
 dt: 0.5
 ticks: 240

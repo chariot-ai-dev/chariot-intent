@@ -6,7 +6,6 @@ mixed adapter (metis-worlds `libs/semantic-world`, `semantic_world.mixed`) and w
 `scenes/<S>/golden`.
 
 ```
-pip install -e <metis-worlds>/libs/semantic-world    # at world/semantic-world.pin (CI checks out exactly that)
 python -m world.record                    # record every scene (S1 … S5, S6a, S6b)
 python -m world.record S2                 # one scene
 python -m world.record --check            # record into a scratch directory, compare with the goldens (exit 1 on a difference)
@@ -15,7 +14,7 @@ python -m world.record --check            # record into a scratch directory, com
 ## Running the image
 
 `python -m world.record` plays S1–S6 by the image; it needs `metis` and `metis_agent` importable, `metisc`, and
-`WC_ROAD_DOMAINS` at metis-worlds `road/domains` at the pin. `world/toolchain.pin` names the commits of all three.
+`WC_ROAD_DOMAINS` at metis-catalog `domains/road` at the pin; `../check.sh` sets all of it up. `world/toolchain.pin` names the commits of all three.
 
 ## What it reads
 
@@ -23,8 +22,7 @@ It reads step 1's renders as they are committed:
 
 - `<V>.atoms`: the static atoms, and the person's and the harness's atoms per tick.
 - `<V>.states.jsonl`: the bodies' poses. A static body is an occluder.
-- `scenes/nets/<net>.yaml`, for the lane centre lines. The atoms name the segments but not the lines they lie on. The
-  architect ruled that reading the committed input is fine (2026-10-30); no format changes.
+- `scenes/nets/<net>.yaml`, for the lane centre lines. The atoms name the segments but not the lines they lie on.
 
 A body's speed is its displacement over the tick. Since step 3 the states' `v` is also 0 once a body has reached its
 path's end. That changed no golden: the reader never used `v`.

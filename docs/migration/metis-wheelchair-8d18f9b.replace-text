@@ -1,0 +1,36 @@
+# git filter-repo --replace-text, with the private names of agents and hosts described, not quoted
+regex:^( *)\(<an agent>\)\.==>\1.
+regex:, steps/step[0-9][a-z0-9-]*\.md, ==>, 
+regex: \(steps/step[0-9][a-z0-9-]*\.md\)==>
+regex:<!-- The approved design \(wheelchair-design s-[0-9a-f]{8}, v5==><!-- The approved design (v5
+regex:\(s-[0-9a-f]{8} step ==>(step 
+regex: ?\(s-[0-9a-f]{8}\)==>
+regex:\(s-[0-9a-f]{8}[;,:] ?==>(
+regex:[;,]? s-[0-9a-f]{8}==>
+regex:s-[0-9a-f]{8}==>a work item
+regex: \((<agent names, with or without a host>)\)==>
+regex:\((<agent names>), ==>(
+regex:For <an agent>, from <an agent>'s design==>For the tracker, from the planner's design
+regex:, <an agent> withdrew it==>, withdrawn
+regex:From the user's framing \(2026-10-28\), <an agent>'s motivation document==>From the user's framing (2026-10-28), a motivation document
+regex:<an agent>'s simulator survey==>The simulator survey
+regex:per <an agent>'s$==>per the
+regex:\(<an agent>'s (review|survey|deviation|measurement|step 2 finding|note)==>(the \1
+regex:<an agent>'s review==>A review
+regex:<an agent>'s (committed|wc-member|step 3)==>the \1
+regex:<an agent>'s review==>A review
+regex:from <an agent>'s gap list==>from its gap list
+regex:Rulings on the step 3 design and <an agent>'s step 2==>Rulings on the step 3 and step 2 designs
+regex:\b<an agent>'s==>the library's
+regex:a spec/17 sentence by <an agent> closes it==>a sentence in spec/17 closes it
+regex:(?i)\b<an agent>'s\b==>the planner's
+regex:(?i)\b<an agent>\b==>the planner side
+regex:the net <an agent> exported==>the exported net
+regex:(?i)\b<an agent>'s\b==>the simulator side's
+regex:(?i)\b<an agent>\b==>the simulator side
+regex:^<the simulator host> has==>The simulator host has
+regex:\(no <the simulator host> needed\)==>(no simulator needed)
+regex:(on|with|On) <the simulator host>\b==>\1 the simulator host
+regex:\b<the simulator host>\b==>the simulator host
+regex:\b<the simulator host>\b==>The simulator host
+regex:\b<the behaviour host>\b==>the behaviour host

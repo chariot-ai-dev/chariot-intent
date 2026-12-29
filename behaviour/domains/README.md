@@ -21,7 +21,7 @@ A want is taken back by its member's release (spec/15 amendment 10). If nav asks
 `chair_host.py` names its package to the shared host, `world/mixed_host.py`.
 
 ```
-METIS_HOME=<metis-worlds>/road/domains METIS_CATALOG=<this repo> metisc build domains
+METIS_HOME=<metis-catalog>/domains/road METIS_CATALOG=<this repository>/behaviour metisc build domains
 ```
 
 The planner's period is 1, not road's 10, because a holder refreshes its command every tick it moves (MOTION §2). A beat
