@@ -21,5 +21,5 @@ Gaps:
 
 - **Not built by Bazel.** Metis has no Bazel module, so this repository has none, and the image is not part of the system build. `check.sh` fetches the pinned commits and builds the compiler with `make`.
 - **Not pinned:** the OCaml compiler, Python 3.12, git and make come from the host or the CI image. The four direct Python packages have exact versions, without hashes; what they pull in has none.
-- **Two places for the pins** until the master's source lock lists these five sources: `behaviour/world/*.pin` and that lock would have to agree, as chariot-firmware's `build/inputs.lock` does.
+- **Two places for the pins:** `behaviour/world/*.pin` and the master's source lock. The master's `lock.py check-inputs --intent` fails when they differ.
 - **No run beyond the scenes:** not in SUMO, not in CARLA, not on the chair. See [behaviour/README.md](behaviour/README.md), "What the scenes show, and what they do not".
