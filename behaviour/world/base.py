@@ -3,7 +3,7 @@ that need no ROS. A robot's own adapter is a third, not in this repository: a pa
 first speed, a cut path and a cancel hold, the collision monitor's stop is `floor_stopped`.
 
     bind(truth)             the host's own bodies, for a base with no sensing of its own
-    pose()                  → {x, y, heading, v}
+    pose()                  → {x, y, heading, v} of the outline's centre, and w, its turn rate in rad/s, if it has one between the ticks
     people(k)               → the bodies at tick k, the host's truth's shape
     global_path(goal)       → [(x, y)] on the metric map, or None; it may block for seconds
     ask_path(goal)          ask for that off the tick: never blocks
@@ -11,9 +11,16 @@ first speed, a cut path and a cancel hold, the collision monitor's stop is `floo
     follow(path, v, along)  go on along PATH: V, the plan's speed this tick; ALONG, the metres it plans this tick (a fake's only)
     hold()                  stop now
     away(sector, length)    one short move into SECTOR, then hold
+    turn(by)                on the spot by BY rad, left if positive, then hold
+    foresee(what, *args)    → [[(x, y, heading)]]: every pose of the outline's centre if it is told that now, until it stands again: once with a stop one tick
+                            later and once to the command's own end, each for every braking the chair may have. It moves nothing.
+                            WHAT: follow (path, v, along), away, turn. A real chair's is world/swept.py's
     floor_stopped()         the collision monitor stopped the chair this tick
     settle()                the tick is over: the next pose is what the robot did"""
+import copy
 import math
+
+from . import swept
 
 SECTORS = 8
 TURN = 1.0                             # rad a tick the fake chair turns in place or on the move (2 rad/s at the scenes' 0.5 s)
@@ -81,6 +88,32 @@ class FakeBase:
         self.x += length * math.cos(h)
         self.y += length * math.sin(h)
         self.heading, self.v = h, length / self.dt
+
+    def turn(self, by):
+        self.heading += max(-TURN, min(TURN, by))
+        self.v = 0.0
+
+    def foresee(self, what, *args):
+        h = self.heading or 0.0
+        if what == "follow" and self.heading is None and len(args[0]) > 1:
+            h = math.atan2(args[0][1][1] - self.y, args[0][1][0] - self.x)
+        here, me = (self.x, self.y, h), copy.copy(self)
+        getattr(me, what)(*args)
+        me.settle()
+        once = [here, (me.x, me.y, me.heading or 0.0)]
+        me.hold()
+        while me.v > 0.0 and len(once) < 100:
+            me.settle()
+            once.append((me.x, me.y, me.heading or 0.0))
+        if what == "turn":
+            return [swept.between(once), [(self.x, self.y, h + args[0] * i / 60) for i in range(61)]]
+        if what != "follow":
+            return [swept.between(once)]
+        whole = [here]
+        for x, y in args[0][1:]:
+            if math.dist((x, y), whole[-1][:2]) > 1e-6:
+                whole.append((x, y, math.atan2(y - whole[-1][1], x - whole[-1][0])))
+        return [swept.between(once), swept.between(whole)]
 
     def floor_stopped(self):
         return False
@@ -178,6 +211,16 @@ class ReplayBase:
 
     def away(self, sector, length):
         pass
+
+    def turn(self, by):
+        pass
+
+    def foresee(self, what, *args):
+        """The records are the fake chair's (world/record.py --planned)."""
+        p = self.log[self.i]["pose"]
+        me = FakeBase(p["x"], p["y"], 0.5)
+        me.heading, me.v = p["heading"], p["v"]
+        return me.foresee(what, *args)
 
     def floor_stopped(self):
         return bool(self.log[self.i].get("floor"))

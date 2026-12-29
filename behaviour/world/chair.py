@@ -23,7 +23,8 @@ class Chair:
         self.scene = scene
         self.world = world or motion.Motion(scene, workdir, levels=levels, base=base)
         self.slot = {c: d for d, c in motion.dests(scene).items()}
-        self.asked = None                      # the person's goal, as last asked
+        self.asked = None                      # the place the person wants, as last named: a wish, not a start
+        self.fresh = True                      # nothing has ended yet, and nobody has driven: the first place named starts the chair
         self.person = {}                       # this tick's atoms of the person's that are readings
         self.h, self.m = self.world.h, self.world.m
         self.closed = False
@@ -62,21 +63,32 @@ class Chair:
         return True
 
     def _person(self, k):
+        """The person's words of tick K, each an event of this tick alone: the image takes it or refuses it, and it is gone. The place they
+        want is kept apart (`asked`): naming one does not start the chair, but for the first one, before anything has ended."""
         self.person = {}
-        for a in self.scene.ticks[k]:
-            p, args = parse(a)
-            if p == "goal_reach" and self.vetoed is None and args[0] != self.asked:     # asked once: it stands in every later tick
-                self.asked = args[0]
-                self.person["goal_reach(%s)" % self.slot[args[0]]] = 1
-            elif p == "start" and self.asked:              # … and asked again, after a hand-over or a stop
-                self.vetoed = None
-                self.person["goal_reach(%s)" % self.slot[self.asked]] = 1
-            elif p == "veto" and self.vetoed is None:
-                self.vetoed, self.stop_due = k, True
-                self.person["veto(%s)" % args[0]] = 1
+        atoms = [parse(a) for a in self.scene.ticks[k]]
+        named = next((args[0] for p, args in atoms if p == "goal_reach"), None)
+        if named == self.asked:
+            named = None                                   # said before: it stands in every later tick
+        self.asked = named or self.asked
+        stop = next((args[0] for p, args in atoms if p == "veto"), None)
+        start = any(p == "start" for p, _ in atoms)
+        if self.asked and (start or named and self.fresh):
+            self.person["asked_start(%s)" % self.slot[self.asked]] = 1
+            self.vetoed, self.fresh = None, False
+        elif named:
+            self.person["goal_reach(%s)" % self.slot[named]] = 1
+        if stop:
+            self.vetoed, self.stop_due = k, True
+            self.person["veto(%s)" % stop] = 1
+        if stop or any(p == "person_drives" for p, _ in atoms):
+            self.fresh = False
 
     def _person_facts(self):
         self.facts.update(self.person)
+        if any(a.startswith("veto(") for a in self.person):        # the tick's one word on who drives: a stop wins over a start
+            self.facts = {a: n for a, n in self.facts.items() if a != "may_start" and not a.startswith("no_start(")}
+            self.facts["no_start(stop)"] = 1
         for a in self.scene.ticks[self.k]:
             p, args = parse(a)
             if p == "inject_command" and args[0] == "go":
@@ -87,8 +99,8 @@ class Chair:
         name, _, rest = rule.partition("[")
         self.fired.append([member, rule])
         bound = dict(kv.split("=", 1) for kv in rest.rstrip("]").split(",") if "=" in kv)
-        if name in ("reach", "reach_other"):
-            self.sequence.append(("reach", bound["D"].lower()))
+        if name in ("start", "reach"):
+            self.sequence.append((name, bound["D"].lower()))
             return
         if name == "reach_none":
             self.sequence.append(("reach", "none"))

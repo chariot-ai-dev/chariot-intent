@@ -1,0 +1,8 @@
+case: "a stop and a start in the same tick: the stop wins, the start is refused and gone"
+boundaries:
+  - world: [asked_start(d0), may_start]
+    expect: {status: running, fired: [start]}
+  - world: [veto(reach), asked_start(d0), may_start 0, no_start(stop)]
+    expect: {status: running, fired: [reach_none, refuse_start]}
+  - world: [no_start(stop) 0, may_start]
+    expect: {status: idle, fired: []}

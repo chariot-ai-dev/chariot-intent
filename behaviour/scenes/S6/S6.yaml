@@ -43,7 +43,7 @@ variants:
     signals:
       xw: [[0, dont_walk], [8, walk], [40, dont_walk]]
     person:
-      - {t: 0, atom: "goal_reach(c75_11)"}
+      - {t: 0, atom: "goal_reach(c75_10)"}
       - {t: 34, atom: start}
     drives:                                  # the person has the chair: the vehicle controller says so
       - {from: 10, until: 32, path: [[61.5, 11.5]], v: 1.0}
@@ -64,4 +64,4 @@ variants:
       rss: {violations: 0, collisions: 0}
       leg: {ends: crossing, zone: sw_s, by_tick: 6}
       person: {ticks: [10, 31], commands: 0, over: xw, why: "no brake, no word from the rules, though the model sees a dangerous car"}
-      reached: {cell: c75_11, by_tick: 66, why: "started again at tick 34, on sw_n"}
+      reached: {cell: c75_10, by_tick: 66, why: "started again at tick 34, on sw_n"}

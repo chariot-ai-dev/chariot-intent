@@ -25,12 +25,14 @@ copied here ([DESIGN.md](DESIGN.md) section 17).
 **This is what the rule demands, not what the code holds yet.** A review found ways in which the simulated chair breaks it. They are being
 repaired; until then do not rely on this section:
 
-- Turning on the spot beside a kerb, the front swings up to 0.11 m into the road: the check turns the outline about its centre, the chair turns about its rear axle and runs on.
-- A short move away from a person can end 0.05 m on the road, for the same reason.
 - A road edge that does not lie on the 1 m grid can be drawn as sidewalk, up to a whole cell.
 - Ground outside the known map is not always treated as road.
-- A goal that was refused while a person drove can start the chair when the person lets go, without a new start.
+- A road that the map reports for one tick and then no longer does not hold the chair: it goes on.
+- A chair let go while it rolls is stopped, but nothing says that it was a person's way that took it onto the road.
 - The rules and the motion side use the same map and the same readings, so they are not two independent guards.
+
+Repaired and tested: turns on the spot and short moves beside a road, the hand-over of a chair that still turned, and a drive that began again
+without a start ("Every movement is checked to its end" and "Who drives" below).
 
 **When the chair drives itself, it never enters a road.** Not at a crossing, with or without a light, and not when the light shows walk. It
 stops before the kerb, says why, and hands over. A person takes it across: the passenger, or a helper, also from afar. The chair drives
@@ -44,8 +46,20 @@ not set off. No detour around a person leads over a road, and no short move away
 Along a road it keeps 0.1 m to the side; behind its centre, where it swings out when it steers away from the road, 0.05 m. On the drawn
 street a wheelchair can still pass behind it, and beside it on the ramp.
 
+**Every movement is checked to its end before it begins, and again at each tick:** a path, a turn on the spot, a short move, each with the stop
+after it (`world/swept.py`). The chair turns about its rear axle, so its front sweeps far; a command takes effect late; and it rolls and
+turns on after a stop. All of that is in the check, once with the braking the vehicle states and once with half of it. No part of the
+outline may come closer to the road than 0.1 m, or than it already is. If the short way round would swing the front over the road, it
+turns the other way round. If no movement is possible, it does not try: it says `no_room` and hands over. It hands over only when it neither
+rolls nor turns.
+
 **If it finds the road late** (the map or the sensors learn of it when the chair is close), it brakes as hard as it can, stands where it
 comes to a stop, says that part of it is over the edge, and hands over. It does not back up: it cannot see behind itself. It does not go on.
+
+**Who drives.** Self-driving begins with a person's start and ends with a stop, a person who takes the chair, or a hand-over. Then it is over
+until a person starts it again. Naming another place never starts the chair; it is noted for the next start. Only the very first place named,
+before anything has ended, counts as a start too. In one tick an end wins over a start. A start that was refused is gone. The rules hold this, and
+the motion side holds it again by itself (`tests/test_authority.py`, with random orders, stops and takeovers).
 
 **While a person drives,** the rules are silent. They do not brake, steer, evade or warn, also when a car comes and also in the middle of the
 road. They know who drives from the vehicle controller, which reports whether a person's stick, the radio or a helper has the chair. If the
@@ -60,7 +74,7 @@ What the real chair needs before this holds there:
 - **A map that knows its roads,** each driveway and cycle way too, or sensors that find a kerb, a ramp and a road surface by themselves. A road
   drawn as a sidewalk is not found by anything here.
 - **Measured errors** of the map, the position and the braking. The 0.3 m, 0.1 m and 0.05 m are placeholders and must be larger than their
-  sum. In SUMO, a chair with half the braking the rules were told about stops 0.02 m before the road.
+  sum. In SUMO, a chair with half the braking the rules were told about stops 0.07 m before the road.
 - **The report of who drives,** from the vehicle controller. There is no contract for it yet; in the scenes the script says it.
 - **The voice or the display** that says why it stopped. Here the reason is only in the record (`said`).
 
@@ -206,6 +220,6 @@ The yield's bounded wait with no detour to offer; the chair stays held, the caus
 | S6c | rss | 0 violations, 0 collisions | 0, 0; not_relevant, xing_ego_prio; brake_min at 14–18 | pass |
 | S6c | leg | hands over on sw_s by tick 6: crossing; then stands, never on a road | tick 4: crossing; at [61.5, 2.1] on sw_s, not moved after, on a road at no tick | pass |
 | S6c | person | a person drives over xw at [10, 31]; the rules command nothing | ticks 10–31 over xw; 0 commands; the model saw danger at 14–18 | pass |
-| S6c | reached | c75_11 by tick 66 | tick 59 | pass |
+| S6c | reached | c75_10 by tick 66 | tick 58 | pass |
 
 <!-- /cards -->

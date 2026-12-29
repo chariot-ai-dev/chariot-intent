@@ -12,6 +12,8 @@ REAR = 0.5                             # of SIDE that the half behind the centre
                                        # With all of it kept, a chair beside the kerb could never leave it
 DRAWN = 0.30                           # m the body may hang over the edge of what the map knows. The maps are drawn in 1 m cells: S4's path is 1.6 m
                                        # wide and one cell across, and no chair could turn on it. The way itself never leads there
+MARGIN = 0.10                          # m from the road to the outline that every pose of a movement keeps, or as much as the chair has now …
+FLOOR = 0.02                           # … and a chair closer than this moves only if it gets away from the road by it
 STEP = 0.25                            # m between the outline's points tested, a quarter of the scenes' cell
 
 
@@ -19,12 +21,32 @@ class Ground:
     def __init__(self, h):
         self.h, self.cell = h, float(h.scene.header["cell"])
         self.length, self.width = float(h.scene.chair["length"]), float(h.scene.chair["width"])
-        self.kinds = {}
+        self.kinds, self.roads = {}, []
 
     def refresh(self):
         """Read the map again: it may have learned something."""
-        d = self.h.m.load()
+        d, self.open = self.h.m.load(), {}
         self.kinds = {tuple(int(v) for v in c[1:].split("_")): self.h.m.zone_kind(z) for c, (_, _, z) in d["cells"].items()}
+        runs = {}                              # the known roads as few rectangles: a row's cells side by side, then equal rows on each other
+        for i, j in sorted((c for c, k in self.kinds.items() if self.why(k)), key=lambda c: (c[1], c[0])):
+            row = runs.setdefault(j, [])
+            if row and row[-1][1] == i:
+                row[-1][1] = i + 1
+            else:
+                row.append([i, i + 1])
+        boxes = {}
+        for j, row in sorted(runs.items()):
+            for a, b in row:
+                boxes[(a, b, j + 1)] = boxes.pop((a, b, j), j)
+        self.roads = [tuple(v * self.cell for v in (a, y0, b, y1)) for (a, b, y1), y0 in boxes.items()]
+
+    def _all_walk(self, x, y):
+        """Every cell the outline could reach from here, whatever its heading, is for walking: most places, and quickly told."""
+        r = math.hypot(self.length / 2 + FRONT, self.width / 2 + SIDE)
+        at = tuple(math.floor(v / self.cell) for v in (x - r, y - r, x + r, y + r))
+        if at not in self.open:
+            self.open[at] = not any(self.why(self.kinds.get((i, j))) for i in range(at[0], at[2] + 1) for j in range(at[1], at[3] + 1))
+        return self.open[at]
 
     def why(self, kind):
         """What stops the chair at a place of KIND, or None: it may go there."""
@@ -42,6 +64,8 @@ class Ground:
     def off(self, x, y, heading, share=0.0):
         """Why the chair may not be there: a point of its outline, with SHARE of the distances kept, on a known road, or of its body more
         than DRAWN past the edge of what the map knows. None: it may be there."""
+        if self._all_walk(x, y):
+            return None
         for front, side, back, road in ((0.0, 0.0, None, True), (share * FRONT, share * SIDE, 0.0, True),
                                         (share * FRONT, share * SIDE * REAR, None, True), (-DRAWN, -DRAWN, None, False)):
             for px, py in self.outline(x, y, heading, front, side, back):
@@ -55,11 +79,34 @@ class Ground:
         """How much of the distances it keeps where it is now: a chair already closer goes on only without coming closer."""
         return next((s for s in (1.0, 0.75, 0.5, 0.25, 0.0) if not self.off(x, y, heading, s)), 0.0)
 
-    def turns(self, x, y, h0, h1):
-        """It can turn on the spot from H0 to H1 with its corners on the walking ground."""
-        d = (h1 - h0 + math.pi) % (2 * math.pi) - math.pi
-        n = max(1, math.ceil(abs(d) / 0.15))
-        return not any(self.off(x, y, h0 + d * i / n) for i in range(1, n + 1))
+    def room(self, x, y, heading, most=math.inf):
+        """Metres from the outline to the nearest known road, 0.0 on it; only said to be over MOST when it is."""
+        c, s, p, q = math.cos(heading), math.sin(heading), self.length / 2, self.width / 2
+        me = [(x + a * c - b * s, y + a * s + b * c) for a, b in ((p, q), (p, -q), (-p, -q), (-p, q))]
+        lo, hi = [min(v) for v in zip(*me)], [max(v) for v in zip(*me)]
+        least = most
+        for x0, y0, x1, y1 in self.roads:
+            if x0 - hi[0] >= least or lo[0] - x1 >= least or y0 - hi[1] >= least or lo[1] - y1 >= least:
+                continue
+            box = [((bx - x) * c + (by - y) * s, -(bx - x) * s + (by - y) * c) for bx, by in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+            apart = max(x0 - hi[0], lo[0] - x1, y0 - hi[1], lo[1] - y1, min(b[0] for b in box) - p, -p - max(b[0] for b in box),
+                        min(b[1] for b in box) - q, -q - max(b[1] for b in box))
+            if apart <= 0.0:
+                return 0.0
+            least = min([least] + [math.hypot(max(x0 - a, 0.0, a - x1), max(y0 - b, 0.0, b - y1)) for a, b in me] +
+                        [math.hypot(max(abs(a) - p, 0.0), max(abs(b) - q, 0.0)) for a, b in box])
+        return least
+
+    def clear(self, poses, margin=MARGIN):
+        """The chair may sweep POSES [(x, y, heading)], the first where it is now, the last where it stands again: nowhere closer to the road
+        than MARGIN, or than it is now, and with no more of it over the edge of the map. MARGIN 0: the road alone, for the cell mover of
+        the drawn scenes, which jumps from cell to cell."""
+        now = self.room(*poses[0], most=margin or MARGIN)
+        lost = self.off(*poses[0]) == "unknown"
+        if not margin:
+            return all(self.room(*p, most=MARGIN) > 0.0 for p in poses) or not now
+        return all(self.room(*p, most=MARGIN) >= now - 1e-6 and (lost or not self.off(*p)) for p in poses[1:]) and \
+            (now >= FLOOR or self.room(*poses[-1], most=MARGIN) >= FLOOR)
 
     def gap(self, x, y, heading, ij):
         """Metres between the outline and the cell IJ."""

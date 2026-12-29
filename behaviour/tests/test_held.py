@@ -23,7 +23,7 @@ def drive(name, a_base=None):
             m.read()
             f = dict(m.facts)
             out.append(f)
-            cmds = [("reach", "d0")] if len(out) == 1 else []
+            cmds = [("start", "d0")] if len(out) == 1 else []
             offered = [z for z in ("here", "ahead") if "group_in(%s)" % z in f and "waited" in f]
             cmds.append(("detour", offered[0]) if offered else ("go", None) if "way_held" not in f else ("wait", None))
             m.tick(cmds)

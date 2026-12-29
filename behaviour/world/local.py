@@ -88,11 +88,11 @@ def _point(line, ss, q):
     return b[0], b[1], (b[0] - a[0]) / L, (b[1] - a[1]) / L
 
 
-def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=ACCEL, fits=None):
+def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=ACCEL, fits=None, offsets=OFFSETS):
     """The best plan from (x, y) at V along LINE, or None when no plan is feasible. ALLOWED(x, y): the cell there may be used; CAP,
     SPEED: m/s, the command's cap and the chair's; PEOPLE: [Person]; PREFER: the preferred lateral. ACCEL: of
     the chair's speed, a tick; a base's braking is the plant's (MOTION §7.6). FITS(x, y, heading): the whole outline may be there
-    (world/ground.py)."""
+    (world/ground.py). OFFSETS: the laterals tried."""
     if len(line) < 2:
         return None
     levels = [speed * i / LEVELS for i in range(LEVELS + 1)]
@@ -109,7 +109,7 @@ def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=
     base = [_point(line, ss, s0 + b * ds) for b in range(nb)]
     first_v = min(range(len(levels)), key=lambda i: abs(levels[i] - v))
     best = None
-    for off in OFFSETS:
+    for off in offsets:
         rows, limit = [], nb - 1
         for b, (bx, by, tx, ty) in enumerate(base):
             done = b * ds >= BLEND

@@ -1,7 +1,9 @@
 % wc_domain — the chair's own concerns: what the wheelchair knows that a car and a dungeon agent do not (DESIGN §18). World facts on
 % the left, a command on the right; every number stays in the host, the rules read classes.
-%   self-driving is on or off   It starts only when a person asks for a place, and only with the whole chair on ground for walking. It ends
-%                               when the person says stop, takes the chair over, or a road comes.
+%   self-driving is on or off   It starts only when a person starts it, and only with the whole chair on ground for walking. It ends when the
+%                               person says stop, takes the chair over, or a road comes, and then a new start is needed. The place the
+%                               person wants is a wish: naming one changes where I go, never whether I go.
+%   one word a tick             In the tick of a stop, a takeover or a leg's end `no_start` stands, not `may_start`: the end wins over a start.
 %   the road                    Driving itself the chair never enters a road, with or without a crossing, a light or walk. The motion side
 %                               stops it before the kerb line; here the leg ends, with the reason, and a person goes on.
 %   the curb (§3.5)             the gate: a `go` asked into a curb or a road is refused, even with the controls held.
@@ -16,12 +18,13 @@ include "iface/protocol_domain.llp".
 
 namespace wc produce (dyn).
 % the world's readings
-pred goal_reach(dest) : wc.            % the person's: go there. It starts the self-driving, or gives it another place
+pred goal_reach(dest) : wc.            % the person names another place (one tick)
+pred asked_start(dest) : wc.           % the person's start, to the place last named (one tick)
 pred veto(veto_kind) : wc.             % the person's stop
 pred person_drives : wc.               % the vehicle controller's: a person has the chair (stick, radio or a helper)
 pred leg_end(end) : wc.                % the motion side's: the chair stands, and its way on is no ground for walking
 pred may_start : wc.                   % … the whole outline is on ground for walking, and nobody drives
-pred no_start(end) : wc.               % … it is not: exactly one of the two stands
+pred no_start(end) : wc.               % … it is not, or the self-driving ends in this tick: exactly one of the two stands
 pred asked_go(dir) : wc.               % a `go` asked of the chair (a fault of the harness; one tick)
 pred curb_dir(dir) : wc.               % the step in that direction crosses a curb or enters a road
 pred open_dir(dir) : wc.               % … it does not
@@ -31,11 +34,15 @@ pred on : wc.                          % … it does
 
 stage act {
   %% The person starts me: I go to {D}.
-  reach [dyn] : goal_reach(D) * $may_start * off -o on.
+  start [dyn] : asked_start(D) * $may_start * off -o on.
   %% The person asks for {D} instead: I go there.
-  reach_other [dyn] : goal_reach(D) * $on -o ().
-  %% The person asks for {D}, but I do not start here ({C}): drive me off the road first.
-  refuse_start [dyn] : goal_reach(D) * $no_start(C) * $off -o ().
+  reach [dyn] : goal_reach(D) * $on -o ().
+  %% The person names {D}: I note it, and go there once I am started.
+  note_place [dyn] : goal_reach(D) * $off -o ().
+  %% The person starts me, and I drive already: nothing to do.
+  drives_already [dyn] : asked_start(D) * $may_start * $on -o ().
+  %% The person starts me for {D}, but I do not start now ({C}).
+  refuse_start [dyn] : asked_start(D) * $no_start(C) * $off -o ().
   %% The person says stop: I stop, and I do not start again by myself.
   reach_none [dyn] : veto(K) * on -o off.
   %% The person says stop, and I do not drive: nothing to do.

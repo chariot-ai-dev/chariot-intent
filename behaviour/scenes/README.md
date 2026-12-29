@@ -48,7 +48,7 @@ A scene (`<S>/<S>.yaml`) has these keys:
 | `chair` | `at` [x, y] (the start; the chair then moves by the domains), `width`, `length`, `speed` (m/s; 1.2 in every scene, read by the stand-in) |
 | `signals` | `{zone: [[tick, walk \| dont_walk], ...]}`: the phases |
 | `occluders` | static bodies: `id`, `x`, `y`, `heading` (degrees), `length`, `width`, `vclass` |
-| `person` | `[{t, atom}]`. `goal_reach(X)` holds from its tick on; `start` (go on to the same place, after a hand-over or a stop) and `veto(K)` last one tick. These are the world side of the person (DESIGN §12.4). |
+| `person` | `[{t, atom}]`. `goal_reach(X)` holds from its tick until another place is named, and only the first one starts the chair; `start` (go to the place last named, after a hand-over or a stop) and `veto(K)` last one tick. These are the world side of the person (DESIGN §12.4). |
 | `drives` | `[{from, until, path, v}]`: a person has the chair in these ticks and drives this way; the vehicle controller says so (`person_drives`) |
 | `inject` | `[{t, command}]`: the test harness's faults (S5's `go(n)`) |
 | `groups` | `[{id, members}]` |

@@ -57,7 +57,7 @@ class Skeleton:
 
     def tick(self, commands):
         for port, arg in commands:
-            if port == "reach" and arg in DESTS:
+            if port in ("start", "reach") and arg in DESTS:
                 self.dest, self.path = arg, self.base.global_path(DESTS[arg])
             elif port in ("wait", "hold", "stop"):
                 self.dest, self.path, self.idle = None, None, 0

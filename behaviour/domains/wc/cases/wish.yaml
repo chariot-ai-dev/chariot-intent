@@ -1,0 +1,8 @@
+case: "a place named while the chair does not drive is a wish: it is noted, and only a start goes there"
+boundaries:
+  - world: [person_drives, no_start(person), goal_reach(d1)]
+    expect: {status: running, fired: [note_place]}
+  - world: [person_drives 0, no_start(person) 0, may_start]
+    expect: {status: idle, fired: []}
+  - world: [asked_start(d1), may_start]
+    expect: {status: running, fired: [start]}

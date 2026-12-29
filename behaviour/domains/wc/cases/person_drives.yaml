@@ -1,7 +1,7 @@
 case: "a person takes the chair: the self-driving is off and does not come back when the person lets go"
 boundaries:
-  - world: [goal_reach(d0), may_start]
-    expect: {status: running, fired: [reach]}
+  - world: [asked_start(d0), may_start]
+    expect: {status: running, fired: [start]}
   - world: [person_drives, no_start(road)]
     expect: {status: running, fired: [taken_over]}
   - world: [may_start]

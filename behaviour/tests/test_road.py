@@ -62,7 +62,7 @@ def always_go(sc, wd, a_base=None, ticks=None, at=None):
             at(k, w)
         w.read()
         rows.append({"tick": k, "chair": dict(w.pose)})
-        w.tick([("reach", "d0"), ("go", None)])
+        w.tick([("start", "d0"), ("go", None)])
     return w, rows
 
 
@@ -155,7 +155,7 @@ def test_no_short_move_away_from_a_person_ends_on_the_road(tmp_path, sector, wor
     w = motion.Motion(sc, tmp_path)
     for _ in range(5):
         w.read()
-        w.tick([("reach", "d0"), ("go", None)])
+        w.tick([("start", "d0"), ("go", None)])
     w.read()
     w.r["fold"].update(resp_unst="drive_away", drive_away_sector=int(sector))
     v = w.tick([("drive_away", None)])
@@ -234,3 +234,15 @@ def test_the_light_changes_nothing(tmp_path):
         assert said(rows) == [["hand_over", "crossing"]]
         shutil.rmtree(d)
     assert ways[0] == ways[1] == ways[2]
+
+
+@pytest.mark.parametrize("v", [v for _, v, _ in record.variants()])
+def test_nor_does_it_cross_a_corner_of_the_road_between_two_poses(v):
+    """The poses of a record are half a second apart: S6c once turned at a corner with its front 0.14 m over the kerb, between two poses that were clear."""
+    from world import swept
+    sc = reader.read(ROOT / "scenes" / v[:2] / ("%s.atoms" % v))
+    rows = [json.loads(x) for x in (ROOT / "scenes" / v[:2] / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[1:]]
+    by_person, at = cards.driven(sc, rows), [(t["chair"]["x"], t["chair"]["y"], t["chair"]["heading"]) for t in rows]
+    way = [{"tick": k + 1, "chair": {"x": x, "y": y, "heading": h}} for k, (a, b) in enumerate(zip(at, at[1:])) if k not in by_person
+           for x, y, h in swept.between([a, b])]
+    assert cards.on_road(sc, way) == []

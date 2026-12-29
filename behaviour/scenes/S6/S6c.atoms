@@ -687,7 +687,7 @@ I zone_kind(sw_s,sidewalk) 1
 I zone_kind(xw,crossing) 1
 T 0
 + actor_on(car1,e_0_0) 1
-+ goal_reach(c75_11) 1
++ goal_reach(c75_10) 1
 + signal(xw,dont_walk) 1
 + truth_intent(car1,yield) 1
 .

@@ -86,7 +86,7 @@ def go_always(v, ticks=None):
     sc = read(ROOT / "scenes" / v[:2] / ("%s.atoms" % v))
     with tempfile.TemporaryDirectory() as wd:
         w = motion.Motion(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt))
-        goal = [("reach", "d0")]
+        goal = [("start", "d0")]
         for _ in range(ticks or sc.header["ticks"]):
             w.read()
             w.tick(goal + [("go", None)])
@@ -115,7 +115,7 @@ def test_a_command_past_the_dead_man_holds():
     sc = read(ROOT / "scenes" / "S4" / "S4.atoms")
     with tempfile.TemporaryDirectory() as wd:
         w = motion.Motion(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt))
-        seq = [[("reach", "d0"), ("go", None)]] + [[]] * 8
+        seq = [[("start", "d0"), ("go", None)]] + [[]] * 8
         for cmds in seq:
             w.read()
             w.tick(cmds)
@@ -240,7 +240,7 @@ def test_only_the_plans_ports_cross_and_a_lost_socket_holds():
             if self.n == 1:
                 return {}, []
             if self.n == 2:
-                return {}, [("reach(d0)", 1), ("go", 1)]
+                return {}, [("start(d0)", 1), ("go", 1)]
             self.closed = True
             raise Stuck("runtime", tick, 2)
 
@@ -265,6 +265,7 @@ def test_a_stay_in_the_fold_holds_the_chair_from_starting():
     m = wmotion.Motion.__new__(wmotion.Motion)
     m.r = {"fold": row}
     m.goal, m.route, m.person, m._over = "b", ["a"], False, lambda: None
+    m.begun, m.ended = 0, -1                                 # a person has started it
     m.m = type("M", (), {"cell": lambda self: "a"})()
     assert m._restrict("drive") == ("wait", "restrictor", "stay")
     rule = next(iter(wmotion.GO))

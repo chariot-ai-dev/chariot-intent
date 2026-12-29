@@ -80,12 +80,12 @@
   },
   {
    "actual": {
-    "tick": 59
+    "tick": 58
    },
    "card": "reached",
    "expect": {
     "by_tick": 66,
-    "cell": "c75_11",
+    "cell": "c75_10",
     "why": "started again at tick 34, on sw_n"
    },
    "ok": true,
@@ -93,6 +93,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "602081af516e",
+ "image": "00e717ac29f1",
  "scene": "S6c"
 }

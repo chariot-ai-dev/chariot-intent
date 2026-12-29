@@ -198,7 +198,7 @@ def test_a_live_that_ignores_the_trace_key_is_refused(tmp_path, monkeypatch):
 def test_a_command_says_the_rule_and_its_bindings(tmp_path):
     live.play(ROOT / "scenes" / "S1" / "S1.atoms", trace=tmp_path / "t")
     cmds = [o for s in trace.read(tmp_path / "t") for t in s.ticks for o in t["members"].get("wc", {}).get("out", ()) if isinstance(o, dict)]
-    assert {"rule": "reach[D=d0]", "kind": "reach", "args": ["d0"]} in cmds
+    assert {"rule": "start[D=d0]", "kind": "start", "args": ["d0"]} in cmds
 
 
 def test_a_checkpoint_says_the_scene_and_its_tick(tmp_path):

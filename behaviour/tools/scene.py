@@ -23,7 +23,7 @@ The atoms (truth, for the adapter to read and to sense through; never a reading 
            kind(A,K)  vclass(A,V)  group(G)  member(A,G)  chair_start(C) (where the chair is at tick 0: from
            there it moves by the domains' commands, step 2's adapter, so no chair atom is scripted)
   per tick actor_at(A,C)  actor_on(A,G)
-           truth_intent(A,I)  signal(Z,S)  the person's atoms (goal_reach(X) holds from its tick; start and
+           truth_intent(A,I)  signal(Z,S)  the person's atoms (goal_reach(X) holds until another is named; start and
            veto(K) for one tick)  person_drives  inject_command(CMD,ARG) (the harness's fault, one tick)
 
     python tools/scene.py check              every scene parses and is consistent
@@ -314,10 +314,10 @@ def run(name, s):
             if cur:
                 sig[z] = cur[-1]
                 now.add("signal(%s,%s)" % (z, cur[-1]))
-        for e in s.get("person") or ():
-            a = e["atom"]
-            if (a.startswith("goal_reach(") and e["t"] <= k) or e["t"] == k:
-                now.add(a)
+        goal = [e for e in s.get("person") or () if e["atom"].startswith("goal_reach(") and e["t"] <= k]
+        now |= {e["atom"] for e in s.get("person") or () if e["t"] == k and not e["atom"].startswith("goal_reach(")}
+        if goal:                                               # one place at a time: the last one named
+            now.add(sorted(goal, key=lambda e: e["t"])[-1]["atom"])
         for e in s.get("inject") or ():
             if e["t"] == k:
                 cmd, _, arg = e["command"].partition("(")

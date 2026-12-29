@@ -1,7 +1,7 @@
 case: "the person's stop ends the self-driving, and a stop with nothing to stop is taken in"
 boundaries:
-  - world: [goal_reach(d0), may_start]
-    expect: {status: running, fired: [reach]}
+  - world: [asked_start(d0), may_start]
+    expect: {status: running, fired: [start]}
   - world: [veto(reach), may_start]
     expect: {status: running, fired: [reach_none]}
   - world: [may_start]
