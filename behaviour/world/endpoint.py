@@ -1,5 +1,5 @@
-"""endpoint — the two ends of the one socket pair (wc-motion step 3; docs/MOTION.md §3; the carrier facts in the subject's
-steps/step0-carrier-facts.md). `serve` is the motion process's loop over a Motion; Remote is what the behaviour side's Chair holds in its
+"""endpoint — the two ends of the one socket pair (wc-motion step 3; docs/MOTION.md §3; the carrier is a pair of
+connections). `serve` is the motion process's loop over a Motion; Remote is what the behaviour side's Chair holds in its
 place. The behaviour clocks: it sends tick n, the motion side applies it, reads, and answers with its tick n. Commands go in the sequence,
 readings in the diff, and only the plan's ports cross. Perception never crosses: it is the motion process's own input.
 

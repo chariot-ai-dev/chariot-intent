@@ -4,7 +4,7 @@ straight, so the carrier, the commands and the base can be run with no image and
 world.motion.Motion in its place. `P tick=<n> <json>` goes on its own connection (the carrier's stream would die of it); perception
 is this process's own input, so the line is for logs and replay and nothing depends on a listener.
 
-    python tools/bridge/skeleton.py <my port> <peer port> <p port> <image> <plan> <lock> [ticks] [log] [--fake]"""
+    python tools/bridge/skeleton.py <my port> <peer port> <p port> <image> <plan> <lock> [ticks] [log]"""
 import json
 import math
 import pathlib
@@ -14,7 +14,6 @@ import threading
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tools" / "bridge"))
 from metis.transport import SocketCarrier  # noqa: E402
 from world import base as bases, endpoint  # noqa: E402
 
@@ -109,16 +108,10 @@ class Skeleton:
 
 def main():
     a = sys.argv[1:]
-    fake = "--fake" in a
-    a = [x for x in a if x != "--fake"]
     mine, peer, pport, image, plan, lock = int(a[0]), int(a[1]), int(a[2]), a[3], a[4], a[5]
     ticks = int(a[6]) if len(a) > 6 else 40
-    if fake:
-        base = bases.FakeBase(0.0, 0.0, DT)
-        base.bind(lambda k: [])
-    else:
-        from ros_base import RosBase
-        base = RosBase()
+    base = bases.FakeBase(0.0, 0.0, DT)
+    base.bind(lambda k: [])
     carrier = SocketCarrier("motion", ("127.0.0.1", mine), ("127.0.0.1", peer))
     carrier.hello(image, plan, lock)
     world = Skeleton(base, ticks, Plines(pport))

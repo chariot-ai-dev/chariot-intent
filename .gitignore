@@ -8,3 +8,6 @@ bazel-*
 *.pem
 __pycache__/
 .venv/
+.pytest_cache/
+/behaviour/.deps/
+/behaviour/domains/build/

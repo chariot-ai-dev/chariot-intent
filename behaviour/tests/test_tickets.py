@@ -11,7 +11,7 @@ pytest.importorskip("yaml")
 pytest.importorskip("metis_agent")
 pytest.importorskip("semantic_world")
 ROOT = Path(__file__).resolve().parent.parent
-ROAD = Path(os.environ.get("WC_ROAD_DOMAINS") or ROOT.parent / "metis-worlds" / "road" / "domains")
+ROAD = Path(os.environ.get("WC_ROAD_DOMAINS") or ROOT / ".deps" / "metis-catalog" / "domains" / "road")
 pytestmark = pytest.mark.skipif(not (ROAD / "responder_domain.llp").is_file(), reason="no road/domains (WC_ROAD_DOMAINS)")
 os.environ.setdefault("WC_ROAD_DOMAINS", str(ROAD))
 

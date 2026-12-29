@@ -1,5 +1,5 @@
 """base — what the motion side needs of a robot (wc-motion step 3; docs/MOTION.md §1, §6): the interface, and two
-that need no ROS. the simulator side's adapter over rclpy is the third: Nav2 tracks the path (`FollowPath`), `/speed_limit` carries the
+that need no ROS. A robot's own adapter is a third, not in this repository: a path tracker follows the path, a speed limit carries the
 first speed, a cut path and a cancel hold, the collision monitor's stop is `floor_stopped`.
 
     bind(truth)             the host's own bodies, for a base with no sensing of its own

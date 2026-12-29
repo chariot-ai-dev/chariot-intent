@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# check.sh: the chair's behaviour rules, checked from a clean clone against the pinned Metis toolchain and road rules.
+#
+#   behaviour/check.sh            everything below, in this order
+#   behaviour/check.sh deps       fetch the pins of world/*.pin into $METIS_DEPS, build metisc, make the Python environment
+#   behaviour/check.sh scenes     the scenes parse, their renders and the README's cards are current
+#   behaviour/check.sh records    the image links to domains/image.golden; S1 to S9 play to the committed records, byte for byte
+#   behaviour/check.sh tests      the test suite; a skipped test is a failure
+#
+# Needs git, make, an OCaml compiler (ocaml-nox) and Python 3.12 (PYTHON=<interpreter>). METIS_DEPS defaults to behaviour/.deps.
+set -euo pipefail
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+DEPS=${METIS_DEPS:-$ROOT/.deps}
+REPOS="metis-lang metispy metis-agent metis-worlds metis-catalog"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1
+cd "$ROOT"
+
+pin() {
+  case $1 in
+    metis-worlds) grep -v '^#' world/semantic-world.pin ;;
+    metis-catalog) grep -v '^#' world/catalog.pin ;;
+    *) sed -n "s/^$1 //p" world/toolchain.pin ;;
+  esac | tr -d '[:space:]'
+}
+
+deps() {
+  mkdir -p "$DEPS"
+  for r in $REPOS; do
+    if [ "$(git -C "$DEPS/$r" rev-parse HEAD 2>/dev/null)" != "$(pin "$r")" ]; then
+      rm -rf "${DEPS:?}/$r"
+      git init -q "$DEPS/$r"
+      git -C "$DEPS/$r" fetch -q --depth 1 "https://github.com/metis-lang-dev/$r.git" "$(pin "$r")"
+      git -C "$DEPS/$r" -c advice.detachedHead=false checkout -q FETCH_HEAD
+    fi
+  done
+  make -s -C "$DEPS/metis-lang" metisc
+  [ -x "$DEPS/venv/bin/python" ] || "${PYTHON:-python3.12}" -m venv "$DEPS/venv"
+  "$DEPS/venv/bin/python" -m pip install -q --disable-pip-version-check -r requirements.txt
+}
+
+use_deps() {
+  for r in $REPOS; do
+    if [ "$(git -C "$DEPS/$r" rev-parse HEAD 2>/dev/null)" != "$(pin "$r")" ] || [ -n "$(git -C "$DEPS/$r" status --porcelain)" ]; then
+      echo "check.sh: $DEPS/$r is not a clean checkout of $(pin "$r"): run behaviour/check.sh deps" >&2
+      exit 1
+    fi
+  done
+  PY=$DEPS/venv/bin/python
+  export METISC=$DEPS/metis-lang/src/metisc WC_ROAD_DOMAINS=$DEPS/metis-catalog/domains/road
+  export PYTHONPATH=$DEPS/metispy:$DEPS/metis-agent/py:$DEPS/metis-worlds/libs/semantic-world
+}
+
+scenes() {
+  "$PY" -m pyflakes tools tests world
+  "$PY" tools/scene.py check
+  "$PY" -m pytest -q -p no:cacheprovider tests/test_scenes.py      # the renders are the generator's
+  "$PY" tools/cards_readme.py --check
+}
+
+records() {
+  local got
+  got=$(cd domains && METIS_HOME=$WC_ROAD_DOMAINS METIS_CATALOG=$ROOT "$METISC" --link composition.yaml --check | sed -n 's/^image chair v-//p')
+  echo "image $got, domains/image.golden $(cat domains/image.golden)"
+  [ "$got" = "$(cat domains/image.golden)" ]
+  "$PY" -m world.record --check
+  "$PY" -m world.replay S2
+  "$PY" -m world.replay S4
+}
+
+tests() {
+  "$PY" -m pytest -q -rs -p no:cacheprovider tests | tee "$DEPS/tests.log"
+  if grep -q '^SKIPPED' "$DEPS/tests.log"; then echo "check.sh: a test was skipped" >&2; exit 1; fi
+}
+
+case ${1:-all} in
+  deps) deps ;;
+  scenes | records | tests) use_deps; "$1" ;;
+  all) deps; use_deps; scenes; records; tests; echo "check.sh: all passed" ;;
+  *) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac

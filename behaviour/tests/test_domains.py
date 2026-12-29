@@ -14,8 +14,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 DOMAINS = ROOT / "domains"
-ROAD = Path(os.environ.get("WC_ROAD_DOMAINS") or ROOT.parent / "metis-catalog" / "domains" / "road")
-METISC = Path(os.environ.get("METISC") or ROOT.parent / "metis-lang" / "src" / "metisc")
+ROAD = Path(os.environ.get("WC_ROAD_DOMAINS") or ROOT / ".deps" / "metis-catalog" / "domains" / "road")
+METISC = Path(os.environ.get("METISC") or ROOT / ".deps" / "metis-lang" / "src" / "metisc")
 needs_road = pytest.mark.skipif(not (ROAD / "responder_domain.llp").is_file(), reason="no road family (WC_ROAD_DOMAINS = metis-catalog domains/road)")
 needs_metisc = pytest.mark.skipif(not METISC.is_file() or not (ROAD / "responder_domain.llp").is_file(),
                                   reason="no metisc or no road/domains")
