@@ -65,8 +65,8 @@ Not evidence:
   people, cyclists and cars. The chair is moved by an idealised mover. Perception is the scene's truth with occlusion.
 - **The rules have never run in SUMO, in CARLA or on the chair.** The same road rules in a car's image say nothing about this one.
 - **Known defect at the pinned world model:** a car at 11 m/s (40 km/h) that comes into view, at 60 m, when the chair is already on the
-  crossing makes the chair stop in the car's lane until the car has stopped or passed. If the car runs the light, it can hit the chair. No
-  scene here shows it: in S1 the car comes before the chair sets off. Later versions of the world model drive on and clear the lane.
+  crossing makes the chair stop in the car's lane until the car has stopped or passed. If the car runs the light, it can hit the chair. In
+  S1 the car comes before the chair sets off; `tests/test_late_car.py` shows the defect, as tests expected to fail. Later versions of the world model drive on and clear the lane.
 - **Some numbers are placeholders:** the near band is fitted to S3, and the `slow` pace and the lateral motion are not the chair's.
 - **Not played:** the split between two processes that S6 names (`–` in the table).
 - They are not a safety function. The limits of the vehicle controller and the motion side hold whatever the rules say.
