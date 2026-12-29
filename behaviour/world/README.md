@@ -21,7 +21,7 @@ python -m world.record --check            # record into a scratch directory, com
 It reads step 1's renders as they are committed:
 
 - `<V>.atoms`: the static atoms, and the person's and the harness's atoms per tick.
-- `<V>.states.jsonl`: the bodies' poses. A static body is an occluder.
+- `<V>.states.jsonl`: the bodies' poses. A static body is an occluder. `driven`: the way a person drives the chair in this tick.
 - `scenes/nets/<net>.yaml`, for the lane centre lines. The atoms name the segments but not the lines they lie on.
 
 A body's speed is its displacement over the tick. Since step 3 the states' `v` is also 0 once a body has reached its
@@ -69,7 +69,8 @@ The header's `image` must equal `domains/image.golden`.
 
 ## The motion side (wc-motion, docs/MOTION.md)
 
-`motion.py` is the semantic world, the route, the restrictor and the mover behind one function, `Motion.tick`. `chair.py` is the behaviour
+`motion.py` is the semantic world, the route, the restrictor and the mover behind one function, `Motion.tick`. `ground.py` is where the chair may be
+while it drives itself (DESIGN §18). `chair.py` is the behaviour
 side: the person's atoms, the fired rules turned into the tick's commands, the record. `local.py` is the semantic local planner, stdlib
 only. `base.py` is what the planner needs of a robot, with a fake differential drive for the bench and a replay of a recorded run.
 

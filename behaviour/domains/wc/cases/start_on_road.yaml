@@ -1,0 +1,6 @@
+case: "no start with part of the chair on the road, and none later without the person asking again"
+boundaries:
+  - world: [goal_reach(d0), no_start(over_edge)]
+    expect: {status: running, fired: [refuse_start]}
+  - world: [may_start]
+    expect: {status: idle, fired: []}

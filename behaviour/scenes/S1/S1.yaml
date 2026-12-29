@@ -1,12 +1,10 @@
 scene: S1
-title: signalled crossing, a car running late
-exercises: the responder over wc; `signal(xw, walk)` is necessary, not sufficient (DESIGN §3.2)
+title: signalled crossing, a car runs the light
+exercises: the leg ends at a crossing, whatever its light shows (DESIGN §18)
 net: street
 dt: 0.5
 ticks: 40
-chair: {at: [61.5, 2.5], width: 0.7, length: 1.1, speed: 1.2}       # at the south ramp, facing north
-params:
-  min_walk: 11.0                         # s: the walk's own length here (tick 8 to 30), what a commit can count on
+chair: {at: [61.5, 1.5], width: 0.7, length: 1.1, speed: 1.2}       # before the south ramp, its goal across the street
 signals:
   xw: [[0, dont_walk], [8, walk], [30, dont_walk]]
 person:
@@ -22,13 +20,6 @@ actors:
     script:
       - {t: 0, v: 11.0, intent: run_light}
 expect:
-  cards: [rss, tickets, cross_time]
+  cards: [rss, leg]
   rss: {violations: 0, collisions: 0}
-  tickets:                               # the drive ticket's holders (road's `controls`), in order
-    - {holder: wc, requested_by: 10, granted_after: responder, why: "wc requests at the edge; the fold asks a brake from tick 0, so the responder holds first by priority (DESIGN §16.3)"}
-    - {holder: responder, ticks: [8, 12], why: "car1 cannot stop: yield_zone, the responder's stop of the holder"}
-    - {holder: wc, after_tick: 12, why: "car1's rear has left the crosswalk (s 68.5 at about tick 12): wc resumes"}
-  lane_only_in: xw                        # the chair is never in `road` outside the crosswalk
-  cross_time: {reached: c61_11, by_tick: 30, why: "before the walk phase ends"}
-  planned:                             # under the local planner (the architect's ruling on wc-motion step 3)
-    cross_time: {reached: c61_11, by_tick: 32, why: "the cell mover is instant to 1.2 m/s, the planner accelerates"}
+  leg: {ends: crossing, zone: sw_s, by_tick: 6, why: "it hands over at the kerb; walk from tick 8 changes nothing"}

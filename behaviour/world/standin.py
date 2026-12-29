@@ -24,11 +24,6 @@ class StandIn:
         self.speed = float(sc.chair["speed"])          # m/s, the scene's
         self.heading, self.v = None, 0.0
         self.goal = None
-        self.consent = False
-        self.vetoed = None                 # the tick of the veto
-        self.exit = None                   # after a veto inside the crossing: the cell past it, where the chair stops
-        self.refusals = []
-        self.held = set()                  # the people whose pair braked the chair or drove it away, while high
 
     def cell(self):
         return self.h.cell_at(self.x, self.y)

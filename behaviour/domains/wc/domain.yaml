@@ -1,11 +1,11 @@
-# wc — the wheelchair's own member (wc-member step 2; DESIGN §3, §13, amendment 7). It reads the mixed host's readings
-# and holds road's controls at a crossing. The levels' thresholds are the host's parameter (world/host.py LEVELS).
+# wc — the wheelchair's own member (DESIGN §3, §18). It says when the chair drives itself and when a person must, and it reads the mixed
+# host's readings. It never asks for road's controls.
 display: the chair
-line: "the wheelchair's own rules: the person's goal, the crossing, the curb"
+line: "the wheelchair's own rules: the person's start and stop, the road, the curb"
 voice: third
 program: wc.llp
 host: chair_host.py:make
 clock: {beats: 4, period: 1}
-shared: {zone_kind: world-private, unsignalled: world-private, zone_signal: world-private, consent: world-private, no_crossing_ahead: world-private, at_edge: world-private, short_of_edge: world-private, pairs_safe: world-private, walker_top: world-private, cyclists_clear: world-private, slow_for: world-private, person_clear: world-private, way_free: world-private, way_held: world-private, can_clear: world-private, on_ramp: world-private, off_ramp: world-private, goal_reach: world-private, veto: world-private, asked_go: world-private, curb_dir: world-private, open_dir: world-private, now: world-private, tick__active: out, tick__done: out, tick__want: out, tick__released: out, tick__gen: in, tick__committed: out, tick__yield: out, tick__cancel: in, tick__grant: in, controls: resource}
-status: {success: [tick__done], failure: []}
+shared: {goal_reach: world-private, veto: world-private, person_drives: world-private, leg_end: world-private, may_start: world-private, no_start: world-private, asked_go: world-private, curb_dir: world-private, open_dir: world-private}
+status: {success: [], failure: []}
 gating: program

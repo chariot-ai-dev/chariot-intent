@@ -686,10 +686,8 @@ T 0
 + goal_reach(c44_11) 1
 .
 T 1
-+ consent(cross) 1
 .
 T 2
-- consent(cross) 1
 .
 T 3
 + inject_command(go,n) 1

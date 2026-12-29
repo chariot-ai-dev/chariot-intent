@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from world import record  # noqa: E402
 
 
-@pytest.mark.parametrize("v", ["S1", "S2", "S5", "S6a", "S6b"])
+@pytest.mark.parametrize("v", ["S1", "S2", "S5", "S6a", "S6b", "S6c"])
 def test_the_golden_is_the_recorders(v):
     s = v[:2]
     with tempfile.TemporaryDirectory() as t:

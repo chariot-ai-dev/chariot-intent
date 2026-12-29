@@ -18,9 +18,8 @@ os.environ.setdefault("WC_ROAD_DOMAINS", str(ROAD))
 from world import live, motion, reader  # noqa: E402
 
 ATOMS = ROOT / "scenes" / "S3" / "S3.atoms"
-CROSSING = {"zone_kind(ahead,crossing)", "short_of_edge"}
 WALKER = {"walker_close", "slow_for(person)"}                # the near band's reading comes with it
-QUIET = {"walker_gone", "at_ease", "person_clear", "no_crossing_ahead", "resp_lon(none)"}
+QUIET = {"walker_gone", "at_ease", "resp_lon(none)"}
 BRAKE = {"resp_lon(brake_min)"}
 
 
@@ -29,7 +28,7 @@ def quiet():
     with tempfile.TemporaryDirectory(prefix="wc-tickets-") as wd:
         m = motion.Motion(reader.read(ATOMS), wd)
         m.read()
-        return (set(m.facts) | QUIET) - WALKER - CROSSING - BRAKE - {"zone_kind(ahead,lane)"}
+        return (set(m.facts) | QUIET) - WALKER - BRAKE
 
 
 class Script:
@@ -40,7 +39,7 @@ class Script:
         self.k = -1
         self.facts = {}
         self.h = self.m = None
-        self.pose, self.route, self.r, self.zones, self.goal, self.exit, self.detours = {}, [], {}, {}, None, None, []
+        self.pose, self.route, self.r, self.zones, self.goal, self.detours = {}, [], {}, {}, None, []
         self.base = quiet()
         self.sent = []
 
@@ -54,7 +53,7 @@ class Script:
 
     def tick(self, commands):
         self.sent.append(commands)
-        return {"command": None, "by": None, "rule": None, "moved": False, "off_crossing": False}
+        return {"command": None, "by": None, "rule": None, "moved": False}
 
     def refusal(self, d):
         return {"to": None, "zone": None, "reading": None}
@@ -80,81 +79,7 @@ def fired(rec, rule):
     return [k for k, (_, f) in enumerate(rec) if rule in f]
 
 
-def test_a_crossing_ahead_takes_the_controls_from_a_yield_and_gives_them_back():
-    """The brief's question: wc idle, nav holding the controls on a yield, and a crossing comes ahead. wc's want preempts nav, by
-    priority: a REVOKE, which takes the body and keeps the goal (spec/15 amendment 7). nav does not cancel: it stays yielding with a
-    new ticket, says nothing while wc holds, and yields again when wc is done."""
-    rec = play((6, set(), set()),
-               (8, {"walker_close"}, {"walker_gone"}),
-               (8, {"walker_close"} | CROSSING, {"walker_gone", "no_crossing_ahead"}),
-               (8, {"walker_close"}, {"walker_gone"}),
-               (8, set(), set()))
-    assert holders(rec) == ["planner", "nav", "wc", "nav", "planner"]
-    assert fired(rec, "nav:to_yield") == [6]
-    assert fired(rec, "wc:to_crossing") == [14]
-    assert fired(rec, "wc:approach_off") == [22]
-    assert not [k for k, (_, f) in enumerate(rec) if any(r.startswith("nav:cancel") for r in f)]
-    served = fired(rec, "nav:yield_walker")
-    first_wc, last_wc = fired(rec, "wc:go_to_edge")[0], fired(rec, "wc:go_to_edge")[-1]
-    assert served[0] < first_wc and last_wc < [k for k in served if k > first_wc][0]    # nothing of nav's while wc holds
-    assert not [k for k in served if first_wc <= k <= last_wc]
-    assert fired(rec, "nav:yield_done") == [30]
-
-
 HELD, FREE = {"way_held"}, {"way_free"}                      # exactly one of the two stands
-GROUP, OPEN, NOT_AHEAD = {"group_ahead", "group_in(ahead)"}, {"path_open"}, {"no_crossing_ahead"}
-
-
-def test_the_way_held_short_of_the_edge_wc_stops_and_gives_the_controls_back():
-    """A stop, not silence (with no command the dead-man lets the chair go on two ticks), and a release, so nav can yield or detour there.
-    wc asks again when the way is free."""
-    rec = play((6, set(), set()),
-               (4, CROSSING, NOT_AHEAD),
-               (6, CROSSING | HELD, NOT_AHEAD | FREE),
-               (4, CROSSING, NOT_AHEAD))
-    assert fired(rec, "wc:to_crossing") == [6, 16]
-    assert fired(rec, "wc:go_to_edge")[:2] == [8, 9] and fired(rec, "wc:wait_way") == [10]
-    assert holders(rec) == ["planner", "wc", "planner", "wc"]
-    assert not [k for k in fired(rec, "wc:go_to_edge") if 10 <= k <= 16]
-
-
-def test_the_way_held_at_the_edge_wc_holds():
-    at = {"zone_kind(ahead,crossing)", "at_edge"}
-    rec = play((6, set(), set()),
-               (4, at, NOT_AHEAD),
-               (6, at | HELD, NOT_AHEAD | FREE),
-               (4, at, NOT_AHEAD))
-    assert holders(rec) == ["planner", "wc"]
-    assert fired(rec, "wc:wait_crossing")[:3] == [8, 9, 10] and not fired(rec, "wc:wait_way")
-
-
-def test_a_walk_with_no_time_left_is_not_committed_on():
-    """The commit is atomic, so it is checked first: at the edge, walk, the pairs safe, and no can_clear: wc waits; with it, it commits."""
-    at = {"zone_kind(ahead,crossing)", "at_edge", "zone_signal(ahead,walk)", "pairs_safe", "walker_top(low)", "cyclists_clear"}
-    rec = play((4, set(), set()), (6, at, NOT_AHEAD), (4, at | {"can_clear(ahead)"}, NOT_AHEAD))
-    assert fired(rec, "wc:commit_signalled") == [10]
-    assert fired(rec, "wc:wait_crossing")[-1] == 9
-
-
-@pytest.mark.parametrize("named", [set(), {"blocked_by(vru1)"}], ids=["a_group", "a_blocker_named"])
-def test_navs_bounded_wait_ends_with_a_crossing_ahead(named):
-    """A review, scripts E1 and E1b, on the readings' contract (a group holds the way): nav holds at a group, a crossing comes ahead, the
-    wait ends. wc does not take the controls, so the detour fires as it does with no crossing."""
-    rec = play((4, set(), set()),
-               (6, GROUP | HELD, OPEN | FREE),
-               (6, GROUP | HELD | CROSSING | named, OPEN | FREE | NOT_AHEAD),
-               (20, GROUP | HELD | CROSSING | named | {"waited"}, OPEN | FREE | NOT_AHEAD))
-    assert fired(rec, "nav:detour") == [16] and not fired(rec, "wc:to_crossing")
-    assert holders(rec) == ["planner", "nav", "planner"]
-
-
-def test_a_group_before_the_edge_takes_wc_off_the_approach_and_nav_detours():
-    """A review, script E2: wc is going to the edge and a group appears between it and the edge. wc stops and releases; nav waits and detours."""
-    rec = play((4, set(), set()),
-               (4, CROSSING, NOT_AHEAD),
-               (24, GROUP | HELD | CROSSING | {"waited"}, OPEN | FREE | NOT_AHEAD))
-    assert fired(rec, "wc:wait_way") == [8] and fired(rec, "nav:detour") == [10]
-    assert holders(rec)[:4] == ["planner", "wc", "nav", "planner"]
 
 
 def test_a_yield_is_bounded_like_a_hold():
@@ -177,11 +102,11 @@ def test_a_yield_with_no_way_round_stays_stopped_and_names_its_cause():
 
 
 def test_the_responder_takes_the_controls_from_nav():
-    """The priority's closure: responder over wc over nav. Without it the holder of a slow would keep the chair moving under a brake."""
+    """The priority's closure: responder over nav over planner. Without it the holder of a slow would keep the chair moving under a brake."""
     rec = play((6, set(), set()),
-               (6, {"slow_for(person)"}, {"at_ease", "person_clear"}),
-               (8, {"slow_for(person)"} | BRAKE, {"at_ease", "person_clear", "resp_lon(none)"}),
-               (8, {"slow_for(person)"}, {"at_ease", "person_clear"}),
+               (6, {"slow_for(person)"}, {"at_ease"}),
+               (8, {"slow_for(person)"} | BRAKE, {"at_ease", "resp_lon(none)"}),
+               (8, {"slow_for(person)"}, {"at_ease"}),
                (6, set(), set()))
     assert holders(rec)[:3] == ["planner", "nav", "responder"]
     braked = fired(rec, "responder:guard")[0]
@@ -190,38 +115,10 @@ def test_the_responder_takes_the_controls_from_nav():
 
 
 def test_the_responder_takes_the_controls_from_the_planner():
-    """… and with no wc in between: the road's own order, responder over planner."""
+    """The road's own order: responder over planner."""
     rec = play((6, set(), set()), (8, BRAKE, {"resp_lon(none)"}), (6, set(), set()))
     assert holders(rec)[:2] == ["planner", "responder"]
     assert rec[fired(rec, "responder:guard")[0] + 1][0] == "responder"
-
-
-def test_a_reason_that_passes_while_wc_holds_withdraws_navs_ticket():
-    """nav asks while wc holds (a person near at the edge), and the person goes before wc is done. Its release of a grant
-    that is over withdraws the ticket (spec/15 amendment 10), so when wc gives the controls back they go to the planner,
-    with no idle ticks: before, nav held them for 2 ticks with nothing to do."""
-    rec = play((6, set(), set()),
-               (6, CROSSING, {"no_crossing_ahead"}),
-               (2, CROSSING | {"slow_for(person)"}, {"no_crossing_ahead", "at_ease", "person_clear"}),
-               (6, CROSSING, {"no_crossing_ahead"}),
-               (14, set(), set()))
-    assert fired(rec, "nav:to_slow") == [12] and fired(rec, "nav:slowing_done") == [14]
-    assert holders(rec) == ["planner", "wc", "planner"]
-    assert not [k for k, (h, _) in enumerate(rec) if h == "nav"]
-
-
-def test_a_member_given_the_controls_with_nothing_to_do_leaves_no_burst_behind():
-    """A review, finding 3 (script E3): nav holds idle for two ticks after a reason that passed. Its beats' tokens go with the beats, so
-    the next time it acts it fires one command a tick."""
-    rec = play((6, set(), set()),
-               (6, CROSSING, NOT_AHEAD),
-               (2, CROSSING | {"slow_for(person)"}, NOT_AHEAD | {"at_ease", "person_clear"}),
-               (6, CROSSING, NOT_AHEAD),
-               (4, set(), set()),
-               (8, {"walker_close"}, {"walker_gone"}),
-               (6, set(), set()))
-    assert fired(rec, "nav:yield_walker")
-    assert max(f.count("nav:yield_walker") for _, f in rec) == 1
 
 
 def test_a_stop_cancels_nav_and_frees_the_controls():
@@ -238,3 +135,22 @@ def test_a_mover_blocked_with_no_one_to_name_does_not_spin():
     rec = play((6, set(), set()), (4, {"blocked(here)"} | HELD, FREE), (2, set(), set()))
     assert max(len(f) for _, f in rec) < 10
     assert fired(rec, "nav:to_blocked_still") == [6]
+
+
+def test_wc_never_holds_the_controls_and_its_hand_over_leaves_them_to_the_others():
+    """The leg ends while nav yields and the responder brakes: wc says it once, needs no ticket for it, and the others go on as they were."""
+    rec = play((6, set(), set()),
+               (6, {"walker_close"}, {"walker_gone"}),
+               (6, {"walker_close", "leg_end(crossing)"} | BRAKE, {"walker_gone", "resp_lon(none)"}),
+               (6, {"leg_end(crossing)"}, set()))
+    assert fired(rec, "wc:hand_over") == [12]
+    assert holders(rec)[:3] == ["planner", "nav", "responder"] and "wc" not in holders(rec)
+
+
+def test_a_person_driving_takes_everybody_off_the_controls():
+    """The motion side's readings then name no one to respond to and give no beat: what holds gives back, and nothing is commanded."""
+    out = {"person_drives", "no_start(person)"}
+    beat = {"now", "below_target", "at_target", "above_target", "may_start"}
+    rec = play((6, set(), set()), (6, {"walker_close"}, {"walker_gone"}), (10, out, beat))
+    assert fired(rec, "wc:taken_over") == [12]
+    assert not [f for _, f in rec[14:] if f]

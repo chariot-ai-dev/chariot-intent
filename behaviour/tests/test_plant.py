@@ -31,7 +31,7 @@ def test_the_line_is_the_global_path_inside_the_allowed_cells_and_the_route_othe
         route = ["c0_0", "c-1_0", "c-2_0", "c-3_0"]
         inside = lambda x, y: x > -2.0                         # noqa: E731  (a gate at x -2)
         cells = w.m._line(route, route[:3], inside)
-        assert cells == [(0.5, 0.5), (-0.5, 0.5), (-1.5, 0.5)] and w.m.gpath is None
+        assert cells == [(1.5, 0.5), (0.5, 0.5), (-0.5, 0.5), (-1.5, 0.5)]        # from a cell back and w.m.gpath is None
         b.way = [(-0.05 * i, 0.3) for i in range(60)]
         line = w.m._line(route, route[:3], inside)
         assert line[0] == (-0.0, 0.3) and all(x > -2.0 for x, _ in line) and line[-1][0] < -1.5 and w.m.gpath

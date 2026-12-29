@@ -1,4 +1,4 @@
-scene S1 net=street dt=0.5 ticks=40 cell=1.0 seg=5.0 min_walk=11.0
+scene S1 net=street dt=0.5 ticks=40 cell=1.0 seg=5.0
 I cell_zone(c40_0,sw_s) 1
 I cell_zone(c40_1,sw_s) 1
 I cell_zone(c40_10,sw_n) 1
@@ -571,7 +571,7 @@ I cell_zone(c83_6,road) 1
 I cell_zone(c83_7,road) 1
 I cell_zone(c83_8,road) 1
 I cell_zone(c83_9,road) 1
-I chair_start(c61_2) 1
+I chair_start(c61_1) 1
 I crosses(xw,e_0_12) 1
 I crosses(xw,w_0_11) 1
 I curb(road,sw_n) 1

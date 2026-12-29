@@ -79,17 +79,16 @@ def test_no_line_no_plan():
 
 
 # ── over the semantic world, with no image ──
-def go_always(v, ticks=None, wall=False):
+def go_always(v, ticks=None):
     pytest.importorskip("semantic_world.occupancy")
     from world import base, motion
     from world.reader import read
     sc = read(ROOT / "scenes" / v[:2] / ("%s.atoms" % v))
     with tempfile.TemporaryDirectory() as wd:
-        w = motion.Motion(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt), wall=wall)
+        w = motion.Motion(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt))
         goal = [("reach", "d0")]
         for _ in range(ticks or sc.header["ticks"]):
             w.read()
-            w.committed = True                      # no behaviour above: the gate stands open
             w.tick(goal + [("go", None)])
             goal = []
     return w
@@ -107,13 +106,6 @@ def test_s3_it_says_it_gives_way_and_keeps_moving():
     w = go_always("S3", 30)
     assert any(f.startswith("gives_way(") for t in w.log for f in t["facts"])
     assert not [t["tick"] for t in w.log[3:] if not t["moved"]]
-
-
-def test_the_rss_set_as_a_wall_stops_the_chair_longer_and_is_no_safer_on_s2():
-    from world import cards
-    floor, wall = (cards.motion_cards(go_always("S2", 44, wall=x).log) for x in (False, True))
-    assert wall["time_to_goal"] > floor["time_to_goal"] + 10
-    assert wall["min_distance"] <= floor["min_distance"]
 
 
 def test_a_command_past_the_dead_man_holds():
@@ -146,13 +138,13 @@ def test_a_replay_catches_a_changed_plan():
     assert replay.replay("S4", log) == [(6, "plan")]
 
 
-@pytest.mark.parametrize("v,to_goal", [("S4", 136)])
+@pytest.mark.parametrize("v,to_goal", [("S4", 133)])
 def test_the_cards_of_a_planned_run(v, to_goal):
     c = json.loads((ROOT / "scenes" / v[:2] / "golden" / "planned" / ("%s.cards.json" % v)).read_text())["motion"]
     assert c["collisions"] == 0 and c["freezes"] == [] and c["floor_stops"] == 0 and c["time_to_goal"] == to_goal
 
 
-def test_s2_planned_waits_for_the_walker_as_the_cell_mover_does():
+def test_s2_planned_hands_over_at_the_crossing_as_the_cell_mover_does():
     c = json.loads((ROOT / "scenes" / "S2" / "golden" / "planned" / "S2.cards.json").read_text())
     assert c["motion"]["collisions"] == 0 and c["motion"]["freezes"] == []
     assert all(x["ok"] is True for x in c["cards"])
@@ -162,7 +154,7 @@ def test_s2_planned_waits_for_the_walker_as_the_cell_mover_does():
 needs_image = pytest.mark.skipif(not os.environ.get("WC_ROAD_DOMAINS"), reason="no WC_ROAD_DOMAINS")
 # The scenes' bounds that are the cell mover's, instant to 1.2 m/s, and how they fare on a chair that accelerates (MOTION §5).
 @needs_image
-@pytest.mark.parametrize("v", ["S1", "S3", "S5", "S6a", "S6b", "S7", "S8"])
+@pytest.mark.parametrize("v", ["S1", "S3", "S5", "S6a", "S6b", "S6c", "S7", "S8"])
 def test_the_scenes_cards_hold_under_the_planner(v):
     pytest.importorskip("metis_agent.service")
     from world import cards, live, record
@@ -272,7 +264,7 @@ def test_a_stay_in_the_fold_holds_the_chair_from_starting():
     assert "stay" not in whost.fold_row({"resp_lon": "none", "dangerous": False})
     m = wmotion.Motion.__new__(wmotion.Motion)
     m.r = {"fold": row}
-    m.goal, m.route, m.committed = "b", ["a"], False
+    m.goal, m.route, m.person, m._over = "b", ["a"], False, lambda: None
     m.m = type("M", (), {"cell": lambda self: "a"})()
     assert m._restrict("drive") == ("wait", "restrictor", "stay")
     rule = next(iter(wmotion.GO))

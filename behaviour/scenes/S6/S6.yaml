@@ -1,5 +1,5 @@
 scene: S6
-title: the person vetoes
+title: the person stops the chair, or drives it
 exercises: "`veto` over the transport (DESIGN §12.4: the person is the world side); the director's revoke; split trace = unsplit trace"
 net: street
 dt: 0.5
@@ -11,30 +11,57 @@ actors: []
 expect:
   cards: [revoke, split]
   split: {trace_equal: true, plan: chair, why: "the runtime and agent processes over sockets replay the unsplit trace"}
-# two runs of one street: a. unsignalled, the veto before the chair commits to the lane; b. signalled, the veto
-# after it has committed (mid-crossing)
+# three runs of one street: a. the veto on the way, on the sidewalk; b. the veto after the hand-over at a crossing that shows walk;
+# c. the whole way over a road (DESIGN §18): the leg ends, a person drives, the rules are silent, a new start on the other side
 variants:
   a:
-    title: the person vetoes before the commit (unsignalled)
+    title: the person says stop on the way
     person:
       - {t: 0, atom: "goal_reach(c61_11)"}
-      - {t: 2, atom: "consent(cross)"}
       - {t: 6, atom: "veto(reach)"}       # the chair is still on sw_s, about 3 m from the ramp
     expect:
       cards: [revoke, split]
       revoke: {veto_tick: 6, latency_ticks: {max: 2, rho: 2}, then: "the chair stops on sw_s, never enters xw"}
       split: {trace_equal: true}
   b:
-    title: the person vetoes after the commit (signalled)
-    chair: {at: [61.5, 2.5], width: 0.7, length: 1.1, speed: 1.2}
-    params:
-      min_walk: 15.0                     # s: the walk's own length here, what a commit can count on
+    title: the person says stop after the hand-over
+    chair: {at: [61.5, 1.5], width: 0.7, length: 1.1, speed: 1.2}
     signals:
       xw: [[0, walk], [30, dont_walk]]
     person:
       - {t: 0, atom: "goal_reach(c61_11)"}
-      - {t: 8, atom: "veto(reach)"}       # the chair is mid-crossing
+      - {t: 8, atom: "veto(reach)"}       # the chair has handed over at the kerb
     expect:
-      cards: [revoke, split]
-      revoke: {veto_tick: 8, latency_ticks: {max: 2, rho: 2}, then: "the chair clears the lane to sw_n and stops there (§3.2: never stops mid-lane unless the responder stops it)"}
+      cards: [leg, revoke, split]
+      leg: {ends: crossing, zone: sw_s, by_tick: 6}
+      revoke: {veto_tick: 8, latency_ticks: {max: 2, rho: 2}, then: "the chair stands on sw_s and stays there"}
       split: {trace_equal: true}
+  c:
+    title: a person drives across, and starts the chair again
+    ticks: 70
+    chair: {at: [61.5, 1.5], width: 0.7, length: 1.1, speed: 1.2}
+    signals:
+      xw: [[0, dont_walk], [8, walk], [40, dont_walk]]
+    person:
+      - {t: 0, atom: "goal_reach(c75_11)"}
+      - {t: 34, atom: start}
+    drives:                                  # the person has the chair: the vehicle controller says so
+      - {from: 10, until: 32, path: [[61.5, 11.5]], v: 1.0}
+    actors:
+      # comes into view when the chair is in its lane, and stops for the light: the pinned world model asks a brake of the chair here
+      - id: car1
+        kind: car
+        vclass: passenger
+        lane: e_0
+        s: 2.0
+        script:
+          - {t: 0, v: 0.0, intent: yield}
+          - {t: 13, v: 11.0}
+          - {t: 19, v: 5.0}
+          - {t: 23, v: 0.0}
+    expect:
+      cards: [rss, leg, person, reached]
+      rss: {violations: 0, collisions: 0}
+      leg: {ends: crossing, zone: sw_s, by_tick: 6}
+      person: {ticks: [10, 31], commands: 0, over: xw, why: "no brake, no word from the rules, though the model sees a dangerous car"}
+      reached: {cell: c75_11, by_tick: 66, why: "started again at tick 34, on sw_n"}

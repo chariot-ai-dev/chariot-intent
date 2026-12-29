@@ -8,7 +8,7 @@ What the passenger wants and what the chair does about it: the behaviour rules, 
 | Governing docs | [CH-DES-007-phone-and-nina](https://github.com/chariot-ai-dev/chariot-docs/blob/main/design/CH-DES-007-phone-and-nina.md), [ADR-001-personal-phone-and-nina](https://github.com/chariot-ai-dev/chariot-docs/blob/main/adr/ADR-001-personal-phone-and-nina.md) |
 | Layout decision | [ADR-005](https://github.com/chariot-ai-dev/chariot-docs/blob/main/adr/ADR-005-repository-layout-and-locks.md), [CH-ARC-002](https://github.com/chariot-ai-dev/chariot-docs/blob/main/architecture/CH-ARC-002-platform-and-repositories.md) |
 | Prototype provenance | metis-wheelchair (Metis and Nina stay external) |
-| Status | The behaviour rules, migrated from the prototype ([MIGRATION.md](MIGRATION.md)), behaviour unchanged. Tested on nine small drawn sidewalk scenes only. The service, the adapter to the chair's stack and the plugin do not exist yet. |
+| Status | The behaviour rules, migrated from the prototype ([MIGRATION.md](MIGRATION.md)); since then the chair, driving itself, enters no road ([the rule](behaviour/README.md#roads-the-rule-in-plain-words)). Tested on nine small drawn sidewalk scenes only. The service, the adapter to the chair's stack and the plugin do not exist yet. |
 
 ## Layout
 

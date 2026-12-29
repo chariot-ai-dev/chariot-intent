@@ -1,0 +1,98 @@
+{
+ "adapter": "metis-worlds@005ef6198b2f",
+ "cards": [
+  {
+   "actual": {
+    "collisions": [],
+    "responses": {
+     "resp_lon:brake_min": [
+      14,
+      18,
+      5
+     ]
+    },
+    "situations": [
+     "not_relevant",
+     "xing_ego_prio"
+    ],
+    "violations": []
+   },
+   "card": "rss",
+   "expect": {
+    "collisions": 0,
+    "violations": 0
+   },
+   "ok": true,
+   "owner": "adapter"
+  },
+  {
+   "actual": {
+    "at": [
+     61.5,
+     2.1
+    ],
+    "moved_after": [],
+    "on_road": [],
+    "tick": 4,
+    "why": "crossing",
+    "zone": "sw_s"
+   },
+   "card": "leg",
+   "expect": {
+    "by_tick": 6,
+    "ends": "crossing",
+    "zone": "sw_s"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "commands": [],
+    "danger_seen": [
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "over": [
+     "xw"
+    ],
+    "responder_holds": [],
+    "ticks": [
+     10,
+     31
+    ]
+   },
+   "card": "person",
+   "expect": {
+    "commands": 0,
+    "over": "xw",
+    "ticks": [
+     10,
+     31
+    ],
+    "why": "no brake, no word from the rules, though the model sees a dangerous car"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "tick": 59
+   },
+   "card": "reached",
+   "expect": {
+    "by_tick": 66,
+    "cell": "c75_11",
+    "why": "started again at tick 34, on sw_n"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  }
+ ],
+ "driver": "wc-member",
+ "image": "602081af516e",
+ "scene": "S6c"
+}

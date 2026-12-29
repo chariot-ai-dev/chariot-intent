@@ -1,4 +1,0 @@
-case: "a crossing ahead with the way held: wc does not ask, so nav's wait and its detour go on"
-boundaries:
-  - world: [short_of_edge, zone_kind(ahead, crossing), way_held, walker_top(low), cyclists_clear, now]
-    expect: {status: idle, fired: []}

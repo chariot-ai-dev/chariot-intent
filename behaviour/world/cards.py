@@ -17,8 +17,7 @@ import math
 from .reader import parse
 
 TOL = 2
-OWNER = {"rss": "adapter", "belief": "adapter", "lane_only_in": "stand-in", "cross_time": "stand-in",
-         "reached": "stand-in", "wait": "stand-in", "consent": "stand-in", "refusal": "stand-in", "route": "stand-in",
+OWNER = {"rss": "adapter", "belief": "adapter", "leg": "wc-member", "person": "wc-member", "reached": "stand-in", "refusal": "stand-in",
          "tickets": "wc-member", "speed": "wc-member", "path": "wc-member", "revoke": "wc-split", "split": "wc-split"}
 # a card whose bound another member decides in a scene (the reason, in the card)
 SCENE_OWNER = {("S4", "reached"): ("wc-member", "the detour over path_b is the planner's goal (DESIGN §3.3); the "
@@ -163,6 +162,53 @@ def _path(bounds, ticks):
     return {"zones": zs, "end": ticks[-1]["chair"]["cell"], "past_never": beyond}, zs[-len(want):] == want and not beyond
 
 
+def on_road(sc, ticks):
+    """[(tick, zone)] with the chair's body on a zone that is not for walking: from the net's rectangles, not the rules' own ground."""
+    roads = [z for z in sc.net["zones"] if z["kind"] not in ("sidewalk", "path", "plaza")]
+    out = []
+    for t in ticks:
+        c = t["chair"]
+        me = _corners(c["x"], c["y"], c["heading"], sc.chair["length"] - 1e-6, sc.chair["width"] - 1e-6)
+        for z in roads:
+            x0, y0, x1, y1 = z["rect"]
+            if _overlap(me, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]):
+                out.append([t["tick"], z["id"]])
+                break
+    return out
+
+
+def driven(sc, ticks):
+    """The ticks a person drives."""
+    return [t["tick"] for t in ticks if "person_drives" in sc.ticks[t["tick"]]]
+
+
+def _leg(sc, bounds, ticks):
+    """The self-driving ends before a road: the reason said once, at a standstill, and nothing moves the chair until a person does."""
+    end = next(((t["tick"], w[1]) for t in ticks for w in t["said"] if w[0] == "hand_over"), (None, None))
+    by_person = driven(sc, ticks)
+    asked = [k for k in range(len(ticks)) if "start" in sc.ticks[k]]
+    until = min(by_person + asked + [len(ticks)])
+    after = [t["tick"] for t in ticks if end[0] is not None and end[0] <= t["tick"] < until and t["moved"]]
+    road = [k for k, _ in on_road(sc, ticks) if k not in by_person and k - 1 not in by_person]
+    c = ticks[end[0]]["chair"] if end[0] is not None else None
+    actual = {"tick": end[0], "why": end[1], "at": c and [c["x"], c["y"]], "zone": c and c["zone"], "moved_after": after, "on_road": road}
+    return actual, end[0] is not None and end[0] <= bounds["by_tick"] and end[1] == bounds["ends"] and c["zone"] == bounds["zone"] \
+        and not after and not road
+
+
+def _person(sc, bounds, ticks):
+    """While a person drives the rules command nothing and hold nothing, and the chair goes where the person drives it."""
+    mine = driven(sc, ticks)
+    row = [t for t in ticks if t["tick"] in mine]
+    said = [t["tick"] for t in row if t["rule"] or t["by"]]
+    seen = [t["tick"] for t in row if t["fold"]["dangerous"]]
+    held = [t["tick"] for t in row if t["holder"] == "responder"]
+    actual = {"ticks": [mine[0], mine[-1]] if mine else None, "commands": said, "responder_holds": held, "danger_seen": seen,
+              "over": sorted({z for k, z in on_road(sc, row)})}
+    return actual, actual["ticks"] == bounds["ticks"] and len(said) == bounds["commands"] and not held and actual["over"] == [bounds["over"]] \
+        and bool(seen)
+
+
 def evaluate(sc, expect, ticks, driver="stand-in"):
     kind = {z: k for z, k in sc.of("zone_kind")}
     out = []
@@ -208,35 +254,20 @@ def evaluate(sc, expect, ticks, driver="stand-in"):
                 ok = ok and not bad
                 res.append({"ticks": [a, b], "level": band["level"], "off": bad})
             card(name, bounds, {"levels": "".join(x[0] for x in got), "bands": res}, ok)
-        elif name in ("cross_time", "reached"):
-            cell = bounds.get("reached") or bounds.get("cell")
+        elif name == "reached":
+            cell = bounds["cell"]
             k = first(ticks, lambda t: t["chair"]["cell"] == cell)
             card(name, bounds, {"tick": k}, k is not None and k <= bounds["by_tick"])
-        elif name == "lane_only_in":
-            inlane = [t["tick"] for t in ticks if kind.get(t["chair"]["zone"]) == "lane"]
-            card(name, bounds, {"ticks_in_a_lane_zone": inlane, "crossing_zones": sorted(
-                {t["chair"]["zone"] for t in ticks if kind.get(t["chair"]["zone"]) == "crossing"})}, not inlane)
-        elif name == "wait":
-            k = first(ticks, lambda t: t["chair"]["zone"] != bounds["zone"])
-            card(name, bounds, {"left_at": k}, k is None or k > bounds["until_after_tick"] - TOL)
-        elif name == "consent":
-            ct = first(ticks, lambda t: "consent(cross)" in sc.ticks[t["tick"]])
-            entry = first(ticks, lambda t: kind.get(t["chair"]["zone"]) == "crossing")
-            card(name, bounds, {"consent": ct, "entry": entry},
-                 ct == bounds["tick"] and (not bounds.get("before_entry") or entry is None or entry > ct))
+        elif name == "leg" and wc:
+            card(name, bounds, *_leg(sc, bounds, ticks))
+        elif name == "person" and wc:
+            card(name, bounds, *_person(sc, bounds, ticks))
         elif name == "refusal":
             ref = [dict(r, tick=t["tick"]) for t in ticks for r in t["refused"]]
             hit = [r for r in ref if r["tick"] == bounds["tick"] and r["command"] == bounds["command"]]
             entered = [t["tick"] for t in ticks if t["chair"]["zone"] == (hit[0]["zone"] if hit else None)]
             ok = bool(hit) and hit[0]["refused"] and hit[0]["reading"] == bounds["reading"] and not entered
             card(name, bounds, {"refusals": ref, "entered_its_zone": entered}, ok)
-        elif name == "route":
-            zs = zones(ticks)
-            links = []
-            for a, b in zip(zs, zs[1:]):
-                links += [p for p in ("ramp", "curb", "join") for (x, y) in sc.of(p) if (x, y) == (a, b)]
-            card(name, bounds, {"zones": zs, "links": links},
-                 zs == bounds["zones"] and links == bounds.get("links", links))
         elif name == "revoke":
             veto = first(ticks, lambda t: any(parse(a)[0] == "veto" for a in sc.ticks[t["tick"]]))
             if wc:
@@ -249,10 +280,7 @@ def evaluate(sc, expect, ticks, driver="stand-in"):
                       "entered_crossing": entered, "standin_latency": None if stop is None or veto is None
                       else stop - veto, "director_revoke": "wc-split"}
             ok = veto == bounds["veto_tick"] and stop is not None
-            if entered is None or entered > veto:      # S6a: before the commit, it stops outside
-                ok = ok and (entered is None) and kind.get(last["zone"]) == "sidewalk"
-            else:                                      # S6b: after the commit, it clears to the far sidewalk
-                ok = ok and kind.get(last["zone"]) == "sidewalk" and last["zone"] != ticks[0]["chair"]["zone"]
+            ok = ok and entered is None and last["zone"] == ticks[0]["chair"]["zone"]
             if wc:
                 actual["chair_stop"] = actual.pop("standin_stop")
                 actual["chair_latency"] = actual.pop("standin_latency")

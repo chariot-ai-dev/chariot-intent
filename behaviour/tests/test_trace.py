@@ -93,7 +93,7 @@ def test_a_surprise_from_a_trace_fails_in_the_packages_harness_until_it_holds(tm
 
 def test_blame_finds_a_director_take_on_a_real_trace(tmp_path):
     """The planner lost the controls by a revoke the agent carried: whose it is, on the baseline, before any candidate."""
-    _, img, _ = live.play(ROOT / "scenes" / "S1" / "S1.atoms", trace=tmp_path / "t")
+    _, img, _ = live.play(ROOT / "scenes" / "S3" / "S3.atoms", trace=tmp_path / "t")
     rows = [t for s in trace.read(tmp_path / "t") for t in s.ticks]
     k = next(t["k"] for t in rows for i in t["members"].get("planner", {}).get("seq", ()) if any(x.startswith("-tick__grant(planner") for x in i.get("take", ())))
     r = trace.blame(tmp_path / "t", "planner", k, ["tick__grant(planner,controls)"], program(img, "planner"))
@@ -108,15 +108,15 @@ def test_a_candidate_on_the_chair_is_judged_on_a_copy_with_the_image_relinked(tm
     cand = src + """
 stage act {
   %% A second way to the crossing: the same reading, another rule.
-  to_crossing_too [dyn] : idle * $uncommitted * $zone_kind(ahead, crossing) * $way_free -o approach * tick__active(wc) * tick__want(wc, controls).
+  hand_over_too [dyn] : on * $leg_end(C) -o off.
 }
 """
 
     def config(root):
         return live.config(live.built(Path(root) / "domains"))
     r = fired_diff(tmp_path / "t", "wc", cand, ROOT, config)
-    assert r["baseline"] and r["rules"] == ["to_crossing_too"] and r["receipt"]["moved"] == ["wc"]
-    assert r["first_enabled"]["rule"] == "to_crossing_too" and r["first_fired_diff"]["member"] == "wc"
+    assert r["baseline"] and r["rules"] == ["hand_over_too"] and r["receipt"]["moved"] == ["wc"]
+    assert r["first_enabled"]["rule"] == "hand_over_too[C=crossing]" and r["first_fired_diff"]["member"] == "wc"
     assert r["first_fired_diff"]["k"] == r["first_enabled"]["k"]
     assert (ROOT / "domains" / "wc" / "wc.llp").read_text() == src
 

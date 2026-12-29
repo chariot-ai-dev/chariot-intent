@@ -58,7 +58,7 @@ class Remote:
         self.pending = []
         self.counts, self.facts = {}, {}
         self.h = self.m = None
-        self.pose, self.route, self.r, self.zones, self.goal, self.exit, self.detours = {}, [], {}, {}, None, None, []
+        self.pose, self.route, self.r, self.zones, self.goal, self.detours = {}, [], {}, {}, None, []
 
     def over(self):
         return self.k >= self.scene.header["ticks"] - 1
@@ -85,7 +85,7 @@ class Remote:
         self.pending = list(commands)
         if self.over():
             self.carrier.send(self.k + 1, {}, wire(self.pending))
-        return {"command": None, "by": None, "rule": None, "moved": False, "off_crossing": False}
+        return {"command": None, "by": None, "rule": None, "moved": False}
 
     def refusal(self, d):
         return {"to": None, "zone": None, "reading": None}

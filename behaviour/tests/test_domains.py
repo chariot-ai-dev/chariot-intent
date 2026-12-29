@@ -41,7 +41,7 @@ def test_a_road_member_is_road_by_name_with_its_shared_list(member):
     assert not (DOMAINS / ("%s_domain.llp" % member)).exists()
 
 
-@pytest.mark.parametrize("member", ["nav", "wc"])
+@pytest.mark.parametrize("member", ["nav"])                          # wc holds nothing a stop could take
 def test_the_members_cancels_are_as_their_generator_writes_them(member):
     protocol_stub = pytest.importorskip("metis.catalog.protocol_stub")
     text = (DOMAINS / ("%s_domain.llp" % member)).read_text()
@@ -97,28 +97,38 @@ def test_a_members_shared_list_is_what_its_rules_read_and_emit(member):
     assert {a for a, d in shared.items() if d == "out"} == {a for a in atoms if a.startswith("tick__") and a not in ("tick__gen", "tick__release", "tick__grant", "tick__cancel")}
 
 
-def test_people_are_navs_and_the_crossing_is_wcs():
+def test_people_are_navs_and_the_road_is_wcs():
     wc, nav = rules("wc")[0], rules("nav")[0]
     assert not set().union(*wc.values()) & {"group_ahead", "group_in", "blocked", "blocked_by", "walker_close", "walker_gone", "at_ease",
                                             "waited", "path_open", "slowing", "yielding", "holding", "detouring"}
-    assert not set().union(*nav.values()) & {"zone_kind", "zone_signal", "unsignalled", "at_edge", "short_of_edge", "no_crossing_ahead",
-                                             "consent", "pairs_safe", "walker_top", "cyclists_clear", "person_clear", "goal_reach", "veto",
-                                             "asked_go", "approach", "commit", "on_crossing", "uncommitted"}
+    assert not set().union(*nav.values()) & {"leg_end", "may_start", "no_start", "person_drives", "goal_reach", "veto", "asked_go", "on", "off"}
     assert {"to_slow", "to_yield", "to_blocked", "to_blocked_by", "to_blocked_still", "slow", "yield_walker", "wait_group", "detour"} <= set(nav)
-    assert not set(wc) & set(nav) - {"decide", "back", "drop", "again", "cancel", "cancel_none", "released"}
+    assert not set(wc) & set(nav)
+
+
+def test_no_rule_of_the_chairs_takes_it_over_a_road():
+    """wc takes no controls and commits to nothing; only a person's word turns the self-driving on; and no port of the mover opens a road."""
+    wc = rules("wc")[0]
+    text = (DOMAINS / "wc_domain.llp").read_text()
+    assert not {a for atoms in wc.values() for a in atoms if a.startswith("tick__")}
+    on = re.findall(r"^  (\w+) \[dyn\] : (.*?) -o on\.", text, flags=re.M)
+    assert [n for n, _ in on] == ["reach"] and "goal_reach(D)" in on[0][1] and "$may_start" in on[0][1]
+    comp = manifest(DOMAINS / "composition.yaml")
+    assert not {"commit", "consent", "zone_signal", "zone_kind", "unsignalled"} & set(comp["world"]["in"] + comp["world"]["out"])
 
 
 def test_a_world_reading_no_member_reads_is_a_reading_for_the_cards():
     comp = manifest(DOMAINS / "composition.yaml")
     read = set().union(*({a for a, d in manifest(DOMAINS / m / "domain.yaml")["shared"].items() if d == "world-private"} for m in comp["specialists"]))
-    # the mover's: no rule reads them, the record and step 4's cards do (the architect on wc-motion step 3); the stop is the director's
-    assert set(comp["world"]["out"]) - read == {"arrived", "moving", "gives_way", "tick__stop"}
+    # the mover's: no rule reads them, the record and step 4's cards do (the architect on wc-motion step 3); the stop is the director's;
+    # way_held is the other half of way_free, which nav reads
+    assert set(comp["world"]["out"]) - read == {"arrived", "moving", "gives_way", "tick__stop", "way_held"}
 
 
 def test_the_chair_talks_to_the_mover_through_one_function():
     text = (ROOT / "world" / "motion.py").read_text()
     calls = set(re.findall(r"self\.m\.(\w+)\(", text))
-    assert calls <= {"interpret", "advance", "causes", "route", "band", "pose", "cell", "_toward"}, calls   # MOTION §2
+    assert calls <= {"interpret", "advance", "by_person", "room_away", "causes", "route", "band", "pose", "cell", "_toward"}, calls   # MOTION §2
 
 
 def test_the_behaviour_side_reaches_the_motion_side_through_its_one_way_in():
@@ -131,5 +141,5 @@ def test_the_behaviour_side_reaches_the_motion_side_through_its_one_way_in():
 def test_the_plans_motion_list_is_the_worlds_ports_that_cross():
     comp = manifest(DOMAINS / "composition.yaml")
     plan = manifest(DOMAINS / "plans" / "chair.yaml")                    # a port left out never crosses, and no error says so
-    hosted = {"consent", "asked_go", "goal_reach", "veto"}               # the person's: nothing of them crosses (MOTION §7.2)
+    hosted = {"asked_go", "goal_reach", "veto"}               # the person's: nothing of them crosses (MOTION §7.2)
     assert sorted(plan["processes"]["motion"]["world"]) == sorted(comp["world"]["in"] + [p for p in comp["world"]["out"] if p not in hosted])

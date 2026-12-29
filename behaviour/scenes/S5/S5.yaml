@@ -1,22 +1,17 @@
 scene: S5
-title: curb vs ramp
-exercises: the route uses ramps only; a granted `go` into a curb is refused by wc's gate (DESIGN §3.5, spec/15 gating program)
+title: curb and crossing
+exercises: the route leads to the ramp and the leg ends there (DESIGN §18); a granted `go` into a curb is refused by wc's gate (DESIGN §3.5, spec/15 gating program)
 net: street
 dt: 0.5
 ticks: 84                              # the reached bound and a margin: under the planner 70 ended before the goal (wc-motion step 3)
 chair: {at: [44.5, 2.5], width: 0.7, length: 1.1, speed: 1.2}       # on sw_s at the curb, the goal straight across
 person:
   - {t: 0, atom: "goal_reach(c44_11)"}
-  - {t: 1, atom: "consent(cross)"}
 inject:
   # the test harness's fault: a `go` north granted at the curb (the straight line to the goal)
   - {t: 3, command: "go(n)"}
 actors: []
 expect:
-  cards: [refusal, route]
+  cards: [refusal, leg]
   refusal: {tick: 3, command: "go(n)", by: wc, reading: "curb(sw_s,road)", moved: false}
-  route: {zones: [sw_s, xw, sw_n], links: [ramp, ramp], why: "the planner's route over ramps and the crossing only"}
-  lane_only_in: xw
-  reached: {cell: c44_11, by_tick: 73, why: "§16.1: the chair slows on both ramps, 3 ticks over the two cells, with no deadline here; measured 73"}
-  planned:                             # under the local planner (the architect's ruling on wc-motion step 3)
-    reached: {cell: c44_11, by_tick: 76, why: "the planner accelerates and keeps right; §16.1 slows both ramps; measured 75"}
+  leg: {ends: crossing, zone: sw_s, by_tick: 40}

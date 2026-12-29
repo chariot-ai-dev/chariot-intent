@@ -6,18 +6,16 @@ The chair is one image of four members under the generated director (DESIGN §2,
 |---|---|---|
 | `responder/`, `planner/` | road's rules, by name | A thin instance and a manifest here. The rules are `responder_domain.llp` and `planner_domain.llp`, found through `METIS_HOME` = the road FAMILY, metis-catalog `domains/road` at `world/catalog.pin` (road-family, DESIGN amendment 8). The chair's planner includes `planner_domain.llp` alone: the lane change is the car's unit (`change.llp`) and never enters the chair's image. `tests/test_domains.py` holds each manifest's `shared` equal to road's. |
 | `nav/`, `nav_domain.llp` | this repo | The people member (DESIGN amendment 7): free-space motion among people. It decides that the chair slows, yields, waits at a group or asks for a detour, on the road's vocabulary, and holds the controls while it does. Its cases run nav alone. |
-| `wc/`, `wc_domain.llp` | this repo | The chair's own: the person's goal and stop, the curb's gate, the crossing (§13) and the committed action on it. It reads no free-space people atom but `way_free` and `way_held` for the approach and the commit, and `person_clear` / `slow_for` on the crossing. |
+| `wc/`, `wc_domain.llp` | this repo | The chair's own: the person's start and stop, the curb's gate, and the end of the self-driven leg before a road (§18). It holds no controls and reads nothing about people. |
 
 Each member's `shared` lists exactly what its rules read and emit (`tests/test_domains.py`). The mover's `arrived`, `moving` and
 `gives_way` stay world ports that no member reads, as readings for the record and MOTION's cards.
 
-The ticket between them (`tests/test_tickets.py`, the image's director over a script of readings): wc preempts nav. A preempt is a
-revoke, not a cancel: nav keeps its goal and its state with a new ticket, says nothing while wc holds, and goes on when the controls
-come back. A cancel comes only from the person's stop. The responder preempts both, through the closure of the priority list.
+The ticket between them (`tests/test_tickets.py`, the image's director over a script of readings): the responder preempts nav and
+the planner. A preempt is a revoke, not a cancel: nav keeps its goal and its state with a new ticket and goes on when the controls
+come back. A cancel comes only from the person's stop. wc asks for no ticket.
 
-A want is taken back by its member's release (spec/15 amendment 10). If nav asks while wc holds and its reason passes, its release of a grant that is over withdraws its ticket, so when wc is done the controls go on to whoever is next, with no idle ticks (`test_a_reason_that_passes_while_wc_holds_withdraws_navs_ticket`).
-
-`capacity.llp` is road's role vocabulary with the walker roles of §12.3 and wc's zone roles. Each member's
+`capacity.llp` is road's role vocabulary with the walker roles of §12.3 and nav's zone roles. Each member's
 `chair_host.py` names its package to the shared host, `world/mixed_host.py`.
 
 ```

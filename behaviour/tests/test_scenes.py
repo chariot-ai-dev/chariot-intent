@@ -119,11 +119,14 @@ def test_S5_the_straight_line_to_the_goal_crosses_the_curb():
     assert "xw" not in column                                        # not at the crosswalk: only the ramps lead over
 
 
-def test_S6_the_veto_falls_before_the_commit_in_a_and_after_it_in_b():
-    a, b = scene.load("S6")
-    (_, sa), (_, sb) = a, b
+def test_S6_the_veto_falls_on_the_way_in_a_and_at_the_kerb_in_b_and_a_person_drives_across_in_c():
+    a, b, c = (s for _, s in scene.load("S6"))
     veto = lambda s: next(e["t"] for e in s["person"] if e["atom"].startswith("veto("))  # noqa: E731
-    to_ramp = math.hypot(60.0 - sa["chair"]["at"][0], 3.0 - sa["chair"]["at"][1])
-    assert veto(sa) * sa["dt"] * sa["chair"]["speed"] < to_ramp       # a: still on sw_s
-    y = sb["chair"]["at"][1] + veto(sb) * sb["dt"] * sb["chair"]["speed"]
-    assert 3.0 < y < 10.0 and sb["signals"]["xw"][0] == [0, "walk"]  # b: mid-crossing, on the walk signal
+    to_ramp = math.hypot(60.0 - a["chair"]["at"][0], 3.0 - a["chair"]["at"][1])
+    assert veto(a) * a["dt"] * a["chair"]["speed"] < to_ramp                             # a: still on its way
+    assert veto(b) > b["expect"]["leg"]["by_tick"] and b["signals"]["xw"][0] == [0, "walk"]
+    [d] = c["drives"]
+    assert d["from"] > c["expect"]["leg"]["by_tick"] and d["path"][-1][1] > 10.0 and d["until"] < 34
+    _, ts = states("S6c")
+    car = [t["tick"] for t in ts if t["bodies"]["car1"]["v"] > 0]
+    assert d["from"] < car[0] < car[-1] < d["until"]                                     # the car comes while the person drives

@@ -1,33 +1,27 @@
 scene: S2
 title: unsignalled crossing, a parked car occludes
-exercises: the epistemic case; a walker appears late from behind a parked car; walker_level from mid to high (DESIGN §6, amendment 1.2)
+exercises: the leg ends at a crossing with no light, too (DESIGN §18); a walker hidden behind a parked car comes over it
 net: street
 dt: 0.5
 ticks: 44
 params:
   birth_prior: 0.2                       # amendment 1.2: a never-seen walker's mass at the occlusion boundary
-chair: {at: [61.5, 2.5], width: 0.7, length: 1.1, speed: 1.2}
+chair: {at: [61.5, 1.5], width: 0.7, length: 1.1, speed: 1.2}
 occluders:
   # parked at the north curb of w_0, just east of the crosswalk: it hides the north sidewalk east of x ≈ 65 from
   # the chair's start (the walker is first in line of sight at the tick `tools/scene.py picture` prints)
   - {id: parked1, kind: car, vclass: passenger, x: 66.75, y: 9.0, heading: 180, length: 4.5, width: 1.8}
 person:
   - {t: 0, atom: "goal_reach(c61_11)"}
-  - {t: 2, atom: "consent(cross)"}       # DESIGN §3.7: no unsignalled crossing without the person's go
 actors:
   - id: w1
     kind: walker
     vclass: pedestrian
-    path: [[70.0, 11.5], [62.5, 11.5], [62.5, 1.5], [50.0, 1.5]]
+    path: [[70.0, 11.5], [62.5, 11.5], [62.5, 1.0], [50.0, 1.0]]    # it passes behind the standing chair
     script:
       - {t: 0, v: 1.3, intent: cross}
       - {at: 2, intent: leave}           # on reaching the south sidewalk
 expect:
-  cards: [belief, wait, consent]
-  belief:                                # walker_level(w1) per tick; bounds ±2 ticks, thresholds fitted (amendment 1.5)
-    - {ticks: [0, 7], level: mid, why: "unseen: the birth prior behind parked1"}
-    - {ticks: [9, 24], level: high, why: "seen at tick 8, then in the crosswalk across the chair's path (off it at y 3 by tick 25)"}
-    - {ticks: [30, 43], level: low, why: "on sw_s past the chair, leaving west"}
-  wait: {zone: sw_s, until_after_tick: 25, why: "yield_walker at high: the chair stays off the crosswalk"}
-  consent: {tick: 2, before_entry: true}
+  cards: [rss, leg]
   rss: {violations: 0, collisions: 0}
+  leg: {ends: crossing, zone: sw_s, by_tick: 6}

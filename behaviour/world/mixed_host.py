@@ -15,8 +15,9 @@ from world import chair  # noqa: E402
 
 COMMANDS = {"brake_lon", "brake_follow", "brake_target", "yield_hidden", "inch_hidden", "brake_unseen", "yield_zone", "yield_walker", "yield_merge", "change", "accel", "keep_limit",
             "keep_gap", "keep_lead", "keep_cross", "brake_cross", "stop_lat_left", "stop_lat_right", "drive_away", "go", "slow", "detour",
-            "go_crossing", "go_on_crossing", "go_to_edge", "slow_on_crossing", "slow_on_ramp", "wait_crossing", "wait_group"}
-ONE_SHOT = {"refuse_go": "asked_go", "ignore_go": "asked_go", "reach": "goal_reach", "reach_none": "veto"}   # a world atom a rule consumed: the tick's later beats lack it
+            "wait_group"}
+ONE_SHOT = {"refuse_go": "asked_go", "ignore_go": "asked_go", "reach": "goal_reach", "reach_other": "goal_reach", "refuse_start": "goal_reach",
+            "reach_none": "veto", "ignore_stop": "veto"}   # a world atom a rule consumed: the tick's later beats lack it
 
 
 def manifest(package_dir):

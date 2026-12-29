@@ -241,6 +241,8 @@ under a Go/Rust runtime later (spec/17 §10). Both consistent.
 
 ## 13. Amendment 3 — crossing entry (the user's ruling, 2026-10-30, after wc-world step 2 finding 4)
 
+**Superseded by §18:** driving itself the chair enters no crossing. §16.1 and the commit of §16's amendment 7 went with it.
+
 A crossing commit is a different act from driving on a sidewalk, and its entry rule is stricter than §3
 item 3:
 
@@ -364,3 +366,19 @@ As built (wc-nav step 1):
 ## 17. Amendment 8 — the chair derives from the road FAMILY (road-family; metis-lang spec/18; the user, 2026-11-01)
 
 The platform-neutral road semantics live in metis-catalog `domains/road` (the family: roles, the proper response, the planner's safety and progress stages, the protocol types), pinned at `world/catalog.pin` and found through `METIS_HOME`. The chair DERIVES from it, by spec/18's mechanisms and no other: (1) the family's units by name, nothing copied; (2) its own members as packs over the family's vocabulary (nav, wc); (3) the lane change left out by UNIT CHOICE (the chair's planner includes `planner_domain.llp`, never `change.llp`: the sidewalk has no lanes to change), never by hiding a stage and never by override, which the user rejected; (4) its prices in the projection's parameters (`libs/semantic-world`, the mixed host: the chair's margins, speeds and responses) and the rules' weights, never in a rule. A family rule the chair cannot live with is a family bug or a missing port, fixed in the family under the family's, the road world's and this repo's goldens (the two-consumer gate, trace-replay). The image hash moves with the family's pin: a bump re-links the composition and replays S1–S8 and the motion logs on the image (CI); the recorded cards must not change.
+
+## 18. Amendment 9 — no road without a person (the owner, 2026-12-29)
+
+The owner: a crossing, with or without a light, is not the chair's to handle. It stops, and the passenger or a remote helper takes it over the road.
+
+- **The leg.** The route is cut at its last place for walking (`Motion._leg`). That is the end of what the chair drives itself, for the planner,
+  the projection on the crosswalk, the people's band and the zone roles alike, so no pair with a car in the road brakes a chair that
+  will not go there. At the end, standing, the motion side reads out `leg_end(why)`, and wc fires `hand_over`.
+- **On and off.** wc holds one token, `on` or `off`. Only `goal_reach`, a person's word, with `may_start` turns it on. The person's stop, a
+  person driving (`person_drives`) and `leg_end` turn it off. wc asks for no controls: `reach` and `hand_over` go past the ticket.
+- **What went out:** the commits, the approach and the edge, the ramps' pace, `consent`, `can_clear`, `min_walk` and the signal's readings. The
+  history has them. A crossing keeps its zone, its lanes and its light in the nets: the world model still sees them.
+- **A list of what is allowed.** `world/ground.py` names the ground for walking. The old gate named the crossing, so a zone of kind lane that was
+  linked to a sidewalk (a driveway) was open to it.
+- **Who drives.** While a person does, the motion side reads out nobody to respond to and no beat, so every member gives its ticket back and
+  fires nothing. What the model saw stays in the record.

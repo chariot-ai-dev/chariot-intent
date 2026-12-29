@@ -1,6 +1,0 @@
-case: "the crossing ahead is gone before the commit (the person's stop, a new route): wc gives the controls back from its edge"
-boundaries:
-  - world: [zone_kind(here, sidewalk), way_free, walker_top(low), cyclists_clear, now, zone_kind(ahead, crossing), at_edge, zone_signal(ahead, dont_walk), pairs_safe]
-    expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_crossing]}
-  - world: [zone_kind(here, sidewalk), way_free, walker_top(low), cyclists_clear, now, no_crossing_ahead]
-    expect: {out: [tick__done(wc), tick__released(wc, controls, g0)], status: success, fired: [approach_off, released]}

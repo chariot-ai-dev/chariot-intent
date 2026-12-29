@@ -23,8 +23,8 @@ The atoms (truth, for the adapter to read and to sense through; never a reading 
            kind(A,K)  vclass(A,V)  group(G)  member(A,G)  chair_start(C) (where the chair is at tick 0: from
            there it moves by the domains' commands, step 2's adapter, so no chair atom is scripted)
   per tick actor_at(A,C)  actor_on(A,G)
-           truth_intent(A,I)  signal(Z,S)  the person's atoms (goal_reach(X) holds from its tick; consent(K) and
-           veto(K) for one tick)  inject_command(CMD,ARG) (the harness's fault, one tick)
+           truth_intent(A,I)  signal(Z,S)  the person's atoms (goal_reach(X) holds from its tick; start and
+           veto(K) for one tick)  person_drives  inject_command(CMD,ARG) (the harness's fault, one tick)
 
     python tools/scene.py check              every scene parses and is consistent
     python tools/scene.py render [S ...]     write the renders (all scenes without arguments)
@@ -47,7 +47,7 @@ KINDS = {"sidewalk", "crossing", "lane", "path", "plaza"}
 LINKS = {"curb", "ramp", "join"}
 ACTORS = {"walker", "cyclist", "car"}
 VCLASS = {"pedestrian", "bicycle", "passenger", "truck"}
-PERSON = re.compile(r"(goal_reach\([a-z0-9_-]+\)|consent\(cross\)|veto\([a-z_]+\))")
+PERSON = re.compile(r"(goal_reach\([a-z0-9_-]+\)|start|veto\([a-z_]+\))")
 CHAR = {"sidewalk": ".", "crossing": "=", "lane": "-", "path": ":", "plaza": ","}
 
 
@@ -322,8 +322,12 @@ def run(name, s):
             if e["t"] == k:
                 cmd, _, arg = e["command"].partition("(")
                 now.add("inject_command(%s,%s)" % (cmd, arg.rstrip(")")))
-        ticks.append(now)
         states.append({"tick": k, "t": round(k * s["dt"], 3), "bodies": bodies, "signals": sig})
+        for e in s.get("drives") or ():
+            if e["from"] <= k < e["until"]:                # a person has the chair, on this way
+                now.add("person_drives")
+                states[-1]["driven"] = {"path": e["path"], "v": e["v"]}
+        ticks.append(now)
         for a in actors:
             a.advance()
     head = {"scene": name, "net": net["net"], "dt": s["dt"], "ticks": s["ticks"], "cell": c, "seg": net["seg"]}
@@ -517,12 +521,15 @@ def check(name, s):
         raise SceneError("%s: the chair starts off the walkable cells at %s" % (name, cname(*at)))
     for e in s.get("person") or ():
         if not PERSON.fullmatch(e["atom"]):
-            raise SceneError("%s: the person's atom %r (goal_reach(X), consent(cross), veto(K))" % (name, e["atom"]))
+            raise SceneError("%s: the person's atom %r (goal_reach(X), start, veto(K))" % (name, e["atom"]))
         m = re.match(r"goal_reach\((.*)\)", e["atom"])
         if m and m.group(1) not in zones and m.group(1) not in {cname(*k) for k in cz}:
             raise SceneError("%s: goal %s is no zone or cell" % (name, m.group(1)))
         if not 0 <= e["t"] < s["ticks"]:
             raise SceneError("%s: person at tick %d outside 0..%d" % (name, e["t"], s["ticks"] - 1))
+    for e in s.get("drives") or ():
+        if not 0 <= e["from"] < e["until"] <= s["ticks"] or not e["path"] or not 0 < e["v"] <= 2.0:
+            raise SceneError("%s: a person drives from a tick until a later one, on a path, at 0 < v <= 2 m/s: %r" % (name, e))
     ids = set()
     for a in s.get("actors") or ():
         if a["id"] in ids:

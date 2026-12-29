@@ -4,8 +4,6 @@ provenance text "the wheelchair's own rules over roles: the host binds the world
 include "../wc_domain.llp".
 include "../capacity.llp".
 include "../tick_types.llp".
-#init idle 1
-#init uncommitted 1
-#init tick__gen(wc, controls, g0) 1
+#init off 1
 #steps 8
 #seeds 1

@@ -571,7 +571,7 @@ I cell_zone(c83_6,road) 1
 I cell_zone(c83_7,road) 1
 I cell_zone(c83_8,road) 1
 I cell_zone(c83_9,road) 1
-I chair_start(c61_2) 1
+I chair_start(c61_1) 1
 I covers(parked1,w_0_10) 1
 I covers(parked1,w_0_11) 1
 I crosses(xw,e_0_12) 1
@@ -698,11 +698,9 @@ T 1
 .
 T 2
 + actor_at(w1,c68_11) 1
-+ consent(cross) 1
 - actor_at(w1,c69_11) 1
 .
 T 3
-- consent(cross) 1
 .
 T 4
 + actor_at(w1,c67_11) 1
@@ -782,59 +780,59 @@ T 26
 .
 T 27
 + actor_at(w1,c62_1) 1
-+ truth_intent(w1,leave) 1
 - actor_at(w1,c62_2) 1
-- truth_intent(w1,cross) 1
 .
 T 28
++ truth_intent(w1,leave) 1
+- truth_intent(w1,cross) 1
+.
+T 29
 + actor_at(w1,c61_1) 1
 - actor_at(w1,c62_1) 1
 .
-T 29
-.
 T 30
+.
+T 31
 + actor_at(w1,c60_1) 1
 - actor_at(w1,c61_1) 1
 .
-T 31
+T 32
 + actor_at(w1,c59_1) 1
 - actor_at(w1,c60_1) 1
 .
-T 32
-.
 T 33
+.
+T 34
 + actor_at(w1,c58_1) 1
 - actor_at(w1,c59_1) 1
 .
-T 34
+T 35
 + actor_at(w1,c57_1) 1
 - actor_at(w1,c58_1) 1
 .
-T 35
-.
 T 36
+.
+T 37
 + actor_at(w1,c56_1) 1
 - actor_at(w1,c57_1) 1
 .
-T 37
+T 38
 + actor_at(w1,c55_1) 1
 - actor_at(w1,c56_1) 1
 .
-T 38
-.
 T 39
-+ actor_at(w1,c54_1) 1
-- actor_at(w1,c55_1) 1
 .
 T 40
++ actor_at(w1,c54_1) 1
+- actor_at(w1,c55_1) 1
 .
 T 41
 + actor_at(w1,c53_1) 1
 - actor_at(w1,c54_1) 1
 .
 T 42
-+ actor_at(w1,c52_1) 1
-- actor_at(w1,c53_1) 1
 .
 T 43
++ actor_at(w1,c52_1) 1
+- actor_at(w1,c53_1) 1
 .

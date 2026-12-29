@@ -88,10 +88,11 @@ def _point(line, ss, q):
     return b[0], b[1], (b[0] - a[0]) / L, (b[1] - a[1]) / L
 
 
-def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, wall=None, accel=ACCEL):
+def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=ACCEL, fits=None):
     """The best plan from (x, y) at V along LINE, or None when no plan is feasible. ALLOWED(x, y): the cell there may be used; CAP,
-    SPEED: m/s, the command's cap and the chair's; PEOPLE: [Person]; PREFER: the preferred lateral. WALL(tau, x, y, speed index): an
-    extra hard test, for measuring (None here). ACCEL: of the chair's speed, a tick; a base's braking is the plant's (MOTION §7.6)."""
+    SPEED: m/s, the command's cap and the chair's; PEOPLE: [Person]; PREFER: the preferred lateral. ACCEL: of
+    the chair's speed, a tick; a base's braking is the plant's (MOTION §7.6). FITS(x, y, heading): the whole outline may be there
+    (world/ground.py)."""
     if len(line) < 2:
         return None
     levels = [speed * i / LEVELS for i in range(LEVELS + 1)]
@@ -119,6 +120,7 @@ def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, wall=N
                 fit = allowed(px, py) and (not done or (allowed(px - ty * HALF_WIDTH, py + tx * HALF_WIDTH) and
                                                         allowed(px + ty * HALF_WIDTH, py - tx * HALF_WIDTH)))
                 fit = fit and allowed(px + tx * FRONT, py + ty * FRONT)
+                fit = fit and (fits is None or fits(px, py, math.atan2(py - rows[b - 1][1], px - rows[b - 1][0])))
                 if not fit or any(q.seen and q.standing() and math.hypot(q.x - px, q.y - py) < q.radius for q in people):
                     limit = b - 1
         risk = _risk(rows, people, limit)
@@ -134,8 +136,6 @@ def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, wall=N
                         continue
                     px, py = rows[b2]
                     if any(t == tau and math.hypot(c[0] - px, c[1] - py) < r for t, c, r in moving):
-                        continue
-                    if wall is not None and tau <= RHO and not wall(tau, px, py, vj):
                         continue
                     c = cost + W_RISK * risk[tau][b2 // RISK_STEP] + W_TIME * (nb - 1 - b2) * ds + \
                         W_ACCEL * (levels[vj] - levels[vi]) ** 2

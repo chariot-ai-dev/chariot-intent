@@ -1,9 +1,0 @@
-case: "§13, signalled: walk, the pairs safe, but no time to clear it before it ends: wc waits at the edge for the next, because a commit is atomic"
-boundaries:
-  - world: [zone_kind(here, sidewalk), walker_top(low), cyclists_clear, now, zone_kind(ahead, crossing), at_edge, pairs_safe, way_free, zone_signal(ahead, walk)]
-    expect: {out: [tick__active(wc), tick__want(wc, controls)], status: running, fired: [to_crossing]}
-  - grant: [controls]
-    deliver: [tick__grant(wc, controls)]
-    expect: {status: running, fired: [decide, wait_crossing, back, again]}
-  - world: [zone_kind(here, sidewalk), walker_top(low), cyclists_clear, now, zone_kind(ahead, crossing), at_edge, pairs_safe, way_free, zone_signal(ahead, walk), can_clear(ahead)]
-    expect: {out: [tick__committed(wc, controls)], status: running, fired: [commit_signalled, decide, go_crossing, back, again]}

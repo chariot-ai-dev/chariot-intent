@@ -3,24 +3,45 @@
  "cards": [
   {
    "actual": {
-    "chair_latency": 11,
-    "chair_stop": 19,
+    "at": [
+     61.5,
+     2.1
+    ],
+    "moved_after": [],
+    "on_road": [],
+    "tick": 4,
+    "why": "crossing",
+    "zone": "sw_s"
+   },
+   "card": "leg",
+   "expect": {
+    "by_tick": 6,
+    "ends": "crossing",
+    "zone": "sw_s"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "chair_latency": 0,
+    "chair_stop": 8,
     "director_revoke": "wc-split",
-    "entered_crossing": 4,
+    "entered_crossing": null,
     "holders": [
      [
       "planner",
       1,
-      1
+      7
      ],
      [
-      "wc",
-      2,
-      19
+      "planner",
+      9,
+      39
      ]
     ],
-    "stopped_at": "c61_10",
-    "stopped_in": "sw_n",
+    "stopped_at": "c61_2",
+    "stopped_in": "sw_s",
     "veto": 8
    },
    "card": "revoke",
@@ -29,7 +50,7 @@
      "max": 2,
      "rho": 2
     },
-    "then": "the chair clears the lane to sw_n and stops there (\u00a73.2: never stops mid-lane unless the responder stops it)",
+    "then": "the chair stands on sw_s and stays there",
     "veto_tick": 8
    },
    "not_played": "latency to the director's revoke (wc-split)",
@@ -47,6 +68,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "749f6a5392ba",
+ "image": "602081af516e",
  "scene": "S6b"
 }

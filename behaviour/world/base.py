@@ -115,7 +115,7 @@ class PlantBase(FakeBase):
         left = (v0 + self.v) / 2 * self.dt
         if self.track:
             i = 1
-            while i < len(self.track) and math.hypot(self.track[i][0] - self.x, self.track[i][1] - self.y) < 0.05:
+            while i < len(self.track) and (math.hypot(self.track[i][0] - self.x, self.track[i][1] - self.y) < 0.05 or self._passed(self.track[i])):
                 i += 1
             if i < len(self.track):
                 want = math.atan2(self.track[i][1] - self.y, self.track[i][0] - self.x)
@@ -133,9 +133,17 @@ class PlantBase(FakeBase):
                     self.y += dy / d * u
                 left -= u
                 i += 1
-            if left > 1e-9:            # the track has ended under it: a real base stops at its goal
+            if left > 1e-9 and self.goal_v > 0.0:              # the track has ended under it: a real base stops at its goal
                 self.v = 0.0
+            elif left > 1e-9:                                  # told to hold later than that: it slides on straight
+                self.x += left * math.cos(self.heading or 0.0)
+                self.y += left * math.sin(self.heading or 0.0)
         super().settle()
+
+    def _passed(self, p):
+        """Sliding on a hold, it does not turn back to a point of the track behind it."""
+        h = self.heading or 0.0
+        return self.goal_v == 0.0 and (p[0] - self.x) * math.cos(h) + (p[1] - self.y) * math.sin(h) <= 0.0
 
 
 class ReplayBase:

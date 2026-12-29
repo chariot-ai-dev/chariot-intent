@@ -1,6 +1,6 @@
 % capacity — the chair's role vocabulary (wc-member step 2; DESIGN §12 position 3): one per chair, never per
 % scene or net. The first block restates road's capacity (metis-worlds road/domains/capacity.llp), whose bases take their
-% types from the instance, with the three walker roles of §12.3; the second block is the wc member's. The host binds the
+% types from the instance, with the three walker roles of §12.3; the second block is nav's and wc's. The host binds the
 % roles every tick: here (the chair's zone), ahead (the next other zone on its route), goal (where the person asked for).
 catalog chair_capacity 1.
 provenance text "the chair's roles: road's, three walkers, and the zones around the chair; bound by the host each tick" "2026-10-30".
@@ -16,13 +16,10 @@ type prio {ego obj same}.
 type walk {near on}.
 type unst {none continue drive_away brake}.
 type sector {s0 s1 s2 s3 s4 s5 s6 s7}.
-% the wc member's
+% the chair's own members'
 type zrole {here ahead}.
-type zkind {sidewalk crossing lane path plaza}.
-type phase {walk dont_walk}.
-type level {low mid high}.
 type dir {n e s w}.
 type cause {person narrow}.
-type person_act {cross}.
+type end {crossing road unknown over_edge no_room person}.   % why the self-driven leg ends, or does not start
 type veto_kind {reach}.
 type dest {d0 d1 none}.

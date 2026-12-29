@@ -25,13 +25,12 @@ class Chair:
         self.slot = {c: d for d, c in motion.dests(scene).items()}
         self.asked = None                      # the person's goal, as last asked
         self.person = {}                       # this tick's atoms of the person's that are readings
-        self.on_crossing = False
         self.h, self.m = self.world.h, self.world.m
         self.closed = False
-        self.consent = False
         self.vetoed, self.stop_due = None, False
         self.commands = {}                     # member → (rule, ticks it still lasts)
-        self.sequence = []                     # the tick's commands that are not the holder's: the commit, a detour
+        self.sequence = []                     # the tick's commands that are not the holder's: the goal, the hand-over, a detour
+        self.said = []                         # this tick's words to the person: [why, …] of a hand-over or a start refused
         self.fired = []
         self.refused = []
         self.rec = []
@@ -59,30 +58,25 @@ class Chair:
         self.world.read()
         self.facts = dict(self.world.facts)
         self._person_facts()
-        self.fired, self.refused = [], []
+        self.fired, self.refused, self.said = [], [], []
         return True
 
     def _person(self, k):
         self.person = {}
         for a in self.scene.ticks[k]:
             p, args = parse(a)
-            if p == "goal_reach" and self.vetoed is None and args[0] != self.asked:
+            if p == "goal_reach" and self.vetoed is None and args[0] != self.asked:     # asked once: it stands in every later tick
                 self.asked = args[0]
                 self.person["goal_reach(%s)" % self.slot[args[0]]] = 1
+            elif p == "start" and self.asked:              # … and asked again, after a hand-over or a stop
+                self.vetoed = None
+                self.person["goal_reach(%s)" % self.slot[self.asked]] = 1
             elif p == "veto" and self.vetoed is None:
                 self.vetoed, self.stop_due = k, True
                 self.person["veto(%s)" % args[0]] = 1
-            elif p == "consent" and args == ("cross",):
-                self.consent = True
 
     def _person_facts(self):
-        on = "zone_kind(here,crossing)" in self.facts
-        if self.on_crossing and not on:        # off it: the consent was for that crossing
-            self.consent = False
-        self.on_crossing = on
         self.facts.update(self.person)
-        if self.consent:
-            self.facts["consent(cross)"] = 1
         for a in self.scene.ticks[self.k]:
             p, args = parse(a)
             if p == "inject_command" and args[0] == "go":
@@ -93,14 +87,17 @@ class Chair:
         name, _, rest = rule.partition("[")
         self.fired.append([member, rule])
         bound = dict(kv.split("=", 1) for kv in rest.rstrip("]").split(",") if "=" in kv)
-        if name == "reach":
+        if name in ("reach", "reach_other"):
             self.sequence.append(("reach", bound["D"].lower()))
             return
         if name == "reach_none":
             self.sequence.append(("reach", "none"))
             return
-        if name.startswith("commit_"):
-            self.sequence.append(("commit", bound["Z"].lower()))
+        if name == "hand_over":
+            self.sequence.append(("hand_over", bound["C"].lower()))
+        if name in ("hand_over", "refuse_start"):
+            self.said.append([name, bound["C"].lower()])
+            return
         if name == "detour":
             self.sequence.append(("detour", bound.get("Z", "here").lower()))
             return
@@ -118,7 +115,7 @@ class Chair:
     def _holder_command(self):
         """The holder's command and who gave it, in the controls' order."""
         live = {m: c for m, c in self.commands.items() if c[1] > 0}
-        for member in ("responder", "wc", "nav", "planner"):
+        for member in ("responder", "nav", "planner"):
             if member in live:
                 return live[member][0], member
         return None, None
@@ -135,12 +132,10 @@ class Chair:
                 del self.commands[m]
             else:
                 self.commands[m] = (name, life - 1)
-        if v["off_crossing"]:
-            self.consent = False
         self.rec.append({"tick": self.k, "chair": pose, "command": v["command"] or ("go" if v["moved"] else "stop"),
                          "by": v["by"] or (member if v["rule"] else None), "rule": v["rule"] if v["by"] or not v["rule"] else rule,
                          "fired": self.fired, "route": route[:standin.BAND_AHEAD + 1], "goal": w.goal,
-                         "consent": self.consent, "vetoed": self.vetoed, "exit": w.exit, "refused": self.refused,
+                         "vetoed": self.vetoed, "said": self.said, "refused": self.refused,
                          "detours": list(w.detours), "moved": v["moved"], "roles": zones, "holder": self.holder(),
                          "read": sorted(a for a in self.facts if not a.startswith(("type(", "safe_", "resp", "settled"))),
                          **r})

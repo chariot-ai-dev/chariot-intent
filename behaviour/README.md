@@ -1,7 +1,7 @@
 # behaviour
 
-The rules that decide what the chair does next: cross, wait, yield, slow, take the ramp, ask for a detour. They never decide
-how it steers. They are linear logic (`.llp`), compiled by the [Metis](https://github.com/metis-lang-dev/metis-lang) toolchain into one image
+The rules that decide what the chair does next: go on, slow, yield, wait, ask for a detour, and stop before a road and hand over. They
+never decide how it steers. They are linear logic (`.llp`), compiled by the [Metis](https://github.com/metis-lang-dev/metis-lang) toolchain into one image
 of four members under a generated director. Not connected to the chair: nothing in Chariot loads this image yet.
 
 ## How the chair inherits the road rules
@@ -14,11 +14,45 @@ copied here ([DESIGN.md](DESIGN.md) section 17).
 | `responder` | the road's `responder_domain.llp`, included by name | the proper response to vehicles and cyclists (RSS); it preempts everything |
 | `planner` | the road's `planner_domain.llp`, included by name, without `change.llp` (the lane change) | going on along the route |
 | `nav` | `domains/nav_domain.llp`, the chair's | people: slow, yield, wait a bounded time, ask for a detour |
-| `wc` | `domains/wc_domain.llp`, the chair's | the person's goal, the curb, the crossing: when to commit, never to stop on it by itself |
+| `wc` | `domains/wc_domain.llp`, the chair's | the person's start and stop, the curb, the road: when the chair stops driving itself, and why |
 
-- The priority is responder, then wc, then nav, then planner (`domains/composition.yaml`).
+- The priority is responder, then nav, then planner (`domains/composition.yaml`). `wc` never holds the controls: it starts and ends the drive.
 - The commit that is included is `world/catalog.pin`. The chair's own numbers (margins, speeds, thresholds) are in `world/`, never in a rule.
 - A road rule the chair cannot live with is changed in metis-catalog, not overridden here. A new pin changes the image, so every record is played again.
+
+## Roads: the rule in plain words
+
+**When the chair drives itself, it never enters a road.** Not at a crossing, with or without a light, and not when the light shows walk. It
+stops before the kerb, says why, and hands over. A person takes it across: the passenger, or a helper, also from afar. The chair drives
+itself again only when a person starts it again.
+
+**What counts as a road.** Everything that is not known to be ground for walking. A sidewalk, a footpath and a square are; a crossing, a car
+lane, a driveway, a cycle way, and any kind of ground the rules have no name for are not. If the map knows no way to the goal, the chair does
+not set off. No detour around a person leads over a road, and no short move away from a person ends on one.
+
+**Where it stops.** With its whole outline, footrests included, behind the kerb line: 0.3 m or a little more before it, at most 0.5 m.
+Along a road it keeps 0.1 m to the side; behind its centre, where it swings out when it steers away from the road, 0.05 m. On the drawn
+street a wheelchair can still pass behind it, and beside it on the ramp.
+
+**If it finds the road late** (the map or the sensors learn of it when the chair is close), it brakes as hard as it can, stands where it
+comes to a stop, says that part of it is over the edge, and hands over. It does not back up: it cannot see behind itself. It does not go on.
+
+**While a person drives,** the rules are silent. They do not brake, steer, evade or warn, also when a car comes and also in the middle of the
+road. They know who drives from the vehicle controller, which reports whether a person's stick, the radio or a helper has the chair. If the
+person lets go on the road, the chair stands there, and it refuses a start until all of it is on ground for walking.
+
+**Two places hold the rule, each by itself.** The chair's rules (`domains/wc_domain.llp`) end the drive. The motion side (`world/ground.py`,
+`world/motion.py`) lets no path, no turn and no short move take the outline onto a road, whatever the rules say. `tests/test_road.py` tries every
+way onto a road that we know of, also with rules that always say "go".
+
+What the real chair needs before this holds there:
+
+- **A map that knows its roads,** each driveway and cycle way too, or sensors that find a kerb, a ramp and a road surface by themselves. A road
+  drawn as a sidewalk is not found by anything here.
+- **Measured errors** of the map, the position and the braking. The 0.3 m, 0.1 m and 0.05 m are placeholders and must be larger than their
+  sum. In SUMO, a chair with half the braking the rules were told about stops 0.02 m before the road.
+- **The report of who drives,** from the vehicle controller. There is no contract for it yet; in the scenes the script says it.
+- **The voice or the display** that says why it stopped. Here the reason is only in the record (`said`).
 
 ## Run it
 
@@ -49,24 +83,29 @@ record differs in that one line.
 | `world/` | the scenes' host, the idealised mover, the recorder ([README](world/README.md)) |
 | `scenes/` | S1 to S9 as data, their renders and records ([README](scenes/README.md)) |
 | `tests/` | the scenes, the members' rules, the ticket between them, the motion side, the traces |
-| `tools/` | the scene generator, the table below, the plot, the net export, a test endpoint |
+| `tools/` | the scene generator, the table below, the net export, a test endpoint |
 | `DESIGN.md`, `docs/MOTION.md` | the prototype's design, which the code cites by section. They also describe a simulator bridge that is not in this repository |
 
 ## What the scenes show, and what they do not
 
 Evidence:
 
-- The rules make the same decisions as in the prototype, tick by tick, in ten runs of nine scenes, and each scene's bounds hold.
+- Each scene's bounds hold, in eleven runs of nine scenes.
+- Before the rule about roads, the rules made the same decisions as in the prototype, tick by tick. S3, S8 and S9 still do. S4 and S7 do up to the
+  turn at a corner, where one step is now shorter; they reach the same goals. S1, S2, S5 and S6 end at the kerb, because of the rule.
 - Each member's rules pass its own cases, and the road rules come from the pinned commit by name.
 
 Not evidence:
 
-- **The scenes are small and drawn by hand:** sidewalks, a crossing, ramps, a park path and one room on a 1 m grid, with scripted
+- **The scenes are small and drawn by hand:** sidewalks, a street, a park path and one room on a 1 m grid, with scripted
   people, cyclists and cars. The chair is moved by an idealised mover. Perception is the scene's truth with occlusion.
-- **The rules have never run in SUMO, in CARLA or on the chair.** The same road rules in a car's image say nothing about this one.
-- **Known defect at the pinned world model:** a car at 11 m/s (40 km/h) that comes into view, at 60 m, when the chair is already on the
-  crossing makes the chair stop in the car's lane until the car has stopped or passed. If the car runs the light, it can hit the chair. In
-  S1 the car comes before the chair sets off; `tests/test_late_car.py` shows the defect, as tests expected to fail. Later versions of the world model drive on and clear the lane.
+- **The rules have run in SUMO on one drawn street** (chariot-workbench, `sumo/`), never in CARLA and never on the chair. The same road rules in
+  a car's image say nothing about this one.
+- **Known defect at the pinned world model, now without effect:** for a chair on a crossing it asks a brake when a car comes into view late, and
+  the chair would stand in the car's lane. Driving itself the chair is never there, and while a person drives nobody passes the brake on
+  (`tests/test_late_car.py`). It matters again if the rules ever warn or help a person who crosses.
+- **The body may hang up to 0.3 m over the edge of what the map knows** (`DRAWN` in `world/ground.py`): the maps are drawn in 1 m cells. If that
+  edge is a road the map lacks, the chair does not know.
 - **Some numbers are placeholders:** the near band is fitted to S3, and the `slow` pace and the lateral motion are not the chair's.
 - **Not played:** the split between two processes that S6 names (`–` in the table).
 - They are not a safety function. The limits of the vehicle controller and the motion side hold whatever the rules say.
@@ -78,27 +117,23 @@ card, the goal reached, and is not in the table.
 
 <!-- cards: generated by tools/cards_readme.py -->
 
-### S1: signalled crossing, a car running late
+### S1: signalled crossing, a car runs the light
 
-The responder over wc; `signal(xw, walk)` is necessary, not sufficient (DESIGN §3.2).
+The leg ends at a crossing, whatever its light shows (DESIGN §18).
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S1 | rss | 0 violations, 0 collisions | 0, 0; not_relevant, xing_ego_prio, xing_obj_prio; brake_min at 1–12 | pass |
-| S1 | tickets | wc requests by 10, granted after responder; responder at [8, 12]; wc after tick 12 | planner 1–1, responder 2–13, wc 14–28, planner 29–30 | pass |
-| S1 | lane_only_in | in a lane only in xw | xw; no tick in a lane zone | pass |
-| S1 | cross_time | c61_11 by tick 30 | tick 30 | pass |
+| S1 | rss | 0 violations, 0 collisions | 0, 0;  | pass |
+| S1 | leg | hands over on sw_s by tick 6: crossing; then stands, never on a road | tick 4: crossing; at [61.5, 2.1] on sw_s, not moved after, on a road at no tick | pass |
 
 ### S2: unsignalled crossing, a parked car occludes
 
-The epistemic case; a walker appears late from behind a parked car; walker_level from mid to high (DESIGN §6, amendment 1.2).
+The leg ends at a crossing with no light, too (DESIGN §18); a walker hidden behind a parked car comes over it.
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S2 | belief | mid at [0, 7]; high at [9, 24]; low at [30, 43] | low 0–0, mid 1–7, high 8–30, low 31–43 | pass |
-| S2 | wait | on sw_s until tick 25 | left at tick 32 | pass |
-| S2 | consent | at tick 2, before the entry | consent 2, entry 32 | pass |
-| S2 | rss | 0 violations, 0 collisions | 0, 0; unstructured; continue at 21–34 | pass |
+| S2 | rss | 0 violations, 0 collisions | 0, 0; unstructured; continue at 21–33 | pass |
+| S2 | leg | hands over on sw_s by tick 6: crossing; then stands, never on a road | tick 4: crossing; at [61.5, 2.1] on sw_s, not moved after, on a road at no tick | pass |
 
 ### S3: sidewalk, an oncoming cyclist
 
@@ -116,20 +151,18 @@ Group_at on a narrow path; wait vs detour, the detour the planner's goal (DESIGN
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S4 | tickets | planner; wc `wait`; planner after the wait | planner 1–5, nav 6–32, planner 33–33, nav 34–55, planner 56–126 | pass |
+| S4 | tickets | planner; wc `wait`; planner after the wait | planner 1–5, nav 6–32, planner 33–33, nav 34–56, planner 57–127 | pass |
 | S4 | path | ends plaza_w, path_b, plaza_e; never path_a beyond c12_0 | plaza_w, path_a, plaza_w, path_b, plaza_e; ends at c36_0 | pass |
-| S4 | reached | c36_0 by tick 140 | tick 126 | pass |
+| S4 | reached | c36_0 by tick 140 | tick 127 | pass |
 
-### S5: curb vs ramp
+### S5: curb and crossing
 
-The route uses ramps only; a granted `go` into a curb is refused by wc's gate (DESIGN §3.5, spec/15 gating program).
+The route leads to the ramp and the leg ends there (DESIGN §18); a granted `go` into a curb is refused by wc's gate (DESIGN §3.5, spec/15 gating program).
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
 | S5 | refusal | `go(n)` at tick 3 by wc, on curb(sw_s,road), not moved | `go(n)` at tick 3 by wc, on curb(sw_s,road); its zone never entered | pass |
-| S5 | route | sw_s, xw, sw_n over ramp, ramp | sw_s, xw, sw_n over ramp, ramp | pass |
-| S5 | lane_only_in | in a lane only in xw | xw; no tick in a lane zone | pass |
-| S5 | reached | c44_11 by tick 73 | tick 73 | pass |
+| S5 | leg | hands over on sw_s by tick 40: crossing; then stands, never on a road | tick 30: crossing; at [59.0701, 2.0701] on sw_s, not moved after, on a road at no tick | pass |
 
 ### S7: park path, one person stops on it
 
@@ -138,7 +171,7 @@ The yield's bounded wait, then the standing walker a blocker by role and the det
 | run | card | bound | recorded | |
 |---|---|---|---|---|
 | S7 | path | ends plaza_w, path_b, plaza_e; never path_a beyond c12_0 | plaza_w, path_a, plaza_w, path_b, plaza_e; ends at c36_0 | pass |
-| S7 | reached | c36_0 by tick 140 | tick 118 | pass |
+| S7 | reached | c36_0 by tick 140 | tick 119 | pass |
 
 ### S8: sidewalk, one person stops on the only way
 
@@ -149,19 +182,20 @@ The yield's bounded wait with no detour to offer; the chair stays held, the caus
 | S8 | rss | 0 violations, 0 collisions | 0, 0; unstructured; brake_min at 35–38; brake at 35–38; continue at 64–70; drive_away at 36–37 | pass |
 | S8 | reached | c80_0 by tick 110 | tick 100 | pass |
 
-### S6: the person vetoes
+### S6: the person stops the chair, or drives it
 
 `veto` over the transport (DESIGN §12.4: the person is the world side); the director's revoke; split trace = unsplit trace.
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S6a | revoke | veto at 6: the chair stops on sw_s, never enters xw | stopped at tick 6, at c58_1 on sw_s; holders planner 1–3, wc 4–5, wc 7–8, planner 9–39 | pass |
+| S6a | revoke | veto at 6: the chair stops on sw_s, never enters xw | stopped at tick 6, at c58_1 on sw_s; holders planner 1–5, planner 7–39 | pass |
 | S6a | split | the split trace equals the unsplit one | not played here: wc-split's | – |
-| S6b | revoke | veto at 8: the chair clears the lane to sw_n and stops there (§3.2: never stops mid-lane unless the responder stops it) | stopped at tick 19, at c61_10 on sw_n; holders planner 1–1, wc 2–19 | pass |
+| S6b | leg | hands over on sw_s by tick 6: crossing; then stands, never on a road | tick 4: crossing; at [61.5, 2.1] on sw_s, not moved after, on a road at no tick | pass |
+| S6b | revoke | veto at 8: the chair stands on sw_s and stays there | stopped at tick 8, at c61_2 on sw_s; holders planner 1–7, planner 9–39 | pass |
 | S6b | split | the split trace equals the unsplit one | not played here: wc-split's | – |
+| S6c | rss | 0 violations, 0 collisions | 0, 0; not_relevant, xing_ego_prio; brake_min at 14–18 | pass |
+| S6c | leg | hands over on sw_s by tick 6: crossing; then stands, never on a road | tick 4: crossing; at [61.5, 2.1] on sw_s, not moved after, on a road at no tick | pass |
+| S6c | person | a person drives over xw at [10, 31]; the rules command nothing | ticks 10–31 over xw; 0 commands; the model saw danger at 14–18 | pass |
+| S6c | reached | c75_11 by tick 66 | tick 59 | pass |
 
 <!-- /cards -->
-
-S2's belief about the hidden walker, from its record (`tools/plot_s2.py`, needs matplotlib):
-
-![S2: meets and level per tick](docs/S2-belief.png)

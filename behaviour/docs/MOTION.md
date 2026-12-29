@@ -41,12 +41,13 @@ local planner's search, as geometry, and nothing else:
 
 | decision | constraint on the local planner |
 |---|---|
-| go | the allowed zones = the route's zones up to the next decision point (a crossing entry, a ramp); the crossing's cells allowed only while wc's commit holds (the gate) |
+| go | the leg's zones: the route as far as it is ground for walking, the whole outline inside (DESIGN §18) |
+| hand_over(why) | no destination: hold until a person starts it again |
 | slow / keep | the speed cap (on top of the per-zone speeds: ramp, narrow path, crossing by amendment 6) |
 | wait, brake_lon, stop_lat_* | zero velocity, hold |
 
 | detour(Z) | Z's cells forbidden; the host re-routes on the zone graph; Nav2's global path replanned |
-| drive_away(S) | one body length into sector S, then hold (Nav2's backup / drive-on-heading behaviour) |
+| drive_away(S) | one body length into sector S, then hold (Nav2's backup / drive-on-heading behaviour); not at all where the outline would come onto a road |
 
 What flows back, as world readings keyed by zone role (`arrived(Z)`, `blocked(Z)`, `moving(Z)`) and by
 track role (`yielding(R)`, `blocked_by(R)`), is the COLLISION-AVOIDANCE PROPAGATION: the local planner says
