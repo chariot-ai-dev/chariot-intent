@@ -43,4 +43,4 @@ Apache-2.0 ([LICENSE](LICENSE)), and [NOTICE](NOTICE) for the origins:
 | `behaviour/` | metis-wheelchair, the prototype | Apache-2.0 |
 | `behaviour/scenes/nets/sim_cafe_map.pgm`, and `sim_cafe.yaml` and `sim_cafe_mask.pgm` made from it | [hunav_gazebo_wrapper](https://github.com/robotics-upo/hunav_gazebo_wrapper), `maps/cafe.pgm`, byte-identical at `566cf24` | MIT (text in NOTICE) |
 
-Used and not copied: metis-lang, metispy, metis-agent, metis-catalog (`domains/road`) and metis-worlds (`libs/semantic-world`), all Apache-2.0.
+Used and not copied: metis-lang, metispy, metis-agent, metis-catalog (`domains/road`) and metis-worlds (`libs/semantic-world`, and `road/` in three tests), all Apache-2.0.

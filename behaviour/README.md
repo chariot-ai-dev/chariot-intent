@@ -36,7 +36,7 @@ every record byte for byte, then runs the tests. `behaviour/check.sh deps`, then
 |---|---|
 | `world/catalog.pin` | metis-catalog: the road rules |
 | `world/toolchain.pin` | metis-lang (the compiler), metispy and metis-agent (the runtime) |
-| `world/semantic-world.pin` | metis-worlds: only its library `libs/semantic-world`, the world model the scenes play in |
+| `world/semantic-world.pin` | metis-worlds: its library `libs/semantic-world`, the world model the scenes play in. Three tests also read its `road/`, the car's rules, as the other user of the shared road rules |
 
 A record names the metis-worlds commit in its header, so the library must be a Git checkout: from an export without `.git` every
 record differs in that one line.
