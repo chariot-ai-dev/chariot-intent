@@ -27,7 +27,14 @@ deps() {
   mkdir -p "$DEPS"
   for r in $REPOS; do
     if [ "$(git -C "$DEPS/$r" rev-parse HEAD 2>/dev/null)" != "$(pin "$r")" ]; then
-      rm -rf "${DEPS:?}/$r"
+      # only what this script fetched into its own folder is replaced; somebody's checkout never is
+      if [ -e "$DEPS/$r" ]; then
+        if [ "$DEPS" != "$ROOT/.deps" ]; then
+          echo "check.sh: $DEPS/$r is not at $(pin "$r"): check that commit out, or use an empty METIS_DEPS" >&2
+          exit 1
+        fi
+        rm -rf "${ROOT:?}/.deps/$r"
+      fi
       git init -q "$DEPS/$r"
       git -C "$DEPS/$r" fetch -q --depth 1 "https://github.com/metis-lang-dev/$r.git" "$(pin "$r")"
       git -C "$DEPS/$r" -c advice.detachedHead=false checkout -q FETCH_HEAD

@@ -14,7 +14,7 @@
 | Compatibility | The composition, its ports, the plan and the scene format are unchanged. No Chariot message or module uses them yet. |
 | Tests | `behaviour/check.sh`: the scenes and their renders, the image's hash, the records of S1 to S9 byte for byte, two motion logs, the test suite with no test skipped. Of the eight tests of the simulator bridge, the three that need no bridge are in `tests/test_plant.py`; the other five did not move. |
 | Licence | Apache-2.0 at the source and here; its notice is in [NOTICE](NOTICE). The first version of `nav` in the history began as a copy of a metis-worlds package (Apache-2.0, the same copyright holder). One third-party map (MIT): README, "Licence and origin". |
-| Secrets and privacy | Every blob, path, commit message and identity of the imported history: no keys, tokens, passwords, private addresses, host names, home or data paths. Each pattern was first shown to find a planted example. The commits keep the prototype's author identities, as in the earlier imports. |
+| Secrets and privacy | Every blob, path, commit message and identity of the imported history: no keys, tokens, passwords, private addresses, host names, home or data paths. Most patterns were first shown to find a planted example (not those for links, MAC addresses and e-mails); a second scan with other patterns was made before publishing. The commits keep the prototype's author identities, as in the earlier imports. |
 | Archive pointer | metis-lang-dev/metis-wheelchair stays as is until migration acceptance. |
 
 Gaps:
