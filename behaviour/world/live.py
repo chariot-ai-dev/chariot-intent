@@ -39,10 +39,25 @@ def environ():
     os.environ["METIS_CATALOG"] = str(ROOT)
 
 
-def image():
+_built = None                          # this process's image
+_folders = []                          # … and the folders of all it has built: they go with the process
+
+
+def built(domains):
+    """The image of DOMAINS, built into a folder of its own: `metisc build` rewrites its output in place, so processes that share
+    domains/build read each other's half-written files (seen: End_of_file, in 1 of 160 builds, four side by side)."""
     from metis.catalog import image as I
-    environ()
-    return I.image(DOMAINS)
+    _folders.append(tempfile.TemporaryDirectory(prefix="wc-image-"))
+    return I.Image(I.build(domains, _folders[-1].name))
+
+
+def image():
+    """The image of domains/, built once a process."""
+    global _built
+    if _built is None:
+        environ()
+        _built = built(DOMAINS)
+    return _built
 
 
 def has_reader():

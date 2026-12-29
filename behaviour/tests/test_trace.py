@@ -102,7 +102,6 @@ def test_blame_finds_a_director_take_on_a_real_trace(tmp_path):
 
 def test_a_candidate_on_the_chair_is_judged_on_a_copy_with_the_image_relinked(tmp_path):
     """One member's rule added: the image links again on the copy, its fired diff from the first tick it is enabled, the repo untouched."""
-    from metis.catalog import image as I
     from metis_agent.trace import fired_diff
     live.play(ROOT / "scenes" / "S1" / "S1.atoms", trace=tmp_path / "t")
     src = (ROOT / "domains" / "wc" / "wc.llp").read_text()
@@ -114,7 +113,7 @@ stage act {
 """
 
     def config(root):
-        return live.config(I.image(Path(root) / "domains"))
+        return live.config(live.built(Path(root) / "domains"))
     r = fired_diff(tmp_path / "t", "wc", cand, ROOT, config)
     assert r["baseline"] and r["rules"] == ["to_crossing_too"] and r["receipt"]["moved"] == ["wc"]
     assert r["first_enabled"]["rule"] == "to_crossing_too" and r["first_fired_diff"]["member"] == "wc"
@@ -140,14 +139,13 @@ stage progress {
 def family_judged(tmp_path, pack):
     """A pack on the road family's own unit, judged on the chair's trace, the road as the family's other consumer."""
     import semantic_world
-    from metis.catalog import image as I
     from metis_agent.trace import judge
     live.play(ROOT / "scenes" / "S3" / "S3.atoms", trace=tmp_path / "t")
     family = Path(os.environ["WC_ROAD_DOMAINS"])
     road = Path(semantic_world.__file__).resolve().parents[3] / "road"
     os.environ["METIS_HOME"] = str(family)
     before = (family / "planner_domain.llp").read_text()
-    e = judge(tmp_path / "t", "planner", pack, ROOT, lambda root: live.config(I.image(Path(root) / "domains")), composition="domains",
+    e = judge(tmp_path / "t", "planner", pack, ROOT, lambda root: live.config(live.built(Path(root) / "domains")), composition="domains",
               unit=family / "planner_domain.llp", consumers=[("road", road, "domains")])
     assert (family / "planner_domain.llp").read_text() == before, "the family itself is not touched"
     return e
