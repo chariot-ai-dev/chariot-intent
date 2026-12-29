@@ -22,6 +22,16 @@ copied here ([DESIGN.md](DESIGN.md) section 17).
 
 ## Roads: the rule in plain words
 
+**This is what the rule demands, not what the code holds yet.** A review found ways in which the simulated chair breaks it. They are being
+repaired; until then do not rely on this section:
+
+- Turning on the spot beside a kerb, the front swings up to 0.11 m into the road: the check turns the outline about its centre, the chair turns about its rear axle and runs on.
+- A short move away from a person can end 0.05 m on the road, for the same reason.
+- A road edge that does not lie on the 1 m grid can be drawn as sidewalk, up to a whole cell.
+- Ground outside the known map is not always treated as road.
+- A goal that was refused while a person drove can start the chair when the person lets go, without a new start.
+- The rules and the motion side use the same map and the same readings, so they are not two independent guards.
+
 **When the chair drives itself, it never enters a road.** Not at a crossing, with or without a light, and not when the light shows walk. It
 stops before the kerb, says why, and hands over. A person takes it across: the passenger, or a helper, also from afar. The chair drives
 itself again only when a person starts it again.
