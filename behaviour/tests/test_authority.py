@@ -1,6 +1,5 @@
 """Who drives (DESIGN §18): self-driving begins with a person's start and ends for good with a stop, a takeover or a hand-over. A new goal is a
 wish, not a start. The property is held twice: by the rules, and by the motion side whatever it is told."""
-import json
 import os
 import random
 import sys

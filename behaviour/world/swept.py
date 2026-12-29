@@ -27,7 +27,7 @@ class Drive:
 
     def _roll(self, x, y, heading, v, w, before, command, lasts, share):
         x, y = x - self.axle * math.cos(heading), y - self.axle * math.sin(heading)
-        out, t, end = [(x + self.axle * math.cos(heading), y + self.axle * math.sin(heading), heading)], 0.0, None
+        out, t = [(x + self.axle * math.cos(heading), y + self.axle * math.sin(heading), heading)], 0.0
         turned = heading
         while t < MOST:
             now = before if t < self.delay - 1e-9 else command
