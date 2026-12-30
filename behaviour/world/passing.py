@@ -7,7 +7,7 @@ ROOM too: it makes no move that brings it nearer than that to their body.
 Where they can pass is taken as the strip they ride or walk in now, straight on. That is a guess, and the only one that asks nothing of the belief."""
 import math
 
-from . import assumed
+from . import assumed, margin
 
 ROOM = 0.5                             # m between the bodies: the limit (the user's ruling, DESIGN amendment 4)
 SOON = 4.0                             # s until they are level with the chair: they are coming. It stands after 2.3 s: a decision, the delay, 1.2 m/s at 1.0 m/s²,
@@ -34,18 +34,7 @@ class Passer:
         """Metres from OUTLINE, a convex one in order, to their body; 0.0: they touch."""
         (ux, uy), a, b = self.u, self.long, self.half
         body = [(self.x + i * a * ux - j * b * uy, self.y + i * a * uy + j * b * ux) for i, j in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
-        apart, least = False, math.inf
-        for one, other in ((outline, body), (body, outline)):
-            for (x0, y0), (x1, y1) in zip(one, one[1:] + one[:1]):
-                dx, dy = x1 - x0, y1 - y0
-                n = dx * dx + dy * dy
-                side = [dx * (y - y0) - dy * (x - x0) for x, y in one + other]
-                mine, yours = side[:len(one)], side[len(one):]
-                apart |= min(mine) > max(yours) or max(mine) < min(yours)
-                for x, y in other:
-                    t = min(1.0, max(0.0, ((x - x0) * dx + (y - y0) * dy) / n))
-                    least = min(least, math.hypot(x - x0 - t * dx, y - y0 - t * dy))
-        return least if apart else 0.0
+        return margin.apart(outline, body)
 
     def comes(self, outline, v):
         """They are not yet by, and will be level with OUTLINE, which moves at V (vx, vy), within SOON; or it is as near behind them as it needs to
