@@ -88,11 +88,11 @@ def _point(line, ss, q):
     return b[0], b[1], (b[0] - a[0]) / L, (b[1] - a[1]) / L
 
 
-def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=ACCEL, fits=None, offsets=OFFSETS):
+def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=ACCEL, room=None, need=0.0, offsets=OFFSETS):
     """The best plan from (x, y) at V along LINE, or None when no plan is feasible. ALLOWED(x, y): the cell there may be used; CAP,
     SPEED: m/s, the command's cap and the chair's; PEOPLE: [Person]; PREFER: the preferred lateral. ACCEL: of
-    the chair's speed, a tick; a base's braking is the plant's (MOTION §7.6). FITS(x, y, heading): the whole outline may be there
-    (world/ground.py). OFFSETS: the laterals tried."""
+    the chair's speed, a tick; a base's braking is the plant's (MOTION §7.6). ROOM(x, y, heading): metres from the whole outline to
+    other ground, negative on it (world/ground.py); it keeps NEED, or where it has less, moves off. OFFSETS: the laterals tried."""
     if len(line) < 2:
         return None
     top = min(cap, speed)
@@ -111,7 +111,7 @@ def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=
     first_v = min(range(len(levels)), key=lambda i: abs(levels[i] - v))
     best = None
     for off in offsets:
-        rows, limit = [], nb - 1
+        rows, limit, last = [], nb - 1, None
         for b, (bx, by, tx, ty) in enumerate(base):
             done = b * ds >= BLEND
             lat = off if done else d0 + (off - d0) * (b * ds / BLEND)
@@ -121,7 +121,9 @@ def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=
                 fit = allowed(px, py) and (not done or (allowed(px - ty * HALF_WIDTH, py + tx * HALF_WIDTH) and
                                                         allowed(px + ty * HALF_WIDTH, py - tx * HALF_WIDTH)))
                 fit = fit and allowed(px + tx * FRONT, py + ty * FRONT)
-                fit = fit and (fits is None or fits(px, py, math.atan2(py - rows[b - 1][1], px - rows[b - 1][0])))
+                if fit and room:                                       # the first place is after a turn to the path: whether it can turn, the base's own prediction says
+                    r = room(px, py, math.atan2(py - rows[b - 1][1], px - rows[b - 1][0]))
+                    fit, last = r >= 0.0 and (r >= need or last is None or r >= last - 1e-6), r
                 if not fit or any(q.seen and q.standing() and math.hypot(q.x - px, q.y - py) < q.radius for q in people):
                     limit = b - 1
         risk = _risk(rows, people, limit)

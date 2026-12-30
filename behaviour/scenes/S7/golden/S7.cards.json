@@ -7,8 +7,6 @@
     "past_never": [],
     "zones": [
      "plaza_w",
-     "path_a",
-     "plaza_w",
      "path_b",
      "plaza_e"
     ]
@@ -30,7 +28,7 @@
   },
   {
    "actual": {
-    "tick": 121
+    "tick": 96
    },
    "card": "reached",
    "expect": {

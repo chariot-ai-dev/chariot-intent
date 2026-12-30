@@ -256,7 +256,7 @@ def evaluate(sc, expect, ticks, driver="stand-in"):
             card(name, bounds, {"levels": "".join(x[0] for x in got), "bands": res}, ok)
         elif name == "reached":
             cell = bounds["cell"]
-            k = first(ticks, lambda t: t["chair"]["cell"] == cell)
+            k = first(ticks, lambda t: t["chair"]["cell"] == cell or t["goal"] == cell and t["command"] == "arrived")     # … or as near as it may stand (Mover.there)
             card(name, bounds, {"tick": k}, k is not None and k <= bounds["by_tick"])
         elif name == "leg" and wc:
             card(name, bounds, *_leg(sc, bounds, ticks))

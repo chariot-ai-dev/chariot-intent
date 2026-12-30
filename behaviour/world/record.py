@@ -95,7 +95,7 @@ def play_image(v, atoms):
     from . import ground, live, motion
     world, img, wall = live.play(atoms)
     head = {"scene": v, "driver": "wc-member", "image": img.hash, "adapter": adapter(), "recorder": VERSION,
-            "header": world.scene.header, "ground": {"walk": list(ground.WALK), "front": ground.FRONT, "side": ground.SIDE, "rear": ground.REAR}, "mover": {"fake": "stand-in", "speed": world.m.speed, "slow": motion.SLOW},
+            "header": world.scene.header, "ground": {"walk": list(ground.WALK), "keep": ground.KEEP}, "mover": {"fake": "stand-in", "speed": world.m.speed, "slow": motion.SLOW},
             "chair": {"ahead": motion.AHEAD, "near_ahead": motion.NEAR_AHEAD, "near_beside": motion.NEAR_BESIDE,
                       "near_lateral": motion.NEAR_LATERAL, "dead_man": motion.DEAD_MAN,
                       "walker_close": motion.WALKER_CLOSE, "group_near": motion.GROUP_NEAR, "wait": motion.WAIT},

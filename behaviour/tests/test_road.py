@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 import scene  # noqa: E402
-from world import base, cards, ground, motion, reader, record  # noqa: E402
+from world import base, cards, ground, motion, reader, record, swept  # noqa: E402
 
 
 def made(tmp_path, name, change=None):
@@ -93,7 +93,7 @@ def test_it_stands_with_its_front_a_step_from_the_kerb_and_leaves_the_sidewalk_o
     [row] = [c for c in json.loads((ROOT / "scenes" / "S1" / "golden" / "S1.cards.json").read_text())["cards"] if c["card"] == "leg"]
     x, y = row["actual"]["at"]
     front, rear = y + 1.1 / 2, y - 1.1 / 2
-    assert ground.FRONT <= 3.0 - front <= ground.FRONT + motion.END_GAP
+    assert ground.KEEP <= 3.0 - front <= ground.KEEP + 0.25
     assert rear - 0.0 >= 1.2                                 # sw_s is 3 m wide: a wheelchair passes behind it
     assert x - 0.35 - 60.0 >= 0.9 and 64.0 - x - 0.35 >= 0.9  # … and one beside it on the ramp
 
@@ -130,12 +130,13 @@ def test_a_kind_of_ground_nobody_has_named_is_a_road():
     assert [g.why(k) for k in ("crossing", "lane", "bike", "driveway", None)] == ["crossing", "road", "road", "road", "unknown"]
 
 
-@pytest.mark.parametrize("degrees,ok", [(0, True), (-10, True), (-25, False), (10, False)])
-def test_beside_the_kerb_it_can_steer_away_and_not_towards_the_road(tmp_path, degrees, ok):
-    """Its side 0.15 m from the road. Steered away its rear corner swings out, by too much at 25 degrees."""
+@pytest.mark.parametrize("degrees,ok", [(0, True), (-10, False), (-25, False), (10, False)])
+def test_beside_the_kerb_it_can_go_on_along_it_and_not_turn(tmp_path, degrees, ok):
+    """Its side 0.15 m from the road, less than it keeps: turned, one corner or the other swings nearer."""
     w = motion.Motion(reader.read(ROOT / "scenes" / "S1" / "S1.atoms"), tmp_path)
     w.read()
-    assert (w.m.ground.off(55.0, 2.5, math.radians(degrees), 1.0) is None) == ok
+    h = math.radians(degrees)
+    assert w.m.ground.lets(swept.between([(55.0, 2.5, 0.0), (55.0 + math.cos(h), 2.5 + math.sin(h), h)])) == ok
 
 
 def test_no_detour_around_a_person_leads_over_a_road(tmp_path):
@@ -167,15 +168,17 @@ def test_no_short_move_away_from_a_person_ends_on_the_road(tmp_path, sector, wor
 @pytest.mark.parametrize("a_base", [base.FakeBase, Plant])
 def test_a_crossing_found_late_stops_the_chair_and_it_does_not_go_on(tmp_path, a_base):
     """The map calls the crossing a sidewalk until the chair's front is at the line at full speed. It brakes as hard as it can, and stands."""
-    sc = reader.read(made(tmp_path, "S1", lambda s: s.update(chair={**s["chair"], "at": [61.5, 0.75]}, ticks=40, actors=[])))
+    sc = reader.read(made(tmp_path, "S1", lambda s: s.update(chair={**s["chair"], "at": [61.5, 1.35]}, ticks=40, actors=[])))
     if a_base is Plant:
         sc.header["accel"] = 0.25
     found = []
 
     def at(k, w):
         if k == 0:
-            real = w.h.m.zone_kind
+            real, w.lanes, w.drawn = w.h.m.zone_kind, sc.net["lanes"], sc.net["zones"]
             w.h.m.zone_kind = lambda z: "sidewalk" if z == "xw" and not found else real(z)
+        sc.net["lanes"] = w.lanes if found else []             # … nor does it know of the lanes there, nor that the road is drawn under it
+        sc.net["zones"] = w.drawn if found else [z for z in w.drawn if z["id"] != "road"]
         if not found and w.m.y + 0.55 >= 2.9:
             found.append((k, w.m.y, w.m.v))
     (tmp_path / "wd").mkdir()

@@ -5,8 +5,8 @@
     "collisions": [],
     "responses": {
      "resp_unst:continue": [
-      21,
-      33,
+      22,
+      34,
       13
      ]
     },
@@ -27,11 +27,11 @@
    "actual": {
     "at": [
      61.5,
-     2.04
+     1.98
     ],
     "moved_after": [],
     "on_road": [],
-    "tick": 6,
+    "tick": 5,
     "why": "crossing",
     "zone": "sw_s"
    },
@@ -51,7 +51,7 @@
   "deviation": 0.0,
   "floor_stops": 0,
   "freezes": [],
-  "min_distance": 0.252,
+  "min_distance": 0.241,
   "time_to_goal": null
  },
  "scene": "S2"

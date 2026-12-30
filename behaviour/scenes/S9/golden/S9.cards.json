@@ -3,7 +3,7 @@
  "cards": [
   {
    "actual": {
-    "tick": 98
+    "tick": 100
    },
    "card": "reached",
    "expect": {

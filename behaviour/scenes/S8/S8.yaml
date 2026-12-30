@@ -4,7 +4,7 @@ exercises: the yield's bounded wait with no detour to offer; the chair stays hel
 net: street
 dt: 0.5
 ticks: 120
-chair: {at: [50.5, 2.5], width: 0.7, length: 1.1, speed: 1.2}
+chair: {at: [50.5, 2.03], width: 0.7, length: 1.1, speed: 1.2}
 person:
   - {t: 0, atom: "goal_reach(c80_0)"}
 actors:

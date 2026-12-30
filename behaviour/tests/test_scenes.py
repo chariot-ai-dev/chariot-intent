@@ -82,7 +82,7 @@ def test_S3_the_cyclist_rides_the_far_half_of_the_sidewalk():
     assert ts[0]["bodies"]["cy1"]["y"] == middle + (y1 - middle) / 2  # the far half's centre line (DESIGN §14.1)
     assert y0 <= head["chair"]["y"] - w / 2 and head["chair"]["y"] + w / 2 <= middle    # the chair keeps the near half
     lateral = ts[0]["bodies"]["cy1"]["y"] - head["chair"]["y"] - (0.6 + w) / 2
-    assert lateral == pytest.approx(1.1)
+    assert lateral == pytest.approx(0.85)                            # the line it drives along, 0.40 m off the map's edge; 0.5 m is the limit (DESIGN §14.1)
     meet = (ts[0]["bodies"]["cy1"]["x"] - head["chair"]["x"]) / (4.5 + head["chair"]["speed"]) / 0.5
     assert 10 <= meet <= 20
     assert ts[-1]["bodies"]["cy1"]["v"] == 0                            # at its path's end it stands

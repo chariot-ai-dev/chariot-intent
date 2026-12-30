@@ -41,11 +41,10 @@ from semantic_world import lane, mixed, situation
 from semantic_world.lane import Lane, LaneMap, Mover, Zone, dynamics_for, link_neighbours
 from semantic_world.sensing import Body, Sensor
 
-from . import roadview
+from . import assumed, roadview
 from .reader import parse
 
-BRAKE = 1.0                            # m/s²: the hardest the chair can brake, whatever is asked of it. ASSUMED, not measured: the workbench's
-                                       # chair_assumptions.yaml (decel_mps2). The library's wheelchair may ask brake_max 2.0, which no chair here does,
+BRAKE = assumed.BRAKE                  # m/s²: ASSUMED, not measured (world/assumed.py). The library's wheelchair may ask brake_max 2.0, which no chair here does,
                                        # so its class is replaced for every computation of this host (lane.VCLASS allows a host to)
 lane.VCLASS[mixed.CHAIR] = {k: min(v, BRAKE) if k.startswith("brake_") else v for k, v in lane.VCLASS[mixed.CHAIR].items()}
 LEVELS = (0.02, 0.5)                   # meets < 0.02 low, < 0.5 mid, else high (fitted on S1–S6; the wc manifest's at:)

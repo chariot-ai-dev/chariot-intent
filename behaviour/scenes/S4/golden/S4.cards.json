@@ -17,7 +17,7 @@
      [
       "planner",
       35,
-      132
+      97
      ]
     ],
     "rows": [
@@ -36,7 +36,7 @@
        [
         "planner",
         35,
-        132
+        97
        ]
       ]
      },
@@ -68,7 +68,7 @@
        [
         "planner",
         35,
-        132
+        97
        ]
       ]
      }
@@ -100,8 +100,6 @@
     "past_never": [],
     "zones": [
      "plaza_w",
-     "path_a",
-     "plaza_w",
      "path_b",
      "plaza_e"
     ]
@@ -123,7 +121,7 @@
   },
   {
    "actual": {
-    "tick": 132
+    "tick": 97
    },
    "card": "reached",
    "expect": {

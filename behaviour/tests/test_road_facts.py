@@ -82,7 +82,7 @@ def test_the_zone_ahead_is_stated_as_the_roads_host_states_it(tmp_path, cars, wa
 def test_at_a_real_approach_the_planner_yields(tmp_path):
     """The review's case: 3 m before the crossing, cars have the way and one comes. It stood no zone here, so the planner sped up."""
     _, rows = played(tmp_path, "S1", approach([("e_0", 27.0, 3.0)], False, 0.6, "c61_11"))
-    early = rows[1:8]
+    early = rows[1:next(t["tick"] for t in rows if t["said"])]
     assert all("by_rule(nextzone)" in t["read"] and "zbusy(nextzone)" in t["read"] for t in early)
     assert any(t["rule"] == "yield_zone" for t in early) and not any(t["rule"] == "accel" for t in early[1:])
 
@@ -93,7 +93,8 @@ REACH = 1.2 * 1.0 + (1.2 * 1.0 + 1.2 ** 2 / (2 * 1.0)) + 1.1     # one plan's wa
 @pytest.mark.parametrize("v", [0.0, 1.2])
 @pytest.mark.parametrize("cars", CARS)
 def test_only_the_reach_is_the_chairs_own(cars, v):
-    """Within its reach a zone reads as on the road; out of it, it is `far` and its traffic holds nobody yet. No other reading differs."""
+    """Within its reach a zone reads as on the road; out of it, to a chair that stands and to no other, it is `far` and its traffic does not hold it.
+    No other reading differs."""
     def both(front):
         y = 3.0 - 0.55 - front
         lm, ego, movers = street(y, v, CARS[cars], False, True)
@@ -101,6 +102,9 @@ def test_only_the_reach_is_the_chairs_own(cars, v):
     mine, theirs = both(REACH - 0.01)
     assert mine == theirs
     mine, theirs = both(REACH + 0.01)
+    if v:
+        assert mine == theirs
+        return
     assert mine - theirs <= {"zone_at(nextzone,far)", "cross_settled(nextzone)"} and theirs - mine <= {"zone_at(nextzone,near)", "cross_unsettled(nextzone)"}
     assert {"zone_at(nextzone,far)", "cross_settled(nextzone)"} <= mine
 
@@ -111,13 +115,14 @@ SLOWLY = [("e_0", 22.0, 0.5), ("w_0", 20.0, 0.5)]                 # both lanes, 
 @pytest.mark.parametrize("planned", [False, True], ids=["cells", "planner"])
 @pytest.mark.parametrize("x,sets_off", [(46.5, True), (52.5, True), (56.5, False), (58.5, False)])
 def test_traffic_at_a_crossing_holds_a_standing_chair_only_within_its_reach(tmp_path, x, sets_off, planned):
-    """On the sidewalk, X metres along it, the crossing at 61.5: from far away it sets off and stands before the road; from near it does not start."""
+    """On the sidewalk, X metres along it, the crossing at 61.5: from far away it sets off and stands before the road; from near it does not start. It hands over in both."""
     def change(s):
         approach(SLOWLY, False, 1.5, "c61_11")(s)
-        s["chair"]["at"], s["ticks"] = [x, 1.5], 45
+        s["chair"]["at"], s["ticks"] = [x, 1.5], 70
     w, _, _ = live.play(made(tmp_path, "S1", change), planned=planned)
     rows = w.rec
-    assert all("cross_unsettled(nextzone)" in t["read"] for t in rows[-10:])     # the cars still come
+    assert rows[-1]["read"] and w.scene.states[-1]["bodies"]["car0"]["s"] < 60.0      # the cars still come
+    assert [x for t in rows for x in t["said"]] == [["hand_over", "crossing"]]
     if not sets_off:
         assert {t["chair"]["x"] for t in rows} == {x}
         return
@@ -125,7 +130,7 @@ def test_traffic_at_a_crossing_holds_a_standing_chair_only_within_its_reach(tmp_
     assert all(t["chair"]["v"] == 0.0 for t in rows[-10:])
     for t in rows:
         c = t["chair"]
-        assert w.world.ground.off(c["x"], c["y"], c["heading"], 0.99) is None, t["tick"]
+        assert w.world.ground.room(c["x"], c["y"], c["heading"]) >= 0.3, t["tick"]
 
 
 @pytest.mark.parametrize("v", [0.0, 0.6, 1.2])

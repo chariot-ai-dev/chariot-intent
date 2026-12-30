@@ -1,4 +1,4 @@
-{"chair": {"length": 1.1, "speed": 1.2, "width": 0.7, "x": 42.5, "y": 0.5}, "dt": 0.5, "scene": "S10", "ticks": 60}
+{"chair": {"length": 1.1, "speed": 1.2, "width": 0.7, "x": 42.5, "y": 0.97}, "dt": 0.5, "scene": "S10", "ticks": 60}
 {"bodies": {}, "signals": {}, "t": 0.0, "tick": 0}
 {"bodies": {}, "signals": {}, "t": 0.5, "tick": 1}
 {"bodies": {}, "signals": {}, "t": 1.0, "tick": 2}

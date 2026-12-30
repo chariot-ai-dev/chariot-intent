@@ -16,7 +16,8 @@ first speed, a cut path and a cancel hold, the collision monitor's stop is `floo
                             with a stop one tick later and once to the command's own end; STATED with the braking the chair is said to
                             have, WEAK with less (empty: no such doubt). It moves nothing.
                             WHAT: follow (path, v, along), away, turn. A real chair's is world/swept.py's
-    delay                   s until a command takes effect: a plan begins that much later
+    coming()                (x, y, v) of the centre where a command given now takes effect: a plan begins there
+    axle                    metres the outline's centre is ahead of the point it turns about
     floor_stopped()         the collision monitor stopped the chair this tick
     settle()                the tick is over: the next pose is what the robot did"""
 import copy
@@ -31,7 +32,7 @@ TURN_STOP = 0.8                        # rad off the path: it turns on the spot 
 
 class FakeBase:
     """A differential drive in one process: it follows the plan exactly, after turning to it. Stands for Nav2 on the bench."""
-    delay = 0.0
+    axle = 0.0
 
     def __init__(self, x, y, dt):
         self.x, self.y, self.heading, self.v, self.dt = x, y, None, 0.0, dt
@@ -43,6 +44,10 @@ class FakeBase:
 
     def pose(self):
         return {"x": self.x, "y": self.y, "heading": self.heading, "v": self.v}
+
+    def coming(self):
+        p = self.pose()
+        return p["x"], p["y"], p["v"]
 
     def people(self, k):
         return self.truth(k)
@@ -109,7 +114,7 @@ class FakeBase:
             me.settle()
             once.append((me.x, me.y, me.heading or 0.0))
         if what == "turn":
-            return [swept.between(once), [(self.x, self.y, h + args[0] * i / 60) for i in range(61)]], []
+            return [swept.between(once), [(self.x, self.y, h + args[0] * i / 63) for i in range(64)]], []
         if what != "follow":
             return [swept.between(once)], []
         whole = [here]
@@ -182,9 +187,69 @@ class PlantBase(FakeBase):
         return self.goal_v == 0.0 and (p[0] - self.x) * math.cos(h) + (p[1] - self.y) * math.sin(h) <= 0.0
 
 
+class DriveBase(FakeBase):
+    """A chair as world/swept.py DRIVE has it, its delay, its axle and its limits included. SHARE: of the stated braking it has, which the
+    rules do not know. `poses`: of the outline's centre, a step each."""
+
+    def __init__(self, x, y, dt, drive, heading=0.0, share=1.0):
+        super().__init__(x, y, dt)
+        self.drive, self.share, self.axle = drive, share, drive.axle
+        self.s, self.now, self.told = drive.state(x, y, heading), swept.STOP, swept.STOP
+        self.poses = [(x, y, heading)]
+        self._read()
+
+    def _read(self):
+        (self.x, self.y), self.heading, self.v, self.w = self.drive.centre(self.s), swept.wrap(self.s.turned), abs(self.s.v), self.s.w
+
+    def pose(self):
+        return {"x": self.x, "y": self.y, "heading": self.heading, "v": self.v, "w": self.w}
+
+    def _as(self, what, *args):
+        if what == "follow":
+            return swept.follow(args[0], args[1])
+        if what == "turn":
+            return swept.turn(self.s.turned + args[0])
+        if what == "away":
+            h = args[0] * 2 * math.pi / SECTORS
+            way = [(self.x, self.y), (self.x + args[1] * math.cos(h), self.y + args[1] * math.sin(h))]
+            return swept.follow(way, args[1] / self.dt, abs(swept.wrap(h - self.heading)) > math.pi / 2)
+        return swept.STOP
+
+    def follow(self, path, v, along):
+        self.told = self._as("follow", path, v)
+
+    def hold(self):
+        self.told = swept.STOP
+
+    def away(self, sector, length):
+        self.told = self._as("away", sector, length)
+
+    def turn(self, by):
+        self.told = self._as("turn", by)
+
+    def coming(self):
+        s = self.s
+        for _ in range(int(round(self.drive.delay / self.drive.dt))):
+            s = self.drive.step(s, self.now)
+        return self.drive.centre(s) + (abs(s.v),)
+
+    def foresee(self, what, *args):
+        told = self._as(what, *args)
+        return tuple([self.drive.roll(self.s, self.now, told, lasts, share) for lasts in (self.dt, None)] for share in (1.0, swept.WEAK))
+
+    def settle(self):
+        late = int(round(self.drive.delay / self.drive.dt))
+        for i in range(int(round(self.dt / self.drive.dt))):
+            if i == late:
+                self.now = self.told
+            self.s = self.drive.step(self.s, self.now, self.share)
+            self.poses.append(self.drive.centre(self.s) + (self.s.turned,))
+        self._read()
+
+
 class ReplayBase:
     """A recorded run's poses and people (a <V>.motion.jsonl log): the commands and plans are what is checked against it."""
-    delay = 0.0
+    axle = 0.0
 
     def __init__(self, log):
         self.log, self.i = log, 0
@@ -194,6 +259,10 @@ class ReplayBase:
 
     def pose(self):
         return dict(self.log[self.i]["pose"])
+
+    def coming(self):
+        p = self.pose()
+        return p["x"], p["y"], p["v"]
 
     def people(self, k):
         return self.log[k]["people"]

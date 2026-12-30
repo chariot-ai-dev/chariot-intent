@@ -89,12 +89,16 @@ class StandIn:
             return None
         return st, (1.0 if way > 0 else -1.0)
 
+    def beside(self, st):
+        """Metres from the strip's axis to the line kept: the middle of its half."""
+        return st["width"] / 4
+
     def _keep_line(self, st, sign, step):
         """One step along the strip, closing on the centre line of the half this direction keeps (keep right)."""
         (x0, y0), (x1, y1) = st["axis"]
         ux, uy = (x1 - x0) / math.hypot(x1 - x0, y1 - y0), (y1 - y0) / math.hypot(x1 - x0, y1 - y0)
         across = -(self.x - x0) * uy + (self.y - y0) * ux                   # left of the axis
-        off = -sign * st["width"] / 4 - across                              # to the line: the right of the way
+        off = -sign * self.beside(st) - across                              # to the line: the right of the way
         most = LINE_SLOPE * step
         d = max(-most, min(most, off))
         fwd = math.sqrt(step * step - d * d) * sign

@@ -22,4 +22,4 @@ lanes:  e_0 [0, 4.75]→[120, 4.75], 120 m, 13.9 m/s; w_0 [120, 8.25]→[0, 8.25
 
 timeline:
   tick   0  the person: goal_reach(c44_11)
-  tick   3  injected: go(n)
+  tick   2  injected: go(n)

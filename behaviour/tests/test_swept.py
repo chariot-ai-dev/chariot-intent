@@ -18,69 +18,23 @@ DRIVE = swept.Drive(axle=0.35, delay=0.1, accel=1.0, decel=1.0, rate=0.7, turn=1
 
 
 def test_a_turn_on_the_spot_moves_the_middle_of_the_outline_and_runs_on():
-    for poses, share in zip(DRIVE.roll(0.0, 0.0, 0.0, 0.0, 0.0, swept.Stop(), swept.Turn(math.pi), lasts=1.0), (1.0, swept.WEAK)):
+    for share in (1.0, swept.WEAK):
+        poses = DRIVE.roll(DRIVE.state(0.0, 0.0, 0.0), swept.STOP, swept.turn(math.pi), 1.0, share)
         x, y, h = poses[-1]
         assert math.dist((x, y), (-0.35, 0.0)) == pytest.approx(0.35, abs=1e-6)      # round the axle
-        told = next(p for i, p in enumerate(poses) if i * swept.DT >= 1.1 - 1e-9)[2]
-        assert h - told == pytest.approx(0.7 ** 2 / (2 * 1.5 * share), abs=0.03)     # what it turns after the stop
+        assert h - poses[11][2] == pytest.approx(0.7 ** 2 / (2 * 1.5 * share), abs=0.03)     # what it turns after the stop, 1.1 s on
 
 
 @pytest.mark.parametrize("v", [0.6, 1.2])
 def test_a_stop_takes_the_delay_and_the_braking_way(v):
-    full, weak = DRIVE.roll(0.0, 0.0, 0.0, v, 0.0, swept.Follow([(0, 0), (9, 0)], v), swept.Stop())
-    assert full[-1][0] == pytest.approx(0.1 * v + v * v / 2, abs=0.04)
-    assert weak[-1][0] == pytest.approx(0.1 * v + v * v, abs=0.04)
+    for share in (1.0, swept.WEAK):
+        poses = DRIVE.roll(DRIVE.state(0.0, 0.0, 0.0, v), swept.follow([(0, 0), (9, 0)], v), swept.STOP, None, share)
+        assert poses[-1][0] == pytest.approx(0.1 * v + v * v / (2 * share), abs=1e-6)
 
 
 def test_the_way_round_is_kept():
-    poses = DRIVE.roll(0.0, 0.0, 0.2, 0.0, 0.0, swept.Stop(), swept.Turn(0.2 - 1.5 * math.pi))[0]
+    poses = DRIVE.roll(DRIVE.state(0.0, 0.0, 0.2), swept.STOP, swept.turn(0.2 - 1.5 * math.pi))
     assert poses[-1][2] == pytest.approx(0.2 - 1.5 * math.pi, abs=0.03)
-
-
-class Real(base.FakeBase):
-    """A chair with its axle behind the outline's middle that does what DRIVE says, to the letter; STEPS poses a tick are kept."""
-    delay = DRIVE.delay
-
-    def __init__(self, x, y, dt, heading):
-        super().__init__(x, y, dt)
-        self.heading, self.w, self.now, self.told, self.poses = heading, 0.0, swept.Stop(), swept.Stop(), [(x, y, heading)]
-
-    def pose(self):
-        return {"x": self.x, "y": self.y, "heading": self.heading, "v": self.v, "w": self.w}
-
-    def _as(self, what, *args):
-        if what == "follow":
-            return swept.Follow(args[0], args[1]) if args[1] > 0.0 and len(args[0]) > 1 else swept.Stop()
-        if what == "turn":
-            return swept.Turn(self.heading + args[0])
-        h = args[0] * math.pi / 4
-        return swept.Follow([(self.x, self.y), (self.x + args[1] * math.cos(h), self.y + args[1] * math.sin(h))], 1.2, abs(swept.wrap(h - self.heading)) > math.pi / 2)
-
-    def follow(self, *args):
-        self.told = self._as("follow", *args)
-
-    def turn(self, by):
-        self.told = self._as("turn", by)
-
-    def away(self, sector, length):
-        self.told = self._as("away", sector, length)
-
-    def hold(self):
-        self.told = swept.Stop()
-
-    def foresee(self, what, *args):
-        ask = (self.x, self.y, self.heading, self.v, self.w, self.now, self._as(what, *args))
-        return tuple(zip(DRIVE.roll(*ask, lasts=self.dt), DRIVE.roll(*ask)))
-
-    def settle(self):
-        n = int(round(self.dt / swept.DT))
-        way = DRIVE.roll(self.x, self.y, self.heading, self.v, self.w, self.now, self.told, lasts=9.0)[0][:n + 1]
-        way += [way[-1]] * (n + 1 - len(way))
-        self.poses += way[1:]
-        (x0, y0, h0), (x, y, h) = way[-2:]
-        axle = [(p[0] - 0.35 * math.cos(p[2]), p[1] - 0.35 * math.sin(p[2])) for p in way[-2:]]
-        self.v, self.w = math.dist(*axle) / swept.DT, (h - h0) / swept.DT
-        self.x, self.y, self.heading, self.now = x, y, h, self.told
 
 
 def beside(tmp_path, degrees, y=2.3, goal="c45_1", ticks=30, x=55.5):
@@ -89,7 +43,7 @@ def beside(tmp_path, degrees, y=2.3, goal="c45_1", ticks=30, x=55.5):
         s["chair"].update(at=[x, y], length=1.0, width=0.64)
     sc = reader.read(made(tmp_path, "S1", change))
     (tmp_path / "wd").mkdir()
-    b = Real(x, y, sc.dt, math.radians(degrees))
+    b = base.DriveBase(x, y, sc.dt, DRIVE, math.radians(degrees))
     w = motion.Motion(sc, tmp_path / "wd", base=b)
     ends = []
     w.read()
@@ -102,21 +56,30 @@ def beside(tmp_path, degrees, y=2.3, goal="c45_1", ticks=30, x=55.5):
     return w, b, ends
 
 
-@pytest.mark.parametrize("x,y,degrees", [(61.5, 0.8, 90), (61.5, 1.5, 90), (57.0, 0.56, 0), (57.0, 1.5, 0), (54.5, 1.9, 0)])
+@pytest.mark.parametrize("x,y,degrees", [(61.5, 0.8, 90), (61.5, 1.5, 90), (57.0, 0.75, 0), (57.0, 1.5, 0), (54.5, 1.9, 0)])
 def test_a_chair_with_a_delay_keeps_its_distance_before_the_road(tmp_path, x, y, degrees):
     """Straight at the crossing and by the turn to it: a plan takes effect 0.1 s late, and made as if it did not it lets the chair run past the
-    place it was to stand. In every pose, the stop included, the whole of FRONT is kept."""
+    place it was to stand. In every pose, the stop included, the whole distance is kept."""
     w, b, ends = beside(tmp_path, degrees, y, "c61_11", 30, x)
-    assert not any(w.ground.at(*q) not in (None, "unknown") for p in b.poses for q in w.ground.outline(*p, ground.FRONT - 1e-6, -1e-6))
+    road = [z["rect"] for z in w.scene.net["zones"] if z["id"] in ("xw", "road")]
+    assert min(ground._apart(w.ground.outline(*p), r) for p in b.poses for r in road) >= ground.KEEP
     assert [e[0] for e in ends] == ["leg_end(crossing)"]
 
 
-@pytest.mark.parametrize("degrees", [0, 10, 15, 25, 90, 180, 340])
+@pytest.mark.parametrize("degrees", [0, 10, 15, 25, 180])
 def test_beside_a_kerb_no_turn_brings_the_front_over_it(tmp_path, degrees):
     """The review's case: the goal behind it on the same sidewalk, the front to swing out over the road. It turns the other way round."""
     w, b, ends = beside(tmp_path, degrees)
-    assert min(w.ground.room(*p) for p in b.poses) > 0.05
+    assert min(w.ground.room(*p) for p in b.poses) >= min(ground.KEEP, w.ground.room(*b.poses[0])) - 1e-6
     assert "arrived(here)" in w.facts and not ends
+
+
+@pytest.mark.parametrize("degrees", [90, 340])
+def test_nearer_than_it_keeps_and_every_turn_swings_a_corner_nearer_it_stays_and_says_so(tmp_path, degrees):
+    """0.20 m before the kerb and facing it, and 0.23 m with its rear to it."""
+    w, b, ends = beside(tmp_path, degrees)
+    assert w.ground.room(*b.poses[0]) < ground.KEEP
+    assert len(set(b.poses)) == 1 and ends == [("leg_end(no_room)", 0.0, 0.0)]
 
 
 def test_with_no_way_to_turn_it_stays_says_so_and_hands_over(tmp_path):
@@ -142,8 +105,9 @@ def test_a_short_move_is_checked_to_its_end_and_a_stop_is_better(tmp_path):
         s["chair"].update(at=[61.5, 1.85], length=1.0, width=0.64)
     sc = reader.read(made(tmp_path, "S1", change))
     (tmp_path / "wd").mkdir()
-    b = Real(61.5, 1.85, sc.dt, math.pi / 2)
-    b.v, b.now = 0.9, swept.Follow([(61.5, 1.85), (61.5, 3.8)], 0.9)
+    b = base.DriveBase(61.5, 1.85, sc.dt, DRIVE, math.pi / 2)
+    b.s, b.now = b.s._replace(v=0.9), swept.follow([(61.5, 1.85), (61.5, 3.8)], 0.9)
+    b._read()
     w = motion.Motion(sc, tmp_path / "wd", base=b)
     w.read()
     w.r["fold"].update(resp_unst="drive_away", drive_away_sector=2)
@@ -159,7 +123,7 @@ def test_the_way_back_from_there_is_open(tmp_path):
     """… and south, away from the road, it goes: in reverse."""
     sc = reader.read(made(tmp_path, "S1", lambda s: s["chair"].update(at=[61.5, 1.85], length=1.0, width=0.64)))
     (tmp_path / "wd").mkdir()
-    b = Real(61.5, 1.85, sc.dt, math.pi / 2)
+    b = base.DriveBase(61.5, 1.85, sc.dt, DRIVE, math.pi / 2)
     w = motion.Motion(sc, tmp_path / "wd", base=b)
     w.read()
     w.r["fold"].update(resp_unst="drive_away", drive_away_sector=6)

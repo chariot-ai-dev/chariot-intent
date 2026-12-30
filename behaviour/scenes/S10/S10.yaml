@@ -6,7 +6,7 @@ exercises: "the road's yield_zone and keep_cross on the chair: they read `by_rul
 net: street
 dt: 0.5
 ticks: 60
-chair: {at: [42.5, 0.5], width: 0.7, length: 1.1, speed: 1.2}
+chair: {at: [42.5, 0.97], width: 0.7, length: 1.1, speed: 1.2}
 person:
   - {t: 0, atom: "goal_reach(c60_0)"}
 inject:

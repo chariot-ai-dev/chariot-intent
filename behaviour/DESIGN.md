@@ -381,8 +381,9 @@ The owner: a crossing, with or without a light, is not the chair's to handle. It
   event of its tick, taken or refused, and never comes again. In the tick of an end `no_start` stands in place of `may_start`, so the order in
   which rules fire cannot matter. The motion side keeps the tick of the last start and of the last end, and moves only if the start is newer.
 - **The swept outline.** A movement is allowed as a whole: `Base.foresee` gives every pose from now to the standstill, for each braking the
-  chair may have, and `Ground.clear` asks whether all of them keep clear of the road (`world/swept.py`, `world/ground.py`). The motion side
-  asks once for the plan to its end and once for one tick of it with a stop after: a stop at the next tick is then always clear.
+  chair may have, and `Ground.lets` asks whether the outline keeps its 0.30 m over all of them (`world/swept.py`, `world/ground.py`). The motion side
+  asks once for the plan to its end; and last, in `send`, for every command, one tick of it with a stop after: a stop at the next tick is then
+  always clear.
 - **What went out:** the commits, the approach and the edge, the ramps' pace, `consent`, `can_clear`, `min_walk` and the signal's readings. The
   history has them. A crossing keeps its zone, its lanes and its light in the nets: the world model still sees them.
 - **A list of what is allowed.** `world/ground.py` names the ground for walking. The old gate named the crossing, so a zone of kind lane that was

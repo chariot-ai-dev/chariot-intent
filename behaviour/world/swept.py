@@ -1,89 +1,78 @@
 """swept — where a chair with two driven wheels goes on a command, until it stands (DESIGN §18): the poses its outline sweeps.
 
-One prediction for every movement: along a path, on the spot, one short move, and the stop after each. The chair turns about the middle
-of its driven axle and not about its outline's centre; a command takes effect late; speed and turn rate change at a limit, so both run on
-after a stop. How hard it really brakes nobody has measured, so each movement is rolled forward once with the braking stated and once with
-WEAK of it. world/ground.py says whether the poses are clear of the road."""
+`Drive.step` is the one integration there is: a simulated chair moves by it (world/base.py DriveBase, the workbench's plant) and the
+prediction rolls by it, so that the two cannot differ. The chair turns about the middle of its driven axle and not about its outline's
+centre; a command takes effect late; speed and turn rate change at a limit, so both run on after a stop. Over a step the speeds are the mean
+of those before and after it. How hard the chair really brakes nobody has measured: `share` is the part of the stated braking it has."""
 import math
+from collections import namedtuple
 
-DT = 0.05                              # s between the poses
 WEAK = 0.5                             # of the braking stated, forward and turning, the chair may have
 MOST = 60.0                            # s: no movement takes longer
+STOP = {"speed": 0.0, "path": None}
+
+State = namedtuple("State", "x y turned v w")          # of the axle's middle; TURNED: its heading, not brought into ±π
+
+
+def follow(path, v, back=False):
+    """What a drive is told: along PATH [(x, y)] for the outline's centre at V m/s; BACK: in reverse."""
+    return {"speed": v, "path": [tuple(p) for p in path], "back": back} if v > 0.0 and len(path) > 1 else STOP
+
+
+def turn(to):
+    """… or on the spot until `turned` is TO; which says which way round."""
+    return {"speed": 0.0, "path": None, "turn": to}
 
 
 class Drive:
-    """What a base says of its chair. AXLE: metres its outline's centre is ahead of the axle; DELAY: s until a command takes effect; ACCEL, DECEL m/s²; RATE rad/s
-    and TURN rad/s² of its turning; and how it follows a path: it steers at the point LOOK metres on, by GAIN per rad off, and turns on
-    the spot while that is more than FIRST rad off."""
+    """What a base says of its chair. AXLE: metres its outline's centre is ahead of the axle; DELAY: s until a command takes effect; ACCEL,
+    DECEL m/s²; RATE rad/s and TURN rad/s² of its turning; and how it follows a path: it steers at the point LOOK metres on, by GAIN per rad
+    off, and turns on the spot while that is more than FIRST rad off. DT: s of a step."""
 
-    def __init__(self, axle, delay, accel, decel, rate, turn, look, gain, first):
+    def __init__(self, axle, delay, accel, decel, rate, turn, look, gain, first, dt=0.1):
         self.axle, self.delay, self.accel, self.decel, self.rate, self.turn = axle, delay, accel, decel, rate, turn
-        self.look, self.gain, self.first = look, gain, first
+        self.look, self.gain, self.first, self.dt = look, gain, first, dt
 
-    def roll(self, x, y, heading, v, w, before, command, lasts=None):
-        """From the outline's centre at (x, y, HEADING), V m/s forward and W rad/s, under the command BEFORE until the delay is over, then
-        COMMAND, and a stop after LASTS seconds (None: to its own end). → [the poses of the centre to the standstill] per braking."""
-        return [self._roll(x, y, heading, v, w, before, command, lasts, share) for share in (1.0, WEAK)]
+    def state(self, x, y, heading, v=0.0, w=0.0):
+        """With the outline's centre at (x, y)."""
+        return State(x - self.axle * math.cos(heading), y - self.axle * math.sin(heading), heading, v, w)
 
-    def _roll(self, x, y, heading, v, w, before, command, lasts, share):
-        x, y = x - self.axle * math.cos(heading), y - self.axle * math.sin(heading)
-        out, t = [(x + self.axle * math.cos(heading), y + self.axle * math.sin(heading), heading)], 0.0
-        turned = heading
-        while t < MOST:
-            now = before if t < self.delay - 1e-9 else command
-            if lasts is not None and t >= self.delay + lasts - 1e-9:
-                now = Stop(now)
-            v_goal, w_goal = now.goals(self, *out[-1], turned, share)
-            v += _near(v_goal - v, (self.decel * share if abs(v_goal) < abs(v) or v_goal * v < 0 else self.accel) * DT)
-            w_was = w
-            slower = abs(w_goal) < abs(w) or w_goal * w < 0
-            w += _near(w_goal - w, self.turn * (share if slower else 1.0) * DT)
-            turned += (w_was + w) / 2 * DT
-            mid = turned - (w_was + w) / 4 * DT
-            x, y, t = x + v * DT * math.cos(mid), y + v * DT * math.sin(mid), t + DT
-            out.append((x + self.axle * math.cos(turned), y + self.axle * math.sin(turned), turned))
-            if t > self.delay + DT / 2 and v == 0.0 and w == 0.0 and v_goal == 0.0 and w_goal == 0.0:
+    def centre(self, s):
+        return s.x + self.axle * math.cos(s.turned), s.y + self.axle * math.sin(s.turned)
+
+    def step(self, s, told, share=1.0):
+        """One step under what it is TOLD."""
+        decel, turned_by, w_goal, speed, back = self.decel * share, self.turn * share, 0.0, told["speed"], told.get("back", False)
+        if told.get("turn") is not None:
+            speed, off = 0.0, told["turn"] - s.turned
+            w_goal = max(-self.rate, min(self.rate, self.gain * off)) if abs(off) > 0.01 else 0.0
+        elif told["path"] and speed > 0.0:
+            c = self.centre(s)
+            at, left = ahead(told["path"], c[0], c[1], self.look)
+            speed = min(speed, math.sqrt(2 * decel * left))
+            if left > 1e-3:
+                off = wrap(math.atan2(at[1] - c[1], at[0] - c[0]) + (math.pi if back else 0.0) - s.turned)
+                w_goal = max(-self.rate, min(self.rate, self.gain * off))
+                if abs(off) > self.first:
+                    speed = 0.0
+        goal = -speed if back else speed
+        v = s.v + _near(goal - s.v, (decel if abs(goal) < abs(s.v) or goal * s.v < 0 else self.accel) * self.dt)
+        w = s.w + _near(w_goal - s.w, (turned_by if abs(w_goal) < abs(s.w) or w_goal * s.w < 0 else self.turn) * self.dt)
+        mid, by = s.turned + (s.w + w) / 4 * self.dt, (s.v + v) / 2 * self.dt
+        return State(s.x + by * math.cos(mid), s.y + by * math.sin(mid), s.turned + (s.w + w) / 2 * self.dt, v, w)
+
+    def roll(self, s, before, told, lasts=None, share=1.0):
+        """From S, under the command BEFORE until the delay is over, then as TOLD, and a stop after LASTS seconds (None: to its own end).
+        → the poses of the outline's centre to the standstill."""
+        out, late = [self.centre(s) + (s.turned,)], int(round(self.delay / self.dt))
+        end = None if lasts is None else late + int(round(lasts / self.dt))
+        for i in range(int(MOST / self.dt)):
+            now = before if i < late else told if end is None or i < end else STOP
+            s = self.step(s, now, share)
+            out.append(self.centre(s) + (s.turned,))
+            if i >= late and s.v == 0.0 and s.w == 0.0 and (end is None or i >= end or now is STOP):
                 break
         return out
-
-
-class Follow:
-    """Along PATH [(x, y)] for the outline's centre at V m/s; BACK: in reverse."""
-
-    def __init__(self, path, v, back=False):
-        self.path, self.v, self.back = [tuple(p) for p in path], v, back
-
-    def goals(self, d, x, y, heading, turned, share):
-        at, left = ahead(self.path, x, y, d.look)
-        if left <= 1e-3:
-            return 0.0, 0.0
-        off = wrap(math.atan2(at[1] - y, at[0] - x) + (math.pi if self.back else 0.0) - heading)
-        w = max(-d.rate, min(d.rate, d.gain * off))
-        if abs(off) > d.first:
-            return 0.0, w
-        v = min(self.v, math.sqrt(2 * d.decel * share * left))
-        return -v if self.back else v, w
-
-
-class Turn:
-    """On the spot until TO, rad; not brought into ±π, so that it says which way round."""
-
-    def __init__(self, to):
-        self.to = to
-
-    def goals(self, d, x, y, heading, turned, share):
-        off = self.to - turned
-        return 0.0, max(-d.rate, min(d.rate, d.gain * off)) if abs(off) > 0.01 else 0.0
-
-
-class Stop:
-    """Stand still. AFTER: what it did before; a chair that slides on does not steer."""
-
-    def __init__(self, after=None):
-        pass
-
-    def goals(self, d, x, y, heading, turned, share):
-        return 0.0, 0.0
 
 
 def ahead(path, x, y, look):
@@ -108,14 +97,15 @@ def ahead(path, x, y, look):
     return (ax + (bx - ax) * s / legs[i], ay + (by - ay) * s / legs[i]), left
 
 
-def between(poses, step=0.05, turn=0.05):
-    """POSES of a chair that turns about its outline's centre, with poses filled in: turned first, then moved."""
+def between(poses):
+    """POSES of a chair that turns about its outline's centre, first turned and then moved; a turn in parts, none so large that the outline
+    could pass by between them."""
     out = [poses[0]]
     for x1, y1, h1 in poses[1:]:
         x0, y0, h0 = out[-1]
-        by, far = wrap(h1 - h0), math.hypot(x1 - x0, y1 - y0)
-        n, m = math.ceil(abs(by) / turn), math.ceil(far / step)
-        out += [(x0, y0, h0 + by * i / n) for i in range(1, n + 1)] + [(x0 + (x1 - x0) * i / m, y0 + (y1 - y0) * i / m, h0 + by) for i in range(1, m + 1)]
+        by = wrap(h1 - h0)
+        n = math.ceil(abs(by) / 0.1)
+        out += [(x0, y0, h0 + by * i / n) for i in range(1, n + 1)] + [(x1, y1, h0 + by)]
     return out
 
 
