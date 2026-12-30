@@ -25,6 +25,14 @@ def turn(to, rate=math.inf):
     return {"speed": 0.0, "path": None, "turn": to, "rate": rate}
 
 
+class Way(list):
+    """Poses [(x, y, heading)] of the outline's centre, the first the present one, and ENDS, by how many seconds from now it is past each."""
+
+    def __init__(self, poses, ends):
+        super().__init__(poses)
+        self.ends = ends
+
+
 class Drive:
     """What a base says of its chair. AXLE: metres its outline's centre is ahead of the axle; DELAY: s until a command takes effect; ACCEL,
     DECEL m/s²; RATE rad/s and TURN rad/s² of its turning; and how it follows a path: it steers at the point LOOK metres on, by GAIN per rad
@@ -76,7 +84,7 @@ class Drive:
             out.append(self.centre(s) + (s.turned,))
             if i >= late and s.v == 0.0 and s.w == 0.0 and (end is None or i >= end or now is STOP):
                 break
-        return out
+        return Way(out, [i * self.dt for i in range(len(out))])
 
 
 def ahead(path, x, y, look):
@@ -111,6 +119,15 @@ def between(poses):
         n = math.ceil(abs(by) / 0.1)
         out += [(x0, y0, h0 + by * i / n) for i in range(1, n + 1)] + [(x1, y1, h0 + by)]
     return out
+
+
+def ticks(poses, dt):
+    """The Way through POSES, one a tick of DT, of a chair that moves as `between` has it."""
+    out, ends = [poses[0]], [0.0]
+    for i, p in enumerate(poses[1:], 1):
+        out += between([out[-1], p])[1:]
+        ends += [i * dt] * (len(out) - len(ends))
+    return Way(out, ends)
 
 
 def wrap(a):

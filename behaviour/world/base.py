@@ -13,12 +13,15 @@ first speed, a cut path and a cancel hold, the collision monitor's stop is `floo
     away(sector, length)    one short move into SECTOR, then hold
     turn(by)                on the spot by BY rad, left if positive, then hold
     limit(rate)             no turn faster than RATE rad/s from now on, None: its own; the pace of a corner that swings out is the chair's pace too
-    foresee(what, *args)    → (stated, weak), each [[(x, y, heading)]]: every pose of the outline's centre if it is told that now, until it stands again: once
+    foresee(what, *args)    → (stated, weak), each [swept.Way]: every pose of the outline's centre if it is told that now, until it stands again: once
                             with a stop one tick later and once to the command's own end; STATED with the braking the chair is said to
                             have, WEAK with less (empty: no such doubt). It moves nothing.
                             WHAT: follow (path, v, along), away, turn. A real chair's is world/swept.py's
     coming()                (x, y, v) of the centre where a command given now takes effect: a plan begins there
     axle                    metres the outline's centre is ahead of the point it turns about
+    terrain(k)              what semantic_world's TerrainMemory publishes of the ground around the chair, at the pose it has at tick k; None: it has no such sensor
+    kerbs(k)                [((x, y), (x, y), height)]: the kerbs that something sees at tick k, each a line in the map's metres; HEIGHT in m, up or down, or None:
+                            it sees that there is one and not how high
     floor_stopped()         the collision monitor stopped the chair this tick
     settle()                the tick is over: the next pose is what the robot did"""
 import copy
@@ -52,6 +55,12 @@ class FakeBase:
 
     def people(self, k):
         return self.truth(k)
+
+    def kerbs(self, k):
+        return []
+
+    def terrain(self, k):
+        return None
 
     def global_path(self, goal):
         return None
@@ -118,14 +127,14 @@ class FakeBase:
             me.settle()
             once.append((me.x, me.y, me.heading or 0.0))
         if what == "turn":
-            return [swept.between(once), [(self.x, self.y, h + args[0] * i / 63) for i in range(64)]], []
+            return [swept.ticks(once, self.dt), [(self.x, self.y, h + args[0] * i / 63) for i in range(64)]], []
         if what != "follow":
-            return [swept.between(once)], []
+            return [swept.ticks(once, self.dt)], []
         whole = [here]
         for x, y in args[0][1:]:
             if math.dist((x, y), whole[-1][:2]) > 1e-6:
                 whole.append((x, y, math.atan2(y - whole[-1][1], x - whole[-1][0])))
-        return [swept.between(once), swept.between(whole)], []
+        return [swept.ticks(once, self.dt), swept.between(whole)], []
 
     def floor_stopped(self):
         return False
@@ -273,6 +282,12 @@ class ReplayBase:
 
     def people(self, k):
         return self.log[k]["people"]
+
+    def kerbs(self, k):
+        return []
+
+    def terrain(self, k):
+        return None
 
     def global_path(self, goal):
         return None

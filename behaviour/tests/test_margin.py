@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests"), str(ROOT)]
 
 from world import margin  # noqa: E402
+from world.shapes import Shape, box  # noqa: E402
 
 INSIDE = {"road": (0.31, 0.25, 0.15, 0.02), "object": (0.21, 0.15, 0.07, 0.0), "person": (0.51, 0.45, 0.25, 0.10)}      # m, one in each band
 EDGE = {"road": (0.30, 0.20, 0.10), "object": (0.20, 0.10, 0.0), "person": (0.50, 0.40, 0.20)}
@@ -20,6 +21,10 @@ BANDS = ("ok", "close", "too_close", "critical")
 def outline(x, y, h, length=1.1, width=0.7):
     c, s = math.cos(h), math.sin(h)
     return [(x + a * c - b * s, y + a * s + b * c) for a, b in ((length / 2, width / 2), (-length / 2, width / 2), (-length / 2, -width / 2), (length / 2, -width / 2))]
+
+
+def roads(rects, off=0.05):
+    return [Shape("road", box(*r), off) for r in rects]
 
 
 @pytest.mark.parametrize("side,kind", EACH)
@@ -58,30 +63,30 @@ def test_left_is_the_chairs_left(degrees):
     h = math.radians(degrees)
 
     def there(ahead, left):                                  # a post of 0.2 m, in the chair's own axes
-        return [(3 + a * math.cos(h) - b * math.sin(h), 2 + a * math.sin(h) + b * math.cos(h)) for a, b in margin.box(ahead - .1, left - .1, ahead + .1, left + .1)]
+        return [(3 + a * math.cos(h) - b * math.sin(h), 2 + a * math.sin(h) + b * math.cos(h)) for a, b in box(ahead - .1, left - .1, ahead + .1, left + .1)]
     for left, side in ((0.65, "left"), (-0.65, "right")):
-        got = margin.gaps([(3, 2, h)], outline, {"object": [(there(0.0, left), 0.0)]})
+        got = margin.gaps([(3, 2, h)], outline, [Shape("object", there(0.0, left))])
         assert got == {(side, "object"): pytest.approx(0.2)}
-    got = margin.gaps([(3, 2, h)], outline, {"object": [(there(0.85, 0.0), 0.0)]})                                   # before it: both
+    got = margin.gaps([(3, 2, h)], outline, [Shape("object", there(0.85, 0.0))])                                   # before it: both
     assert got == {("left", "object"): pytest.approx(0.2), ("right", "object"): pytest.approx(0.2)}
 
 
 def test_a_narrow_path_is_near_on_both_sides_and_before_the_chair_is_in_it():
-    walls = margin.drawn([(2.0, -1.0, 9.0, 0.0), (2.0, 1.1, 9.0, 2.0)], 0.0)
-    assert margin.gaps([(0.0, 0.55, 0.0)], outline, {"road": walls}) == {}
+    walls = roads([(2.0, -1.0, 9.0, 0.0), (2.0, 1.1, 9.0, 2.0)], 0.0)
+    assert margin.gaps([(0.0, 0.55, 0.0)], outline, walls) == {}
     way = [(0.1 * n, 0.55, 0.0) for n in range(30)]
-    assert margin.gaps(way, outline, {"road": walls}) == {("left", "road"): pytest.approx(0.2), ("right", "road"): pytest.approx(0.2)}
+    assert margin.gaps(way, outline, walls) == {("left", "road"): pytest.approx(0.2), ("right", "road"): pytest.approx(0.2)}
 
 
 def test_a_turn_beside_a_kerb_counts_its_corners():
-    kerb = {"road": margin.drawn([(-5.0, -2.0, 5.0, 0.0)], 0.0)}
+    kerb = roads([(-5.0, -2.0, 5.0, 0.0)], 0.0)
     assert margin.gaps([(0.0, 0.70, 0.0)], outline, kerb)["right", "road"] == pytest.approx(0.35)
     turn = [(0.0, 0.70, math.radians(5 * n)) for n in range(19)]
     assert min(margin.gaps(turn, outline, kerb).values()) == pytest.approx(0.70 - math.hypot(0.55, 0.35), abs=0.002)
 
 
 def test_a_way_that_crosses_the_edge_is_critical():
-    m, kerb = margin.Margins(), {"road": margin.drawn([(1.0, -5.0, 5.0, 5.0)])}
+    m, kerb = margin.Margins(), roads([(1.0, -5.0, 5.0, 5.0)])
     stop = [(0.05 * n, 0.0, 0.0) for n in range(12)]                       # 0.55 m to stop, and 0.45 m to the edge
     assert m.read(margin.gaps(stop, outline, kerb))["left", "road"] == "critical"
     assert margin.Margins().read(margin.gaps(stop, outline, kerb), {})["left", "road"] == "too_close"        # it leads there, and the chair can still stop
@@ -89,7 +94,7 @@ def test_a_way_that_crosses_the_edge_is_critical():
 
 def test_an_edge_badly_seen_is_nearer():
     at = [(0.0, 0.70, 0.0)]                                                 # 0.35 m
-    said = [margin.Margins().read(margin.gaps(at, outline, {"road": margin.drawn([(-5.0, -2.0, 5.0, 0.0)], off)}))["right", "road"] for off in (0.05, 0.10, 0.20, 0.30)]
+    said = [margin.Margins().read(margin.gaps(at, outline, roads([(-5.0, -2.0, 5.0, 0.0)], off)))["right", "road"] for off in (0.05, 0.10, 0.20, 0.30)]
     assert said == ["ok", "close", "too_close", "critical"]
 
 
@@ -124,8 +129,9 @@ def seen(grid):
 def test_the_semantic_worlds_grid_gives_the_kerb_the_post_and_the_unknown():
     got = seen(terrain())
     assert got["right", "road"] == pytest.approx(0.35 - 0.05, abs=0.051) and ("left", "road") not in got
-    got = seen(terrain(kerb=0.0, unseen=-0.80))
-    assert 0.20 < got["right", "road"] < 0.45
+    assert seen(terrain(kerb=0.0, unseen=-0.80)) == {}                       # the drawn map says pavement there, and the grid nothing against it …
+    got = margin.gaps([(0.0, 0.0, 0.0)], outline, margin.from_terrain(terrain(kerb=0.0, unseen=-0.80), walk=lambda x, y: y > -0.80))
+    assert 0.20 < got["right", "road"] < 0.51                                # … and here neither says it (the grid alone was asked before, so drawn pavement it had not seen was road)
     got = seen(terrain(kerb=0.0, post=(0.0, 0.75)))
     assert 0.10 < got["left", "object"] < 0.30 and ("right", "object") not in got
 
@@ -140,7 +146,7 @@ def test_unknown_ground_is_road():
           m=O(load=lambda: {"cells": cells, "zones": {"walk": {}}}, zone_kind=lambda z: "sidewalk"))
     g = ground.Ground(h)
     g.refresh()
-    got = margin.gaps([(2.0, 0.55, 0.0)], g.outline, {"road": margin.drawn(g.bad, 0.0)})
+    got = margin.gaps([(2.0, 0.55, 0.0)], g.outline, [Shape(s.kind, s.points) for s in g.bad])
     assert got == {("left", "road"): pytest.approx(0.10), ("right", "road"): pytest.approx(0.20)}
 
 
@@ -274,8 +280,7 @@ def test_a_road_or_a_thing_that_near_stops_it_and_only_a_person_starts_it_again(
         at["k"] += 1
         if kind == "road":
             at.setdefault("still", self.bad)
-            self.bad = at["still"] + ([strip] if 6 <= at["k"] < 20 else [])
-            self.near = margin.drawn(self.bad)
+            self.bad = at["still"] + (roads([strip]) if 6 <= at["k"] < 20 else [])
     monkeypatch.setattr(ground.Ground, "refresh", refresh)
     if kind == "object":
         x0, y0, x1, y1 = strip

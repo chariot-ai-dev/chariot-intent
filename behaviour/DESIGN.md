@@ -381,12 +381,17 @@ The owner: a crossing, with or without a light, is not the chair's to handle. It
   event of its tick, taken or refused, and never comes again. In the tick of an end `no_start` stands in place of `may_start`, so the order in
   which rules fire cannot matter. The motion side keeps the tick of the last start and of the last end, and moves only if the start is newer.
 - **The swept outline.** A movement is allowed as a whole: `Base.foresee` gives every pose from now to the standstill, for each braking the
-  chair may have, and `Ground.lets` asks whether the outline stays off the road over all of them (`world/swept.py`, `world/ground.py`). The motion side
+  chair may have, and `guard.refuses` asks whether the outline stays off the road over all of them (`world/swept.py`, `world/guard.py`). The motion side
   asks once for the plan to its end; and last, in `send`, for every command, one tick of it with a stop after: a stop at the next tick is then
   always clear.
+- **Steps** (the owner, 2026-12-30). By itself at most 20 mm up or down; a higher one, or one of unknown height, is one more shape in the list, an edge like the road's. The map's links, a kerb that is
+  seen (`Base.kerbs`, its height optional) and the height grid can each tell of one, and none of them can lift what another says.
+- **One check, one list.** Every mover's every command passes that one function, and it reads one list of shapes: roads in any direction, things, what the height grid sees, and whoever
+  moves with the way they go (`world/shapes.py`). There were several lists and two checks before, and each finding of the review was something one of them did not have.
 - **The room beside it is a word** (2026-12-30, in place of one hard 0.30 m). The host states `margin(side, kind, band)` over the way the chair is about to go; `slow_near`, `creep` and
   `wait_near` (nav) and `hand_over_road` and `hand_over_object` (wc) answer, one rule a band. The closed types stand by themselves in `domains/margin_types.llp`, so that a car's host can state the same
-  words with its own numbers. The numbers are `world/margin.py`'s table and nowhere in a rule. `send` does not read the words: it holds the physical limit alone.
+  words with its own numbers. The numbers are `world/margin.py`'s table and nowhere in a rule. `send` does not read the words: it holds the physical limit alone. `wait_near` is
+  a veto on every move, `drive_away` too, and `critical` is said on until the chair stands and has handed over, or the person has gone.
 - **What went out:** the commits, the approach and the edge, the ramps' pace, `consent`, `can_clear`, `min_walk` and the signal's readings. The
   history has them. A crossing keeps its zone, its lanes and its light in the nets: the world model still sees them.
 - **A list of what is allowed.** `world/ground.py` names the ground for walking. The old gate named the crossing, so a zone of kind lane that was

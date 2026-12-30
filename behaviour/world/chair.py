@@ -9,7 +9,7 @@ from .reader import parse
 
 # The scene's words of the person → the ports they enter by: goal_reach(X) → goal_reach(D) and place(D); start → go_on; veto(K) → stop_now.
 # go_on and stop_now are the names the road's page takes them by (metis-worlds road/domains/task).
-PORTS = tuple(motion.GO) + tuple(motion.HOLD) + ("drive_away", "slow", "creep")
+PORTS = tuple(motion.GO) + tuple(motion.HOLD) + ("drive_away", "wait_near", "slow", "creep")
 
 
 def port_of(rule):
@@ -61,7 +61,7 @@ class Chair:
         self.world.read()
         self.facts = dict(self.world.facts)
         self._person_facts()
-        self.fired, self.refused, self.said, self.capped = [], [], [], None
+        self.fired, self.refused, self.said, self.capped, self.near = [], [], [], None, None
         return True
 
     def _person(self, k):
@@ -130,6 +130,10 @@ class Chair:
             self.refused.append({"tick": self.k, "command": "go(%s)" % d, "to": met["to"], "zone": met["zone"], "refused": True,
                                  "reading": met["reading"], "by": member})
             return
+        if name == "wait_near":                             # nav's veto on whatever moves the chair, the responder's too
+            self.sequence.append((name, None))
+            self.near = (name, member)
+            return
         if port_of(name) in ("slow", "creep"):              # nav's limits on what the controls' holder says: no command to move, and the lower one counts
             self.sequence.append((port_of(name), None))
             if self.capped is None or port_of(name) == "creep":
@@ -155,6 +159,8 @@ class Chair:
         self.sequence = []
         if v["rule"] in ("slow", "creep") and self.capped:
             rule, member = self.capped
+        if v["rule"] == "wait_near" and self.near:
+            rule, member = self.near
         for m in list(self.commands):
             name, life = self.commands[m]
             if life <= 1:

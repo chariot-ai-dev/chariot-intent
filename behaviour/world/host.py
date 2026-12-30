@@ -216,6 +216,15 @@ class Host:
                 out.append(Mover(t, p["lane"], p["s"], dynamics_for(cls, v=d["speed"].get(t, 0.0)), length=th.get("length", 4.5), vclass=cls))
         return out
 
+    def vehicles(self):
+        """… and where they are: [(name, x, y of the middle, heading, m/s, length)]."""
+        out, speed = [], self.m.load()["speed"]
+        for c in self.cars():
+            (x0, y0), (x1, y1) = self.lanemap.lanes[c.lane].shape
+            h, s = math.atan2(y1 - y0, x1 - x0), c.s - c.length / 2
+            out.append((c.id, x0 + s * math.cos(h), y0 + s * math.sin(h), h, speed.get(c.id, 0.0), c.length))
+        return out
+
     # ── geometry the stand-in reads ──
     def zone_of(self, c):
         return self.m.zone_of(c)

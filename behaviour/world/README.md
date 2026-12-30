@@ -70,7 +70,7 @@ The header's `image` must equal `domains/image.golden`.
 ## The motion side (wc-motion, docs/MOTION.md)
 
 `motion.py` is the semantic world, the route, the restrictor and the mover behind one function, `Motion.tick`. `ground.py` is where the chair may be
-while it drives itself (DESIGN §18). `chair.py` is the behaviour
+while it drives itself (DESIGN §18), `margin.py` the words of the room beside it, `shapes.py` the one list of what is around, `guard.py` the last check on every move. `chair.py` is the behaviour
 side: the person's atoms, the fired rules turned into the tick's commands, the record. `local.py` is the semantic local planner, stdlib
 only. `base.py` is what the planner needs of a robot, with a fake differential drive for the bench and a replay of a recorded run.
 

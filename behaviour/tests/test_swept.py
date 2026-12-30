@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from test_road import made  # noqa: E402
 from world import base, ground, motion, reader, swept  # noqa: E402
+from world.shapes import apart, box  # noqa: E402
 
 DRIVE = swept.Drive(axle=0.35, delay=0.1, accel=1.0, decel=1.0, rate=0.7, turn=1.5, look=0.6, gain=2.5, first=0.8)
 
@@ -68,7 +69,7 @@ def test_a_chair_with_a_delay_keeps_its_distance_before_the_road(tmp_path, x, y,
     place it was to stand. In every pose, the stop included, the whole distance is kept."""
     w, b, ends = beside(tmp_path, degrees, y, "c61_11", 30, x)
     road = [z["rect"] for z in w.scene.net["zones"] if z["id"] in ("xw", "road")]
-    assert min(ground._apart(w.ground.outline(*p), r) for p in b.poses for r in road) >= ground.KEEP
+    assert min(apart(w.ground.outline(*p), box(*r)) for p in b.poses for r in road) >= ground.KEEP
     assert [e[0] for e in ends] == ["leg_end(crossing)"]
 
 

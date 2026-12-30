@@ -49,9 +49,12 @@ drives. To turn on the spot it needs its diagonal; where a turn does not fit, it
 
 **Without a drawn map it does not start by itself.** The drawn map carries the low kerbs. The sensors' grid sees steps from 0.10 m on and cannot tell a road from a pavement.
 
-**One last check comes before every command,** whatever rule, plan or yield asks for it (`send` in `world/motion.py`). It knows none of the steps above. It takes where the chair is
+**Steps.** By itself the chair takes a step of at most 20 mm, up or down. A higher one, or one whose height nobody knows, is an edge like the road's: it stops before it and hands over. A step
+between 20 and 100 mm that no map draws and no sensor reports as a kerb is not known to it: [ROAD.md](ROAD.md#steps).
+
+**One last check comes before every command** by which the chair moves itself, whatever rule, plan or yield asks for it (`world/guard.py`). It knows none of the steps above. It takes where the chair is
 and how fast, the command still on its way, the new command, and a stop after it, and rolls that forward with the function that also moves the
-simulated chair (`world/swept.py`). If any part of the outline would cross a road's edge or touch anything, the chair holds. A plan is also checked to its own
+simulated chair (`world/swept.py`). If any part of the outline would cross a road's edge or touch anything, a person who walks across included, the chair holds. A plan is also checked to its own
 end before it begins, once with the braking the vehicle is said to have and once with half of it: with half it must still stay off the road. If the short way round would
 swing the front too near the road, it turns the other way round.
 
@@ -71,7 +74,7 @@ the motion side holds it again by itself (`tests/test_authority.py`, with random
 road. They know who drives from the vehicle controller, which reports whether a person's stick, the radio or a helper has the chair. If the
 person lets go on the road, the chair stands there, and it refuses a start until all of it is on ground for walking.
 
-**Two places hold the rule, each by itself.** The chair's rules (`domains/wc_domain.llp`) end the drive. The motion side (`world/ground.py`,
+**Two places hold the rule, each by itself.** The chair's rules (`domains/wc_domain.llp`) end the drive. The motion side (`world/guard.py`,
 `world/motion.py`) lets no path, no turn and no short move take the outline onto a road, whatever the rules say. `tests/test_road.py` tries every
 way onto a road that we know of, also with rules that always say "go".
 
@@ -188,9 +191,9 @@ Group_at on a narrow path; wait vs detour, the detour the planner's goal (DESIGN
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S4 | tickets | planner; wc `wait`; planner after the wait | planner 1–30, nav 31–38, planner 39–123 | pass |
+| S4 | tickets | planner; wc `wait`; planner after the wait | planner 1–30, nav 31–38, planner 39–118 | pass |
 | S4 | path | ends plaza_w, path_b, plaza_e; never path_a beyond c12_0 | plaza_w, path_b, plaza_e; ends at c36_0 | pass |
-| S4 | reached | c36_0 by tick 140 | tick 123 | pass |
+| S4 | reached | c36_0 by tick 140 | tick 118 | pass |
 
 ### S5: curb and crossing
 
@@ -199,7 +202,7 @@ The route leads to the ramp and the leg ends there (DESIGN §18); a granted `go`
 | run | card | bound | recorded | |
 |---|---|---|---|---|
 | S5 | refusal | `go(n)` at tick 2 by wc, on curb(sw_s,road), not moved | `go(n)` at tick 2 by wc, on curb(sw_s,road); its zone never entered | pass |
-| S5 | leg | hands over on sw_s by tick 40: crossing; then stands, never on a road | tick 31: crossing; at [59.5, 1.9881] on sw_s, not moved after, on a road at no tick | pass |
+| S5 | leg | hands over on sw_s by tick 40: crossing; then stands, never on a road | tick 29: crossing; at [59.5, 1.9881] on sw_s, not moved after, on a road at no tick | pass |
 
 ### S7: park path, one person stops on it
 
@@ -208,7 +211,7 @@ The yield's bounded wait, then the standing walker a blocker by role and the det
 | run | card | bound | recorded | |
 |---|---|---|---|---|
 | S7 | path | ends plaza_w, path_b, plaza_e; never path_a beyond c12_0 | plaza_w, path_b, plaza_e; ends at c36_0 | pass |
-| S7 | reached | c36_0 by tick 140 | tick 121 | pass |
+| S7 | reached | c36_0 by tick 140 | tick 117 | pass |
 
 ### S8: sidewalk, one person stops on the only way
 

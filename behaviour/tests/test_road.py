@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 import scene  # noqa: E402
-from world import base, cards, ground, motion, reader, record, swept  # noqa: E402
+from world import base, cards, ground, guard, motion, reader, record, swept  # noqa: E402
 
 
 def made(tmp_path, name, change=None):
@@ -136,7 +136,7 @@ def test_beside_the_kerb_it_can_go_on_along_it_and_not_turn(tmp_path, degrees, o
     w = motion.Motion(reader.read(ROOT / "scenes" / "S1" / "S1.atoms"), tmp_path)
     w.read()
     h = math.radians(degrees)
-    assert w.m.ground.lets(swept.between([(55.0, 2.5, 0.0), (55.0 + math.cos(h), 2.5 + math.sin(h), h)]), ground.KEEP) == ok
+    assert (guard.refuses(swept.between([(55.0, 2.5, 0.0), (55.0 + math.cos(h), 2.5 + math.sin(h), h)]), w.m.ground.outline, w.m.ground.bad, more=0.30) is None) == ok
 
 
 def test_no_detour_around_a_person_leads_over_a_road(tmp_path):

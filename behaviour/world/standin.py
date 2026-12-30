@@ -23,6 +23,7 @@ class StandIn:
         self.x, self.y = float(sc.chair["x"]), float(sc.chair["y"])
         self.speed = float(sc.chair["speed"])          # m/s, the scene's
         self.heading, self.v = None, 0.0
+        self.went = []                                 # [(x, y, heading)] of the last move, corner by corner
         self.goal = None
 
     def cell(self):
@@ -106,14 +107,19 @@ class StandIn:
         self.y += fwd * uy + d * ux
         self.heading = math.atan2(fwd * uy + d * ux, fwd * ux - d * uy)
         self.v = step / self.h.scene.dt
+        self.went.append((self.x, self.y, self.heading))
         return True
 
     def points(self, route):
         """The line through ROUTE's cells."""
         return [self.h.xy(c) for c in route]
 
+    def onward(self, pts):
+        """PTS, the places it goes through, less those it need not go to."""
+        return pts
+
     def move(self, cmd, route, r, pace=None):
-        step = (pace or self.speed) * self.h.scene.dt
+        step, self.went = (pace or self.speed) * self.h.scene.dt, []
         if cmd == "go":
             keep = self._along_strip(route)
             if keep is not None:
@@ -125,6 +131,7 @@ class StandIn:
                     pass                                   # not yet at its cell's centre: through it
                 else:
                     pts = pts[1:]
+                pts = self.onward(pts)
             left, moved = step, 0.0
             for px, py in pts:
                 dd = math.hypot(px - self.x, py - self.y)
@@ -136,8 +143,10 @@ class StandIn:
                     self.y += (py - self.y) * left / dd
                     moved += left
                     left = 0.0
+                    self.went.append((self.x, self.y, self.heading))
                     break
                 self.x, self.y = px, py
+                self.went.append((px, py, self.heading))
                 moved += dd
                 left -= dd
             self.v = moved / self.h.scene.dt
@@ -149,6 +158,7 @@ class StandIn:
             here, to = self.cell(), self.h.cell_at(nx, ny)
             if to is not None and (to == here or to in self.h.neighbours(here)):
                 self.x, self.y, self.heading, self.v = nx, ny, h, self.speed
+                self.went.append((nx, ny, h))
                 return True
         self.v = 0.0
         return False

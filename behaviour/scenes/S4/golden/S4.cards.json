@@ -17,7 +17,7 @@
      [
       "planner",
       39,
-      123
+      118
      ]
     ],
     "rows": [
@@ -36,7 +36,7 @@
        [
         "planner",
         39,
-        123
+        118
        ]
       ]
      },
@@ -68,7 +68,7 @@
        [
         "planner",
         39,
-        123
+        118
        ]
       ]
      }
@@ -121,7 +121,7 @@
   },
   {
    "actual": {
-    "tick": 123
+    "tick": 118
    },
    "card": "reached",
    "expect": {
@@ -133,6 +133,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "cdf2879b5511",
+ "image": "7b328ae21af1",
  "scene": "S4"
 }

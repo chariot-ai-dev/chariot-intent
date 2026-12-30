@@ -2,17 +2,19 @@
 else is a road to it: a crossing, a car lane, a driveway, a cycle way, and every place the map does not know.
 
 A list of what is allowed, not of what is forbidden: a kind this file has never heard of is a stop. The boundary is the map's own, in metres
-(a zone's rectangle, a lane's strip), not its cells': a pavement that ends at 8.30 ends there. `lets` is the one judgement of a movement: the
-whole outline, edges included, over the whole way (`Mover.send` and `Planned.send` in world/motion.py ask it last, of every command)."""
+(a zone's rectangle, a lane's strip, whichever way it runs), not its cells': a pavement that ends at 8.30 ends there. A map that draws something
+in another form is refused when it is loaded: what the chair cannot read it must not drive by. Movements are judged in world/guard.py."""
 import math
 
 from . import margin
+from .shapes import Shape, apart, body, box, holds, hull, strip
 
 WALK = ("sidewalk", "path", "plaza")
 WHY = {"crossing": "crossing", None: "unknown"}        # any other kind: road
 KEEP = margin.TABLE["road"][0] + margin.UNSURE         # m the line it drives and the place it stops at keep from all other ground: the word there is ok
-FLOOR = margin.TABLE["road"][2] + margin.UNSURE        # m no plan goes under: nearer the word is critical
-TRACK = 0.05                           # m of FLOOR a plan may lose farther on, where it is planned again before the chair comes there
+ZONE, LANE = {"id", "kind", "rect", "width", "lanes"}, {"id", "from", "to", "width", "speed"}           # all that a map may say of one
+LINK = {"kind", "a", "b", "height"}
+THIN = 1e-3                            # m to each side of a step's line
 FAR = 1000.0                           # m of unknown ground around the map
 EPS = 1e-6
 
@@ -21,7 +23,9 @@ class Ground:
     def __init__(self, h):
         self.h, self.cell = h, float(h.scene.header["cell"])
         self.length, self.width = float(h.scene.chair["length"]), float(h.scene.chair["width"])
-        self.kinds, self.known, self.bad, self.near = {}, None, [], []
+        self.kinds, self.known, self.bad = {}, None, []        # BAD: [Shape], all ground that is not for walking, and the steps that are too high
+        self.steps = {}                                        # {the two zones: the step's corners}
+        readable(h.scene.net)
 
     def refresh(self):
         """Read the map again: it may have learned something."""
@@ -42,32 +46,40 @@ class Ground:
                 continue
             for o in [z] + [o for o in rects if o != z and not self.why(kinds[o])]:      # a cell holds one zone's name, and the edge may run through it
                 a0, b0, a1, b1 = rects[o]
-                box = max(x0, a0), max(y0, b0), min(x1, a1), min(y1, b1)
+                part = max(x0, a0), max(y0, b0), min(x1, a1), min(y1, b1)
                 if o == z:
-                    box = self._widened(box, rects[z], d["zones"][z].get("width"))
-                if box[2] - box[0] > EPS and box[3] - box[1] > EPS:
-                    walk.add(box)
+                    part = self._widened(part, rects[z], d["zones"][z].get("width"))
+                if part[2] - part[0] > EPS and part[3] - part[1] > EPS:
+                    walk.add(part)
         roads = [r for z, r in rects.items() if self.why(kinds[z])]
         roads += [(i * c, j * c, (i + 1) * c, (j + 1) * c) for (i, j), z in known.items() if self.why(kinds.get(z)) and z not in rects]
+        slanted = []
         for ln in lanes:
-            (x0, y0), (x1, y1), w = ln["from"], ln["to"], float(ln["width"]) / 2
-            if y0 == y1 or x0 == x1:
-                roads.append((min(x0, x1) - (w if x0 == x1 else 0), min(y0, y1) - (w if y0 == y1 else 0),
-                              max(x0, x1) + (w if x0 == x1 else 0), max(y0, y1) + (w if y0 == y1 else 0)))
-        self.bad = _others(_runs(walk), roads)
-        self.near = margin.drawn(self.bad)
+            a, b, w = tuple(map(float, ln["from"])), tuple(map(float, ln["to"])), float(ln["width"])
+            if a[0] == b[0] or a[1] == b[1]:
+                xs, ys = zip(*strip(a, b, w))
+                roads.append((min(xs), min(ys), max(xs), max(ys)))
+            else:
+                slanted.append(strip(a, b, w))
+        self.steps = _steps(self.h.scene.net, {z: r for z, r in rects.items() if not self.why(kinds[z])}, self._widened)
+        self.bad = [Shape("road", p, margin.UNSURE, "map") for p in [box(*r) for r in _others(_runs(walk), roads)] + slanted] + \
+            [Shape("road", p, margin.UNSURE, "step") for p in self.steps.values()]
 
     @staticmethod
-    def _widened(box, rect, width):
+    def _widened(part, rect, width):
         """BOX, a cell's part of RECT, out to the walk's stated WIDTH where it lies on RECT's long side: S4's path is 1.6 m and one cell wide."""
-        (a0, b0, a1, b1), (x0, y0, x1, y1) = rect, box
+        (a0, b0, a1, b1), (x0, y0, x1, y1) = rect, part
         along = a1 - a0 >= b1 - b0
         more = ((width or 0.0) - (b1 - b0 if along else a1 - a0)) / 2
         if more <= 0.0:
-            return box
+            return part
         if along:
             return x0, y0 - more * (y0 <= b0 + EPS), x1, y1 + more * (y1 >= b1 - EPS)
         return x0 - more * (x0 <= a0 + EPS), y0, x1 + more * (x1 >= a1 - EPS), y1
+
+    def stepped(self, a, b):
+        """Between the cells A and B is a step that the chair does not take by itself."""
+        return frozenset(self.known[0].get(tuple(int(v) for v in c[1:].split("_"))) for c in (a, b)) in self.steps
 
     def why(self, kind):
         """What stops the chair at a place of KIND, or None: it may go there."""
@@ -75,68 +87,40 @@ class Ground:
 
     def at(self, x, y):
         """What stops the chair at the point (x, y), or None."""
-        if not any(x0 + EPS < x < x1 - EPS and y0 + EPS < y < y1 - EPS for x0, y0, x1, y1 in self.bad):
+        if not any(s.box[0] < x < s.box[2] and s.box[1] < y < s.box[3] and holds(s.points, x, y, EPS) for s in self.bad):
             return None
         return self.why(self.kinds.get((math.floor(x / self.cell), math.floor(y / self.cell)))) or "road"
 
-    def outline(self, x, y, heading, front=0.0):
-        """Its corners; FRONT: with so many metres more before it."""
-        c, s, p, q = math.cos(heading), math.sin(heading), self.length / 2, self.width / 2
-        return [(x + a * c - b * s, y + a * s + b * c) for a, b in ((p + front, q), (-p, q), (-p, -q), (p + front, -q))]
+    def outline(self, x, y, heading):
+        """Its corners."""
+        return body(x, y, heading, self.length, self.width)
 
     def off(self, x, y, heading):
         """A part of the outline is not on ground for walking."""
         return self.room(x, y, heading, 0.0) < 0.0
 
-    def room(self, x, y, heading, most=math.inf, front=0.0):
+    def room(self, x, y, heading, most=math.inf):
         """Metres from the outline, its edges included, to the nearest ground that is not for walking; -1.0 on it. MOST: enough is known."""
-        return self._room(self.outline(x, y, heading, front), most)
+        return self._room(self.outline(x, y, heading), most)
 
     def _room(self, poly, most=math.inf):
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]
         lo_x, hi_x, lo_y, hi_y, least = min(xs), max(xs), min(ys), max(ys), most
-        for r in self.bad:
+        for s in self.bad:
+            r = s.box
             dx, dy = max(r[0] - hi_x, lo_x - r[2], 0.0), max(r[1] - hi_y, lo_y - r[3], 0.0)
-            if dx * dx + dy * dy >= least * least and (dx or dy or least > 0.0) and not (dx == dy == 0.0):
+            if (dx or dy) and dx * dx + dy * dy >= least * least:
                 continue
-            d = _apart(poly, r)
+            d = apart(poly, s.points)
             if d < 0.0:
                 return d
             least = min(least, d)
         return least
 
-    def lets(self, poses, keep=0.0):
-        """The chair may sweep POSES [(x, y, heading)], the first where it is now: at no time comes any part of its outline nearer than KEEP
-        to a road or to ground the map does not know, or, unless a plan asks for more, onto it. One that is nearer already may only move so that it never gets nearer again: not than
-        it is, and not than it has got on the way.
-        Between two poses the outline is within the hull of both, but for the bulge of the arc, which is taken off or, where every
-        tenth of a millimetre counts, made small by more poses."""
-        now = self.room(*poses[0], most=keep + 0.002)
-        if now < 0.0:
-            return False
-        free = now >= keep + 0.001
-        need = keep + 0.001 if free else min(now, keep) - EPS
-        reach = math.hypot(self.length, self.width)                  # no point of the chair is farther from its axle
-        for a, b in zip(poses, poses[1:]):
-            by = abs(b[2] - a[2])
-            way = math.dist(a[:2], b[:2])
-            if way < 1e-9 and by < 1e-9:
-                continue
-            bulge = (way + reach * by) * by / 8
-            n = 1 if free else max(1, math.ceil(math.sqrt(bulge / 1e-6)))
-            at = [tuple(p + (q - p) * i / n for p, q in zip(a, b)) for i in range(n + 1)]
-            for p, q in zip(at, at[1:]):
-                want = need + (bulge if free else 0.0)
-                if self._room(_hull(self.outline(*p) + self.outline(*q)), want + 0.001) < want - (0.0 if free else 2e-6):
-                    return False
-                if not free:
-                    need = max(need, min(self.room(*q, most=keep + 0.002), keep) - EPS)
-        return True
-
     def straight(self, a, b):
         """Headed from A to B, the chair's centre may go there and keep its distance."""
         h = math.atan2(b[1] - a[1], b[0] - a[0])
-        return self._room(_hull(self.outline(*a, h) + self.outline(*b, h)), KEEP + 0.002) >= KEEP + 0.002
+        return self._room(hull(self.outline(*a, h) + self.outline(*b, h)), KEEP + 0.002) >= KEEP + 0.002
 
     def turns(self):
         """Metres from other ground at which the chair can turn about its outline's centre and keep its distance."""
@@ -150,12 +134,17 @@ class Ground:
         """(x, y), a cell's centre, moved so far from all other ground that the chair can turn there and keep its distance, or NEED metres; to
         the middle where there is no such place."""
         need = need or self.turns()
-        y = self._between([(r[1], r[3]) for r in self.bad if r[0] < x < r[2]], y, need)
-        x = self._between([(r[0], r[2]) for r in self.bad if r[1] < y < r[3]], x, need)
+        y = self._between([c for s in self.bad if (c := s.cut(x, 0))], y, need)
+        x = self._between([c for s in self.bad if (c := s.cut(y, 1))], x, need)
         best = None
         for _ in range(8):                     # … and off the corners beside it, which lie on neither line
-            near = [(x - max(r[0], min(r[2], x)), y - max(r[1], min(r[3], y))) for r in self.bad]
-            near = [(math.hypot(dx, dy), dx, dy) for dx, dy in near if 1e-9 < math.hypot(dx, dy) < need - 1e-6]
+            near = []
+            for s in self.bad:
+                r = s.box
+                if max(r[0] - x, x - r[2], r[1] - y, y - r[3]) < need:
+                    fx, fy = s.nearest(x, y)
+                    near.append((math.hypot(x - fx, y - fy), x - fx, y - fy))
+            near = [n for n in near if 1e-9 < n[0] < need - 1e-6]
             room = min(near, default=(need,))[0]
             if best is None or room > best[0] + 1e-9:
                 best = room, x, y
@@ -181,12 +170,54 @@ class Ground:
     def gap(self, x, y, heading, ij):
         """Metres between the outline and the zone of cell IJ, where it begins near that cell."""
         c, z = self.cell, self.known[0].get(ij)
-        box = ((ij[0] - 1) * c, (ij[1] - 1) * c, (ij[0] + 2) * c, (ij[1] + 2) * c)
+        by = ((ij[0] - 1) * c, (ij[1] - 1) * c, (ij[0] + 2) * c, (ij[1] + 2) * c)
         own = next((r["rect"] for r in self.h.scene.net.get("zones") or () if r["id"] == z), None)
-        near = (max(box[0], own[0]), max(box[1], own[1]), min(box[2], own[2]), min(box[3], own[3])) if own else None
+        near = (max(by[0], own[0]), max(by[1], own[1]), min(by[2], own[2]), min(by[3], own[3])) if own else None
         if not near or near[0] >= near[2] or near[1] >= near[3]:
             near = (ij[0] * c, ij[1] * c, (ij[0] + 1) * c, (ij[1] + 1) * c)
-        return max(0.0, _apart(self.outline(x, y, heading), near))
+        return max(0.0, apart(self.outline(x, y, heading), box(*near)))
+
+
+def readable(net):
+    """Raises ValueError unless every zone and lane of NET is of a form this file reads whole: a zone a rectangle, a lane one straight strip."""
+    def number(v, least=-math.inf):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > least
+
+    for o in net.get("links") or ():
+        if set(o) - LINK or o.get("height") is not None and not number(o["height"]):
+            raise ValueError("the map: link %s-%s has something nothing here reads: %s" % (o.get("a"), o.get("b"), o))
+    for what, all_of_it, items in (("zone", ZONE, net.get("zones")), ("lane", LANE, net.get("lanes"))):
+        for o in items or ():
+            more = sorted(set(o) - all_of_it)
+            if more:
+                raise ValueError("the map: %s %s has %s, which nothing here reads" % (what, o.get("id"), ", ".join(more)))
+            r = o.get("rect") if what == "zone" else list(o.get("from") or ()) + list(o.get("to") or ())
+            if not r or len(r) != 4 or not all(map(number, r)) or (r[0] >= r[2] or r[1] >= r[3] if what == "zone" else r[:2] == r[2:]):
+                raise ValueError("the map: %s %s is no %s: %s" % (what, o.get("id"), "rectangle" if what == "zone" else "straight way", r))
+            if what == "lane" and not number(o.get("width"), 0.0) or "width" in o and not number(o["width"], 0.0):
+                raise ValueError("the map: %s %s has no width: %r" % (what, o.get("id"), o.get("width")))
+
+
+def _steps(net, walk, widened):
+    """{the two zones: corners}, a thin box along each border between two zones for walking {id: rect} that the chair may not cross by itself: a step
+    higher than STEP_ALONE, up or down, or of a height nobody says. A link may say its `height` in metres; a join or a ramp that does not is level;
+    a curb that does not, and a border with no link, is unknown."""
+    links, width, out = {frozenset((k["a"], k["b"])): k for k in net.get("links") or ()}, {z["id"]: z.get("width") for z in net.get("zones") or ()}, {}
+    for i, a in enumerate(sorted(walk)):
+        for b in sorted(walk)[i + 1:]:
+            r, s = walk[a], walk[b]
+            across = [min(r[k + 2], s[k + 2]) - max(r[k], s[k]) for k in (0, 1)]
+            if min(across) < -EPS or max(across) <= EPS or min(across) > EPS:      # apart, corner to corner, or one ground
+                continue
+            link = links.get(frozenset((a, b)), {"kind": "curb"})
+            high = link.get("height", None if link["kind"] == "curb" else 0.0)
+            if not margin.too_high(high):
+                continue
+            k = across.index(min(across))                                          # the line is x = at (0) or y = at (1)
+            at, wide = max(r[k], s[k]), [widened(q, q, width[z]) for z, q in ((a, r), (b, s))]
+            lo, hi = max(q[1 - k] for q in wide), min(q[3 - k] for q in wide)
+            out[frozenset((a, b))] = box(at - THIN, lo, at + THIN, hi) if k == 0 else box(lo, at - THIN, hi, at + THIN)
+    return out
 
 
 def _runs(boxes):
@@ -234,43 +265,3 @@ def _others(walk, roads):
             else:
                 rows.append([a, y0, b, y1])
     return out + [tuple(r) for r in rows]
-
-
-def _hull(points):
-    """The convex hull, counterclockwise."""
-    pts = sorted(set(points))
-    if len(pts) < 3:
-        return pts
-    out = []
-    for run in (pts, pts[::-1]):
-        part = []
-        for p in run:
-            while len(part) > 1 and (part[-1][0] - part[-2][0]) * (p[1] - part[-2][1]) - (part[-1][1] - part[-2][1]) * (p[0] - part[-2][0]) <= 0.0:
-                part.pop()
-            part.append(p)
-        out += part[:-1]
-    return out
-
-
-def _apart(poly, r):
-    """Metres between a convex polygon and the rectangle R; -1.0 when they overlap (touching is 0.0)."""
-    box = ((r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3]))
-    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
-    over = max(r[0] - max(xs), min(xs) - r[2], r[1] - max(ys), min(ys) - r[3])
-    edges = list(zip(poly, poly[1:] + poly[:1]))
-    for (ax, ay), (bx, by) in edges:
-        n = math.hypot(bx - ax, by - ay)
-        if n > 1e-12:
-            side = [((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / n for x, y in box]
-            own = [((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / n for x, y in poly]
-            over = max(over, min(side) - max(own), min(own) - max(side))
-    if over < -EPS:
-        return -1.0
-    least = min(math.hypot(max(r[0] - x, 0.0, x - r[2]), max(r[1] - y, 0.0, y - r[3])) for x, y in poly)
-    for x, y in box:
-        for (ax, ay), (bx, by) in edges:
-            dx, dy = bx - ax, by - ay
-            n = dx * dx + dy * dy
-            t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / n)) if n > 1e-12 else 0.0
-            least = min(least, math.hypot(ax + t * dx - x, ay + t * dy - y))
-    return least

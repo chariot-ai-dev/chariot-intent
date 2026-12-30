@@ -1,4 +1,4 @@
-"""The last word on every movement (world/ground.py `lets`, world/motion.py `send`; DESIGN §18): whatever rule, line, keep or yield asks for it, from
+"""The last word on every movement (world/guard.py, world/motion.py `send`; DESIGN §18): whatever rule, line, keep or yield asks for it, from
 the speed it has the chair crosses no road's edge and touches nothing. And the words of the room beside it (world/margin.py): it is never faster than
 its band allows. First the cases of a review, as it gave them; then streets, starts, speeds, delays, traffic and commands at random, measured on the
 street as it was drawn and not by the rules' own ground.
@@ -22,7 +22,8 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests"), str(ROOT)]
 
 from scene import SceneError  # noqa: E402
 from test_road import made  # noqa: E402
-from world import assumed, base, live, local, margin, motion, reader, swept  # noqa: E402
+from world import assumed, base, live, local, motion, reader, swept  # noqa: E402
+from world.shapes import Shape, box  # noqa: E402
 
 LIMIT = 0.30                                                      # the owner's, and not read from the rules
 PACE = ((0.35, 1.2), (0.25, 0.5), (0.15, 0.2), (0.0, 0.2))        # m to the road from which on, and m/s: the table's, with half a cell for the edge
@@ -125,7 +126,7 @@ def test_2_the_last_word_alone_stops_it_at_the_edge(tmp_path):
     for _ in range(12):
         w.m.send("follow", p.path, p.speeds[0], p.first)
         w.m.base.settle()
-    assert 0.0 <= w.ground.room(*w.m.base.poses[-1]) == min(w.ground.room(*q) for q in w.m.base.poses) < 0.25
+    assert 0.0 <= w.ground.room(*w.m.base.poses[-1]) == min(w.ground.room(*q) for q in w.m.base.poses) < 0.30               # 0.25 before: how far the edge may be off, 0.05, is taken off now
 
 
 def test_2_a_thing_in_the_way_is_not_touched(tmp_path):
@@ -133,7 +134,7 @@ def test_2_a_thing_in_the_way_is_not_touched(tmp_path):
     w = world(tmp_path, "S10", lambda s: s["chair"].update(at=[50.5, 0.8], **BENCH), 0.0)
     w.read()
     w.m._meet([])
-    w.m.solid = [(None, [(52.0, 0.7), (52.1, 0.7), (52.1, 0.8), (52.0, 0.8)])]
+    w.m.around = w.m.around + [Shape("object", box(52.0, 0.7, 52.1, 0.8))]
     for _ in range(12):
         w.m.send("follow", [(50.5, 0.8), (54.0, 0.8)], 1.2, 0.6)
         w.m.base.settle()
@@ -144,11 +145,11 @@ def test_2_but_it_may_turn_away_and_move_off(tmp_path):
     w = world(tmp_path, "S10", lambda s: s["chair"].update(at=[50.5, 2.41], **BENCH), degrees=40.0)       # its left front corner is 0.02 m off
     w.read()
     assert 0.0 < w.ground.room(*w.m.base.poses[0]) < 0.05
-    assert w.m._lets("turn", -1.0) and not w.m._lets("turn", 0.3) and not w.m._lets("away", 1, 0.6)
+    assert not w.m._refusal("turn", -1.0) and w.m._refusal("turn", 0.3) and w.m._refusal("away", 1, 0.6)
     w.m.send("turn", -1.0)
     for _ in range(3):
         w.m.base.settle()
-    assert w.m._lets("away", 6, 0.1)
+    assert not w.m._refusal("away", 6, 0.1)
 
 
 @pytest.mark.parametrize("delay", [0.0, 0.1, 0.2, 0.3])
@@ -243,7 +244,7 @@ def answers(facts):
         if band == "critical" and kind != "person" and "stands" in facts:
             out.append(("hand_over", "near_%s_%s" % (kind, side)))
         if band != "ok":
-            out.append(({"close": "slow", "too_close": "creep", "critical": "wait"}[band], None))
+            out.append(({"close": "slow", "too_close": "creep", "critical": "wait_near"}[band], None))
     return out
 
 
@@ -278,8 +279,7 @@ def unsteady(g, r, noise):
         if g.bad is not kept.get("off"):
             kept["still"] = g.bad
         dx, dy = r.uniform(-noise, noise), r.uniform(-noise, noise)
-        g.bad = kept["off"] = [(x0 + dx, y0 + dy, x1 + dx, y1 + dy) for x0, y0, x1, y1 in kept["still"]]
-        g.near = margin.drawn(g.bad)
+        g.bad = kept["off"] = [Shape(s.kind, [(x + dx, y + dy) for x, y in s.points], s.off, s.name) for s in kept["still"]]
     g.refresh = refresh
 
 

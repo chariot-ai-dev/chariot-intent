@@ -62,6 +62,14 @@ CHAIR = {
     "start once more": ({"go_on", "place(d0)"}, set()),
     "detour": ({"group_ahead", "way_held", "waited", "group_in(here)"}, GROUP),
 }
+# a road rule by which the chair moves → the same; drive_away's sector is the way it already goes
+MOVES = {
+    "accel": ({"below_target"}, TARGET),
+    "keep_limit": ROAD["keep_limit"], "keep_gap": ROAD["keep_gap"], "keep_cross": ROAD["keep_cross"],
+    "keep_lead": ({"lead_slow", "keep_ok"}, {"lead_ok"} | TARGET),
+    "inch_hidden": ({"zone_at(nextzone,at)", "zprio(nextzone,obj)", "by_rule(nextzone)", "conflict(nextzone)", "road_hidden(nextzone)", "inch_room(nextzone)", "zclear(nextzone)"}, NONE),
+    "drive_away": ({"resp_unst(drive_away)", "drive_away_sector(s0)"}, {"resp_unst(none)"}),
+}
 ON, BETWEEN = 3, 4                     # ticks a pair stands, and the free ticks before it in which the chair drives
 
 
@@ -93,10 +101,37 @@ def played(tmp_path, road, driving):
 
 
 def test_every_road_rule_that_does_not_speed_up_is_in_the_table():
-    """Left out: keep_lead (lead_slow needs a lead 2 m/s slower than the chair's own pace of 1.2) and the lateral stops (the chair has no lane to stop in)."""
+    """Left out: keep_lead (lead_slow needs a lead 2 m/s slower than the chair's own pace of 1.2) and the lateral stops (the chair has no lane to stop in).
+    Every one of the road's commands is in one table or the other."""
     from test_road_table import TAKEN, rules
-    road = {r for u in TAKEN for r in rules(FAMILY / ("%s.llp" % u)) if restrict.command(r) and restrict.command(r)[0] not in ("drive_away", "inch")}
-    assert {r for r in road if wanted(r, 1.0) != "more"} - {"keep_lead", "stop_lat_left", "stop_lat_right"} == set(ROAD)
+    road = {r for u in TAKEN for r in rules(FAMILY / ("%s.llp" % u)) if restrict.command(r)}
+    assert {r for r in road if restrict.command(r)[0] not in ("drive_away", "inch") and wanted(r, 1.0) != "more"} - {"keep_lead", "stop_lat_left", "stop_lat_right"} == set(ROAD)
+    assert set(MOVES) | set(ROAD) | {"stop_lat_left", "stop_lat_right"} == road
+
+
+@pytest.mark.parametrize("kind", ["road", "object", "person"])
+@pytest.mark.parametrize("move", MOVES)
+def test_critical_takes_every_move_away_whoever_makes_it(tmp_path, move, kind):
+    """The responder's drive_away too, which has the controls before nav: who stands right before it is waited for, and it does not drive off."""
+    from test_road import made
+    add, drop = MOVES[move]
+    word, drop = ({"margin(left,%s,critical)" % kind}, {"margin(left,%s,ok)" % kind}), drop | {"stands"}         # it drives: with `stands` it would hand over
+    spans = [(add, drop - add)] * BETWEEN + [(add | word[0], (drop | word[1]) - add)] * (ON + 1) + [(add, drop - add)] * 2
+    atoms = made(tmp_path, ATOMS.parent.name, lambda s: s.update(ticks=len(spans) + 2, actors=[], groups=[], chair={**s["chair"], "at": [41.5, 1.5], "speed": 1.0}))
+    world, _, _ = live.play(atoms, remote=lambda sc: Script(sc, spans))
+    w, rows = motion.Motion(reader.read(atoms), str(tmp_path)), []
+    for k, (t, sent) in enumerate(zip(world.rec, world.world.sent)):
+        w.read()
+        w.r["fold"].update(resp_lon="none", resp_unst="drive_away" if move == "drive_away" else "none", drive_away_sector=0, stay=False)
+        w.line = None
+        was = w.m.x, w.m.y
+        said = w.tick(sent)
+        rows.append(({f[1].split("[")[0] for f in t["fired"]}, (w.m.x, w.m.y) != was, said["command"]))
+    held = rows[BETWEEN:BETWEEN + ON + 1]
+    assert any(move in f for f, _, _ in held) and all("wait_near" in f for f, _, _ in held)
+    assert not any(went for _, went, _ in held) and {c for _, _, c in held} == {"wait"}
+    if move in ("accel", "drive_away"):                                      # with the word gone it goes again: the word held it
+        assert any(went for f, went, _ in rows[BETWEEN + ON + 1:] if move in f) and any(went for _, went, _ in rows[:BETWEEN])
 
 
 @pytest.mark.parametrize("driving", [True, False], ids=["driving", "standing"])

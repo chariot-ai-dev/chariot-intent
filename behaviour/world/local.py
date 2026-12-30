@@ -16,6 +16,8 @@ The search is path, then speed along it (a safe-interval search in spirit, softe
 Every weight here is a placeholder until the cards of MOTION §5 have run on people who react."""
 import math
 
+from . import margin
+
 HORIZON = 8                            # ticks of the plan: 4 s at the scenes' 0.5 s
 RHO = 2                                # ticks a moving person's disc is hard (1 s)
 LEVELS = 5                             # speeds above zero, up to the chair's: two of them a tick are 0.96 m/s², under what the chair can brake (host.BRAKE)
@@ -26,7 +28,9 @@ HALF_WIDTH = 0.35                      # m: the footprint across the path …
 FRONT = 0.45                           # … and ahead of its centre
 RISK_STEP = 4                          # distance bins a risk is sampled at
 W_RISK, W_TIME, W_ACCEL, W_OFFSET, W_SWITCH = 4.0, 0.15, 0.05, 0.3, 0.1
-W_NEAR = 1.0                           # a metre of way at the price 1 (world/margin.py price)
+W_NEAR = 1.0                           # a metre of way at the price 1
+PRICE = {"ok": 0.0, "close": 0.25, "too_close": 1.0, "critical": 1.0}          # what a metre of way costs by the word it would have (world/margin.py), in parts of the worst
+FLOOR = {kind: bounds[2] + 0.002 for kind, bounds in margin.TABLE.items()}     # m no plan goes under, besides what the edge may be off: the last word before critical
 
 
 class Person:

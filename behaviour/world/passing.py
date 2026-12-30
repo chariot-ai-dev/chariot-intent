@@ -7,7 +7,7 @@ stand is a word for the rules (world/margin.py).
 Where they can pass is taken as the strip they ride or walk in now, straight on. That is a guess, and the only one that asks nothing of the belief."""
 import math
 
-from . import assumed, margin
+from . import assumed
 
 ROOM = 0.5                             # m between the bodies: the limit (the user's ruling, DESIGN amendment 4)
 SOON = 4.0                             # s until they are level with the chair: they are coming. It stands after 2.3 s: a decision, the delay, 1.2 m/s at 1.0 m/s²,
@@ -15,7 +15,6 @@ SOON = 4.0                             # s until they are level with the chair: 
 WALKS = 0.3                            # m/s: slower, a person stands
 STAYS = 3.0                            # m: one who came and stopped this near may go on any moment
 ALONG = 0.7                            # cos of 45°: across the way they are a crossing walker, which nav's rules yield to
-TOUCH = 0.02                           # m: as good as contact
 SLACK = 0.02                           # m the outline may waver on a straight line
 
 
@@ -31,10 +30,10 @@ class Passer:
         lo, hi = min(side), max(side)
         return (lo if lo > 0.0 else -hi if hi < 0.0 else -min(hi, -lo)) - self.half
 
-    def body(self, on=0.0):
-        """Its corners; ON: with so many metres more before it, where they will be."""
+    def body(self):
+        """Its corners."""
         (ux, uy), a, b = self.u, self.long, self.half
-        return [(self.x + (i * a + on * (i > 0)) * ux - j * b * uy, self.y + (i * a + on * (i > 0)) * uy + j * b * ux) for i, j in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+        return [(self.x + i * a * ux - j * b * uy, self.y + i * a * uy + j * b * ux) for i, j in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
 
     def comes(self, outline, v):
         """They are not yet by, and will be level with OUTLINE, which moves at V (vx, vy), within SOON; or it is as near behind them as it needs to
@@ -71,11 +70,6 @@ def waits(people, outline):
     return next((p for p in people if p.gap(outline) < ROOM), None)
 
 
-def lets(people, outlines):
-    """The outline may go through OUTLINES, the first the one it has now: it gets no nearer to where any of PEOPLE, who are coming, can pass."""
-    return all(p.gap(o) >= min(p.had - SLACK, p.gap(outlines[0])) for p in people for o in outlines[1:])
-
-
-def touches(shapes, outlines):
-    """Somewhere on OUTLINES, the first the one it has now, the chair comes to touch one of SHAPES, or nearer to one it touches already."""
-    return any(margin.apart(o, s) < min(TOUCH, margin.apart(outlines[0], s)) - 1e-6 for s in shapes for o in outlines[1:])
+def against(people, outlines):
+    """The first of PEOPLE, who are coming, to whom the outline gets nearer on OUTLINES, the first the one it has now: to where they can pass. Or None."""
+    return next((p for p in people for o in outlines[1:] if p.gap(o) < min(p.had - SLACK, p.gap(outlines[0]))), None)
