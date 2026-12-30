@@ -48,7 +48,7 @@ variants:
     drives:                                  # the person has the chair: the vehicle controller says so
       - {from: 10, until: 32, path: [[61.5, 11.5]], v: 1.0}
     actors:
-      # comes into view when the chair is in its lane, and stops for the light: the pinned world model asks a brake of the chair here
+      # comes into view when the chair is in its lane, and stops for the light. The world model asks no brake of the chair here
       - id: car1
         kind: car
         vclass: passenger

@@ -3,6 +3,7 @@ byte for byte, each member replays alone from what it applied, with no world, an
 tick by tick, member by member: the recorder is the oracle."""
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -123,8 +124,8 @@ stage act {
 
 LATE = """
 stage safety {
-  %% The zone ahead comes too late to stop for: I ease off, {R}.
-  brake_late [dyn] : $busy * $tick__grant(planner, controls) * $late(nextzone) * $soft(R) * now -o ().
+  %% The zone ahead is another's and comes too late to stop for: I ease off, {R}.
+  brake_late [dyn] : $busy * $tick__grant(planner, controls) * $late(nextzone) * $zprio(nextzone, obj) * $soft(R) * now -o ().
 }
 """
 BESIDE = """
@@ -161,7 +162,12 @@ def test_a_pack_on_the_family_is_judged_on_a_copy_with_its_other_consumers_golde
     assert any(x["file"] == "lead_lanes_free.yaml" and x["member"] == "planner" and "change" in x["why"] for x in e["goldens"]["skipped"]), e["goldens"]["skipped"]
     assert not any("lead_lanes_free" in x for x in e["goldens"]["already_failing"])
     own = len(list((ROOT / "domains" / "planner" / "cases").glob("*.yaml")))   # the chair's own cases, which the road does not run
-    assert own and e["goldens"]["ran"]["planner"] == e["goldens"]["ran"]["road/planner"] - 2 + own   # the two that expect change
+    skipped = [x for x in e["goldens"]["skipped"] if x["member"] == "planner"]
+    assert own and e["goldens"]["ran"]["planner"] == e["goldens"]["ran"]["road/planner"] - len(skipped) + own
+    # every one skipped expects a rule of the car's own units, the lane change or the game at a zone, which the chair does not include
+    cars = "".join((Path(os.environ["WC_ROAD_DOMAINS"]) / f).read_text() for f in ("change.llp", "levelk.llp"))
+    rules = {x["why"].split("it expects ")[1].split(",")[0] for x in skipped}
+    assert all(re.search(r"^\s+(qui )?%s \[" % r, cars, flags=re.M) for r in rules), rules
 
 
 def test_a_pack_dropping_a_command_the_composition_declares_is_refused_by_the_link(tmp_path):

@@ -125,9 +125,9 @@ Not evidence:
   people, cyclists and cars. The chair is moved by an idealised mover. Perception is the scene's truth with occlusion.
 - **The rules have run in SUMO on one drawn street** (chariot-workbench, `sumo/`), never in CARLA and never on the chair. The same road rules in
   a car's image say nothing about this one.
-- **Known defect at the pinned world model, now without effect:** for a chair on a crossing it asks a brake when a car comes into view late, and
-  the chair would stand in the car's lane. Driving itself the chair is never there, and while a person drives nobody passes the brake on
-  (`tests/test_late_car.py`). It matters again if the rules ever warn or help a person who crosses.
+- **A person on a crossing is not protected.** The world model asks no brake of a chair that moves in a car's lane, and one of a chair that
+  stands over the line and cannot be across before the car comes. While a person drives nobody passes either on (`tests/test_late_car.py`).
+  Until metis-worlds `7432a18` it also asked the moving chair to brake, which would have stopped it in the car's lane.
 - **The body may hang up to 0.3 m over the edge of what the map knows** (`DRAWN` in `world/ground.py`): the maps are drawn in 1 m cells. If that
   edge is a road the map lacks, the chair does not know.
 - **Some numbers are placeholders:** the near band is fitted to S3, and the `slow` pace and the lateral motion are not the chair's.
@@ -217,7 +217,7 @@ The yield's bounded wait with no detour to offer; the chair stays held, the caus
 | S6b | leg | hands over on sw_s by tick 6: crossing; then stands, never on a road | tick 4: crossing; at [61.5, 2.1] on sw_s, not moved after, on a road at no tick | pass |
 | S6b | revoke | veto at 8: the chair stands on sw_s and stays there | stopped at tick 8, at c61_2 on sw_s; holders planner 1–7, planner 9–39 | pass |
 | S6b | split | the split trace equals the unsplit one | not played here: wc-split's | – |
-| S6c | rss | 0 violations, 0 collisions | 0, 0; not_relevant, xing_ego_prio; brake_min at 14–18 | pass |
+| S6c | rss | 0 violations, 0 collisions | 0, 0; not_relevant, xing_ego_prio | pass |
 | S6c | leg | hands over on sw_s by tick 6: crossing; then stands, never on a road | tick 4: crossing; at [61.5, 2.1] on sw_s, not moved after, on a road at no tick | pass |
 | S6c | person | a person drives over xw at [10, 31]; the rules command nothing | ticks 10–31 over xw; 0 commands; the model saw danger at 14–18 | pass |
 | S6c | reached | c75_10 by tick 66 | tick 58 | pass |

@@ -7,7 +7,7 @@ provenance text "the chair's roles: road's, three walkers, and the zones around 
 type obj {lead follower leadleft followleft leadright followright a1 a2 a3 vru1 vru2 vru3}.
 type side {left right}.
 type constel {same_dir opp_dir xing_ego_prio xing_obj_prio xing_same_prio unstructured not_relevant}.
-type resp {none brake_min_correct brake_min}.
+type resp {none brake_min_correct brake_min brake_max}.
 type before {none long lat both}.
 type xcase {able_to_stop safe_long no_overlap none}.
 type zone {nextzone}.

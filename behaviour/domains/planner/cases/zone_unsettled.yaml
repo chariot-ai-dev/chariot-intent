@@ -1,7 +1,7 @@
 # The chair's own case, for the same reason as zone_ahead.yaml.
 case: "how to pass the zone ahead is not settled: the planner keeps the chair's pace, never speeds up"
 boundaries:
-  - world: [below_target, lead_ok, accel_ok, keep_ok, cross_unsettled(nextzone), zone_at(nextzone, near), zprio(nextzone, ego), can_stop(nextzone), zclear(nextzone), zfree(nextzone), now]
+  - world: [below_target, lead_ok, accel_ok, keep_ok, cross_unsettled(nextzone), zone_at(nextzone, near), by_rule(nextzone), zprio(nextzone, ego), can_stop(nextzone), zclear(nextzone), zfree(nextzone), now]
     expect: {status: running, fired: [drive]}
   - grant: [controls]
     deliver: [tick__grant(planner, controls)]

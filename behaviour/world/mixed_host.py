@@ -14,7 +14,7 @@ from semantic_world.ports import sync_diff  # noqa: E402
 from world import chair  # noqa: E402
 
 COMMANDS = {"brake_lon", "brake_follow", "brake_target", "yield_hidden", "inch_hidden", "brake_unseen", "yield_zone", "yield_walker", "yield_merge", "change", "accel", "keep_limit",
-            "keep_gap", "keep_lead", "keep_cross", "brake_cross", "stop_lat_left", "stop_lat_right", "drive_away", "go", "slow", "detour",
+            "keep_gap", "keep_lead", "keep_cross", "brake_cross", "brake_cross_late", "stop_lat_left", "stop_lat_right", "drive_away", "go", "slow", "detour",
             "wait_group"}
 ONE_SHOT = {"refuse_go": "asked_go", "ignore_go": "asked_go", "start": "asked_start", "drives_already": "asked_start", "refuse_start": "asked_start",
             "reach": "goal_reach", "note_place": "goal_reach", "reach_none": "veto", "ignore_stop": "veto"}   # a world atom a rule consumed: the tick's later beats lack it
