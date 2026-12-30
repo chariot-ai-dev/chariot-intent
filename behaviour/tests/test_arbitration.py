@@ -56,9 +56,9 @@ CHAIR = {
     "refuse_go": ({"asked_go(n)", "curb_dir(n)"}, {"open_dir(n)"}),
     "hand_over": ({"leg_end(crossing)", "no_start(crossing)"}, {"may_start"}),
     "start": ({"go_on", "place(d0)"}, set()),
-    "hand_over_road": ({"margin(left,road,critical)", "no_start(near)"}, {"may_start", "margin(left,road,ok)"}),
+    "hand_over_road": ({"stands", "margin(left,road,critical)", "no_start(near)"}, {"may_start", "margin(left,road,ok)"}),
     "start again": ({"go_on", "place(d0)"}, set()),
-    "hand_over_object": ({"margin(right,object,critical)", "no_start(near)"}, {"may_start", "margin(right,object,ok)"}),
+    "hand_over_object": ({"stands", "margin(right,object,critical)", "no_start(near)"}, {"may_start", "margin(right,object,ok)"}),
     "start once more": ({"go_on", "place(d0)"}, set()),
     "detour": ({"group_ahead", "way_held", "waited", "group_in(here)"}, GROUP),
 }
@@ -79,7 +79,7 @@ def played(tmp_path, road, driving):
     spans = []
     for mine, (add, drop) in CHAIR.items():
         spans += [(None, set(), set())] * (BETWEEN if driving else 0) + [(mine, more | add, (less | drop) - more - add)] * ON
-    atoms = made(tmp_path, ATOMS.parent.name, lambda s: s.update(ticks=len(spans) + 2, actors=[], groups=[], chair={**s["chair"], "at": [42.5, 1.5]}))
+    atoms = made(tmp_path, ATOMS.parent.name, lambda s: s.update(ticks=len(spans) + 2, actors=[], groups=[], chair={**s["chair"], "at": [41.5, 1.5], "speed": 1.0}))
     world, _, _ = live.play(atoms, remote=lambda sc: Script(sc, [s[1:] for s in spans]))
     w, out = motion.Motion(reader.read(atoms), str(tmp_path)), {m: [] for m in [None, *CHAIR]}
     for t, sent, (mine, _, _) in zip(world.rec, world.world.sent, spans):

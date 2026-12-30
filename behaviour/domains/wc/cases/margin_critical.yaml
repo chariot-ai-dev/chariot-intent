@@ -1,4 +1,4 @@
-case: "too near to the road or to a thing, on each side: the chair hands over once, and takes no start while it is that near"
+case: "too near to the road or to a thing, on each side: the chair hands over once, when it stands, and takes no start while it is that near"
 boundaries:
   - world: [place(d0), go_on, may_start, margin(left,road,critical) 0, margin(left,road,ok)]
     expect: {status: running, fired: [start]}
@@ -7,10 +7,12 @@ boundaries:
   - world: [margin(left,road,close) 0, margin(left,road,too_close)]
     expect: {status: idle, fired: []}
   - world: [margin(left,road,too_close) 0, margin(left,road,critical)]
+    expect: {status: idle, fired: []}
+  - world: [stands]
     expect: {status: running, fired: [hand_over_road]}
   - world: [may_start 0, no_start(near), go_on]
     expect: {status: running, fired: [refuse_start]}
-  - world: [no_start(near) 0, may_start]
+  - world: [no_start(near) 0, may_start, stands 0]
     expect: {status: idle, fired: []}
   - world: [place(d0), go_on, may_start, margin(left,object,critical) 0, margin(left,object,ok)]
     expect: {status: running, fired: [start]}
@@ -19,10 +21,12 @@ boundaries:
   - world: [margin(left,object,close) 0, margin(left,object,too_close)]
     expect: {status: idle, fired: []}
   - world: [margin(left,object,too_close) 0, margin(left,object,critical)]
+    expect: {status: idle, fired: []}
+  - world: [stands]
     expect: {status: running, fired: [hand_over_object]}
   - world: [may_start 0, no_start(near), go_on]
     expect: {status: running, fired: [refuse_start]}
-  - world: [no_start(near) 0, may_start]
+  - world: [no_start(near) 0, may_start, stands 0]
     expect: {status: idle, fired: []}
   - world: [place(d0), go_on, may_start, margin(right,road,critical) 0, margin(right,road,ok)]
     expect: {status: running, fired: [start]}
@@ -31,10 +35,12 @@ boundaries:
   - world: [margin(right,road,close) 0, margin(right,road,too_close)]
     expect: {status: idle, fired: []}
   - world: [margin(right,road,too_close) 0, margin(right,road,critical)]
+    expect: {status: idle, fired: []}
+  - world: [stands]
     expect: {status: running, fired: [hand_over_road]}
   - world: [may_start 0, no_start(near), go_on]
     expect: {status: running, fired: [refuse_start]}
-  - world: [no_start(near) 0, may_start]
+  - world: [no_start(near) 0, may_start, stands 0]
     expect: {status: idle, fired: []}
   - world: [place(d0), go_on, may_start, margin(right,object,critical) 0, margin(right,object,ok)]
     expect: {status: running, fired: [start]}
@@ -43,8 +49,10 @@ boundaries:
   - world: [margin(right,object,close) 0, margin(right,object,too_close)]
     expect: {status: idle, fired: []}
   - world: [margin(right,object,too_close) 0, margin(right,object,critical)]
+    expect: {status: idle, fired: []}
+  - world: [stands]
     expect: {status: running, fired: [hand_over_object]}
   - world: [may_start 0, no_start(near), go_on]
     expect: {status: running, fired: [refuse_start]}
-  - world: [no_start(near) 0, may_start]
+  - world: [no_start(near) 0, may_start, stands 0]
     expect: {status: idle, fired: []}

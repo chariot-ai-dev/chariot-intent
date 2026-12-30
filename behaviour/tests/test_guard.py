@@ -240,9 +240,9 @@ def answers(facts):
     out = []
     for a in sorted(f for f in facts if f.startswith("margin(")):
         side, kind, band = a[len("margin("):-1].split(",")
-        if band == "critical" and kind != "person":
+        if band == "critical" and kind != "person" and "stands" in facts:
             out.append(("hand_over", "near_%s_%s" % (kind, side)))
-        elif band != "ok":
+        if band != "ok":
             out.append(({"close": "slow", "too_close": "creep", "critical": "wait"}[band], None))
     return out
 

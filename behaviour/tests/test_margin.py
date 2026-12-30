@@ -182,8 +182,12 @@ def test_the_random_tests_answers_are_the_rules():
     from world.chair import port_of
     for f in sorted((ROOT / "domains").glob("*/cases/margin_*.yaml")):
         member = f.parent.parent.name
+        on, drives = set(), member == "nav"
         for words, fired in re.findall(r"world: \[(.*?)\]\n    expect: \{status: \w+, fired: \[(.*?)\]", f.read_text()):
-            mine = [n for n, _ in answers([w for w in re.findall(r"margin\([^)]*\)(?! 0)", words)]) if (n == "hand_over") == (member == "wc")]
+            said_now = re.findall(r"([a-z_]+(?:\([^)]*\))?)( 0)?", words)
+            on = {a for a in on | {a for a, gone in said_now if not gone} if (a, " 0") not in said_now} if member == "wc" else {a for a, _ in said_now}     # nav uses each word up
+            mine = [n for n, _ in answers(on) if drives and (n == "hand_over") == (member == "wc")][:1 if member == "wc" else None]      # one hand-over ends it
+            drives = "start" in fired.split(", ") or drives and "hand_over" not in fired
             said = ["hand_over" if x.startswith("hand_over") else port_of(x) for x in fired.split(", ") if x and x not in ("start", "refuse_start")]
             assert sorted(mine) == sorted(said), (f.name, words)
 
@@ -239,3 +243,49 @@ def test_turning_on_the_spot_beside_a_kerb(tmp_path, y, turns):
         assert 0.3 < max(abs(b[2] - a[2]) for a, b in zip(poses, poses[1:])) / m.m.base.drive.dt * m.m.swing <= 0.51
     if not turns:
         assert [x for t in rec for x in t["said"]] == [["hand_over", "no_room"] if y < 2.5 else ["refuse_start", "near"]]
+
+
+def test_someone_right_beside_it_holds_it_and_once_they_have_gone_it_goes_on_by_itself(tmp_path):
+    """They stand 0.1 m from it as it is started, and walk off after 5 s: no hand-over, no second start."""
+    from test_guard import played
+
+    def change(s):
+        path(3.0)(s)
+        s["chair"].update(at=[45.5, 1.0])
+        s["actors"] = [{"id": "w1", "kind": "walker", "vclass": "pedestrian", "path": [[45.5, 1.0 + 0.32 + 0.1 + 0.3], [44.0, 2.7], [41.0, 2.7]],
+                        "script": [{"t": 0, "v": 0.0, "intent": "stay"}, {"t": 10, "v": 1.3, "intent": "leave"}]}]
+    rec, m = played(tmp_path, "S10", change, 0.0)
+    near = [t for t in rec if "margin(left,person,critical)" in t["read"]]
+    assert len(near) >= 8 and all(t["chair"]["v"] == 0.0 for t in near) and not any(t["said"] for t in rec)
+    assert any("wait_near" in f for t in near for _, f in t["fired"]) and any(t["command"] == "arrived" for t in rec)
+
+
+@pytest.mark.parametrize("kind", ["road", "object"])
+def test_a_road_or_a_thing_that_near_stops_it_and_only_a_person_starts_it_again(tmp_path, monkeypatch, kind):
+    """The map learns of it late, 0.05 m beside the chair as it drives by, and forgets it again. It stops first and says why when it stands."""
+    from test_guard import played
+    from world import ground
+    from world import motion
+    real, real_things, at = ground.Ground.refresh, motion.Planned.things, {"k": 0}
+    strip = (47.0, 1.0 + 0.32 + 0.05, 52.0, 1.6)
+
+    def refresh(self):
+        real(self)
+        at["k"] += 1
+        if kind == "road":
+            at.setdefault("still", self.bad)
+            self.bad = at["still"] + ([strip] if 6 <= at["k"] < 20 else [])
+            self.near = margin.drawn(self.bad)
+    monkeypatch.setattr(ground.Ground, "refresh", refresh)
+    if kind == "object":
+        x0, y0, x1, y1 = strip
+        monkeypatch.setattr(motion.Planned, "things", lambda self: real_things(self) + ([[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]] if 6 <= at["k"] < 20 else []))
+
+    def change(s):
+        path(3.0)(s)
+        s["chair"].update(at=[45.5, 1.0])
+    rec, m = played(tmp_path, "S10", change, 0.0)
+    said = [(t["tick"], x) for t in rec for x in t["said"]]
+    assert [x for _, x in said] == [["hand_over", "near_%s_left" % kind]]
+    assert rec[said[0][0]]["chair"]["v"] == 0.0 and max(t["chair"]["v"] for t in rec) > 0.3
+    assert len({t["chair"]["x"] for t in rec[said[0][0]:]}) == 1 and "may_start" in rec[-1]["read"]             # it is clear again, and it stands

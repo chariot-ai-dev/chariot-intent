@@ -860,6 +860,8 @@ class Motion:
         end = None if self._too_near() else self._leg_end()     # one reason a tick
         out[self._start(end)] = 1
         out.update(self.words)
+        if self.m.stands():
+            out["stands"] = 1
         if end:
             out["leg_end(%s)" % end] = 1
         if here:                                          # the mover's readings, keyed (MOTION §2)

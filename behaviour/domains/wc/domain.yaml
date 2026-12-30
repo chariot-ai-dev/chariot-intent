@@ -6,6 +6,6 @@ voice: third
 program: wc.llp
 host: chair_host.py:make
 clock: {beats: 4, period: 1}
-shared: {goal_reach: world-private, place: world-private, go_on: world-private, stop_now: world-private, person_drives: world-private, leg_end: world-private, may_start: world-private, no_start: world-private, margin: world-private, asked_go: world-private, curb_dir: world-private, open_dir: world-private}
+shared: {goal_reach: world-private, place: world-private, go_on: world-private, stop_now: world-private, person_drives: world-private, leg_end: world-private, may_start: world-private, no_start: world-private, margin: world-private, stands: world-private, asked_go: world-private, curb_dir: world-private, open_dir: world-private}
 status: {success: [], failure: []}
 gating: program

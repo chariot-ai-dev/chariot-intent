@@ -8,7 +8,7 @@ a road rule is overridden, or when these pins fall behind the road's (`tests/tes
 - **added**: the chair's own: people, the kerb, the road's edge, the goal, who drives. **left out**: the road has it, the chair does not.
 - **deviates**: the chair says something else than the road under the same name. Each one needs a reason, or it is a fault.
 
-98 same, 35 parameter, 76 added, 77 left out, 0 deviates.
+98 same, 35 parameter, 77 added, 77 left out, 0 deviates.
 
 The chair's own rules can take a move away and never give one: `slow` limits what the road's planner does, which keeps the controls, and all
 else nav says is a hold. `tests/test_arbitration.py` plays each road rule that holds or keeps the speed against each rule the chair adds.
@@ -196,7 +196,7 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `hold_done` | nav | added | people |
 | `slow_near` | nav | added | people: `margin(…, close)`: 0.5 m/s |
 | `creep` | nav | added | people: `margin(…, too_close)`: 0.2 m/s, and no way that comes nearer |
-| `wait_near` | nav | added | people: `margin(…, person, critical)`: stand; the bounded wait goes on from there |
+| `wait_near` | nav | added | people: `margin(…, critical)`: stand; for a person the bounded wait goes on from there |
 | `detoured` | nav | added | people |
 | `decide` | nav | added | same name as the road's, for nav's own stages |
 | `decide_yield` | nav | added | nav's own stages |
@@ -213,7 +213,7 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `reach_none` | wc | added | the person's stop |
 | `ignore_stop` | wc | added | the person's start and stop |
 | `hand_over` | wc | added | before a road it stops and hands over |
-| `hand_over_road` | wc | added | `margin(…, road, critical)`: stop, say why, a person takes over |
+| `hand_over_road` | wc | added | `margin(…, road, critical)` and it stands: say why, a person takes over |
 | `hand_over_object` | wc | added | the same for `object` |
 | `taken_over` | wc | added | a person drives |
 | `refuse_go` | wc | added | the kerb |
@@ -357,6 +357,7 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `may_start` | added | the road |
 | `no_start` | added | the road |
 | `margin` | added | how much room is beside it, by side and kind: see the margins above |
+| `stands` | added | it neither rolls nor turns: a hand-over waits for that |
 | `goal_reach` | added | the goal |
 | `place` | added | the goal |
 
