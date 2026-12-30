@@ -1,6 +1,6 @@
 # The park of S4: two plazas joined by a NARROW straight path (path_a, 1.6 m: one cell row) and a WIDE detour
 # (path_b, 3 m, 6 m further north: 12 m longer). Lawn between them (no cells: impassable). Metres, x east, y north.
-# The plazas reach 1 m past path_a, and plaza_w 12 m to the east: the chair keeps 0.30 m all around, so it needs 1.3 m to enter a path and
+# The plazas reach 1 m past path_a, and plaza_w 12 m to the east: the chair's line keeps 0.35 m all around, so it needs 1.4 m to enter a path at its pace and
 # 1.9 m to turn, which path_a does not have. What stops it there must stop it before the path if it is to turn back.
 #
 #   y 9 ┌──plaza_w──┬──────── path_b (3.0 m) ───────┬plaza_e┐

@@ -79,7 +79,9 @@ What the real chair needs before this holds there:
 
 - **A map that knows its roads,** each driveway and cycle way too, or sensors that find a kerb, a ramp and a road surface by themselves. A road
   drawn as a sidewalk is not found by anything here.
-- **Measured errors** of the map, the position and the braking. @MEASURED@
+- **Measured errors** of the map, the position and the braking. In random cases the chair first crosses the
+  real edge when every kerb in the map is 0.17 m too far out; the map and the position together must be better than that. With half the braking the rules were told
+  about, no case of 1,015 crossed it ([ROAD.md](ROAD.md)).
 - **The report of who drives,** from the vehicle controller. There is no contract for it yet; in the scenes the script says it.
 - **The voice or the display** that says why it stopped. Here the reason is only in the record (`said`).
 

@@ -121,7 +121,7 @@ class Mover(standin.StandIn):
         return min(super().beside(st), max(0.0, st["width"] / 2 - self.ground.passes()))
 
     def there(self, goal):
-        """It is in GOAL's cell, or within half a cell of where it can stand for it: 0.30 m off other ground, that place may lie at the cell's border."""
+        """It is in GOAL's cell, or within half a cell of where it can stand for it: with its room to other ground, that place may lie at the cell's border."""
         return self.cell() == goal or goal in self.h.m.load()["cells"] and \
             math.dist((self.x, self.y), self.ground.inside(*self.h.xy(goal))) <= self.ground.cell / 2
 

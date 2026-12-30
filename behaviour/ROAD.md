@@ -62,7 +62,25 @@ whole outline, edges included, against the ground as it is drawn in metres, not 
 
 ### The assumed braking
 
-@BRAKING@
+`BRAKE` and `DELAY` in `world/assumed.py`, 1.0 m/s² and 0.1 s, are the one place for the two; the planner, the world model, the last check and the bench read them there. They are
+**assumed, not measured**. What happens if the chair brakes with only half of what is assumed, 500 random cases each:
+
+| assumed, real | valid | over the edge | nearer than 0.15 m, from farther | faster than its band |
+|---|---|---|---|---|
+| 1.0, 0.5 m/s² | 345 | **0** | 16 | 0 |
+| 0.75, 0.375 m/s² | 341 | **0** | 16 | 0 |
+| 0.5, 0.25 m/s² | 329 | **0** | 21 | 0 |
+
+With the one limit of 0.30 m it was 5 on the road in 572 cases (1.0 assumed, 0.5 real; not the same streets, none of those was narrow). It is slower now where the road is near, so its stopping way is shorter there. Starts from which the
+half-braked stop itself crosses the edge are left out.
+
+What a lower number costs, in seconds until it arrives (S1, S5: hands over; `approach`: the bench's, hands over):
+
+| assumed | S1 | S3 | S4 | S5 | S6c | S7 | S8 | S9 | S10 | `approach` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1.0 m/s² | 2.5 | 36 | 57.5 | 17 | 31 | 57.5 | 54 | 68.5 | 23 | 16.5 |
+| 0.75 m/s² | 3 | 37.5 (limit 37) | 59.5 | 18 | 32 | 66.5 | 54.5 | 71 | 25 (limit 24) | 17.5 |
+| 0.5 m/s² | 3 | 37.5 (limit 37) | 62 | 18 | 32 | 61 | 54.5 | **not within 120** | 25 (limit 24) | 18.0 |
 
 ## Why the chair hands over
 
@@ -94,7 +112,20 @@ only 1.0 to 1.6 m wide. The words are answered as the rules answer them. It meas
 faster than the band there allows. `python tests/test_guard.py N [SHARE [FIRST [ERR [NOISE]]]]` plays more. `tests/test_margin.py` has the bands, and in `tests/test_domains.py`
 each band's rule is taken away once, and a case must fail.
 
-@TESTED@
+| random cases, 2026-12-30 | valid | over the edge | too fast for its band |
+|---|---|---|---|
+| the map is right, the braking as assumed | 706 of 1,000 | **0** | **0** |
+| each kerb up to 0.10 m off its place in the map, and 0.02 m more or less in every tick | 285 of 400 | **0** | 2 |
+| every kerb 0.05 m too far out on the road in the map | 217 of 300 | **0** | not asked: the chair cannot know |
+| 0.10 m; 0.12 m; 0.15 m | 217 of 300 each | **0**; **0**; **0** | |
+| 0.20 m; 0.25 m | 217 of 300 each | **6**; **10** | |
+| people walk and ride along and past, 1 to 7 m/s, pavements of 1.3 to 3 m | 225 of 300 | **0** | |
+
+**It first crosses the real edge at a map error of 0.17 m,** in one case of 217 and with every kerb wrong towards the road; up to 0.16 m it does not. Where the map is right, 43 of the 706 came under 0.30 m from farther away, and 10 under 0.15 m; 198 started
+nearer than 0.30 m. With people the least distance is 0.56 m while the chair moves; nearer than 0.5 m, 36 times, it was already standing, and the people passed it.
+
+Can the tests fail? Without the last check and the plans' own check four chosen cases go over the edge; without the answers to the words two chosen cases are too fast; without the rule for
+people three chosen cases touch or come too near. In the bench's `check.sh fault` the last check alone is taken away: the words then stop the chair before the road; with both gone it is on it.
 
 Not tested:
 
