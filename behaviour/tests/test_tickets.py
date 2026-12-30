@@ -19,7 +19,7 @@ from world import live, motion, reader  # noqa: E402
 
 ATOMS = ROOT / "scenes" / "S3" / "S3.atoms"
 WALKER = {"walker_close", "slow_for(person)"}                # the near band's reading comes with it
-QUIET = {"walker_gone", "at_ease", "resp_lon(none)"}
+QUIET = {"walker_gone", "resp_lon(none)"}
 BRAKE = {"resp_lon(brake_min)"}
 
 
@@ -63,7 +63,7 @@ def play(*spans, atoms=ATOMS):
     """SPANS: (ticks, readings added, readings dropped). → the record's ticks, a line each: (holder, [fired rules, member:rule])."""
     ticks = [(add, drop) for n, add, drop in spans for _ in range(n)]
     world, _, _ = live.play(atoms, remote=lambda sc: Script(sc, ticks))
-    return [(t["holder"], ["%s:%s" % (f[0], f[1].split("[")[0]) for f in t["fired"] if f[1].split("[")[0] not in ("decide", "back", "drop", "again")])
+    return [(t["holder"], ["%s:%s" % (f[0], f[1].split("[")[0]) for f in t["fired"] if not f[1].startswith(("decide", "back", "drop", "again"))])
             for t in world.rec]
 
 
@@ -102,13 +102,15 @@ def test_a_yield_with_no_way_round_stays_stopped_and_names_its_cause():
 
 
 def test_the_responder_takes_the_controls_from_nav():
-    """The priority's closure: responder over nav over planner. Without it the holder of a slow would keep the chair moving under a brake."""
-    rec = play((6, set(), set()),
-               (6, {"slow_for(person)"}, {"at_ease"}),
-               (8, {"slow_for(person)"} | BRAKE, {"at_ease", "resp_lon(none)"}),
-               (8, {"slow_for(person)"}, {"at_ease"}),
+    """The priority's closure: responder over nav over planner. A limit takes no ticket: only the yield does."""
+    rec = play((6, {"slow_for(person)"}, set()),
+               (6, WALKER, {"walker_gone"}),
+               (8, WALKER | BRAKE, {"walker_gone", "resp_lon(none)"}),
+               (8, WALKER, {"walker_gone"}),
                (6, set(), set()))
     assert holders(rec)[:3] == ["planner", "nav", "responder"]
+    assert fired(rec, "nav:slow")[0] < fired(rec, "nav:to_yield")[0] == 6
+    assert fired(rec, "nav:yield_walker")[0] == 6            # in the tick the walker comes close, not when the controls do
     braked = fired(rec, "responder:guard")[0]
     assert rec[braked + 1][0] == "responder"                # the tick after it asks: the ticket's own delay, no more
     assert fired(rec, "responder:brake_lon")

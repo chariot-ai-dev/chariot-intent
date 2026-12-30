@@ -9,7 +9,7 @@ from .reader import parse
 
 # The scene's words of the person → the ports they enter by: goal_reach(X) → goal_reach(D) and place(D); start → go_on; veto(K) → stop_now.
 # go_on and stop_now are the names the road's page takes them by (metis-worlds road/domains/task).
-PORTS = tuple(motion.GO) + tuple(motion.HOLD) + ("drive_away",)
+PORTS = tuple(motion.GO) + tuple(motion.HOLD) + ("drive_away", "slow")
 
 
 def port_of(rule):
@@ -61,7 +61,7 @@ class Chair:
         self.world.read()
         self.facts = dict(self.world.facts)
         self._person_facts()
-        self.fired, self.refused, self.said = [], [], []
+        self.fired, self.refused, self.said, self.capped = [], [], [], None
         return True
 
     def _person(self, k):
@@ -125,11 +125,16 @@ class Chair:
             self.refused.append({"tick": self.k, "command": "go(%s)" % d, "to": met["to"], "zone": met["zone"], "refused": True,
                                  "reading": met["reading"], "by": member})
             return
+        if port_of(name) == "slow":                         # nav's limit on what the controls' holder says: it is no command to move
+            self.sequence.append(("slow", None))
+            self.capped = (name, member)
+            return
         if port_of(name):
             self.commands[member] = (name, 1)
 
     def _holder_command(self):
-        """The holder's command and who gave it, in the controls' order."""
+        """The command that moves or holds the chair and who gave it, in the controls' order. nav's are all holds, so one given before the
+        controls have come to it takes effect at once and can only take a move away."""
         live = {m: c for m, c in self.commands.items() if c[1] > 0}
         for member in ("responder", "nav", "planner"):
             if member in live:
@@ -142,6 +147,8 @@ class Chair:
         pose, route, r, zones = w.pose, w.route, w.r, w.zones
         v = w.tick(self.sequence + ([(port_of(rule), None)] if rule else []))
         self.sequence = []
+        if v["rule"] == "slow" and self.capped:
+            rule, member = "slow", self.capped[1]
         for m in list(self.commands):
             name, life = self.commands[m]
             if life <= 1:

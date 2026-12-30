@@ -138,7 +138,7 @@ def test_a_replay_catches_a_changed_plan():
     assert replay.replay("S4", log) == [(6, "plan")]
 
 
-@pytest.mark.parametrize("v,to_goal", [("S4", 133)])
+@pytest.mark.parametrize("v,to_goal", [("S4", 140)])
 def test_the_cards_of_a_planned_run(v, to_goal):
     c = json.loads((ROOT / "scenes" / v.rstrip("abc") / "golden" / "planned" / ("%s.cards.json" % v)).read_text())["motion"]
     assert c["collisions"] == 0 and c["freezes"] == [] and c["floor_stops"] == 0 and c["time_to_goal"] == to_goal

@@ -6,13 +6,13 @@
     "collisions": [],
     "responses": {
      "resp_lon:brake_min": [
-      35,
-      38,
+      36,
+      39,
       2
      ],
      "resp_unst:brake": [
-      35,
-      38,
+      36,
+      39,
       2
      ],
      "resp_unst:continue": [
@@ -21,8 +21,8 @@
       7
      ],
      "resp_unst:drive_away": [
-      36,
       37,
+      38,
       2
      ]
     },
@@ -53,6 +53,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "bb22a78e43bf",
+ "image": "57b64b58cc01",
  "scene": "S8"
 }

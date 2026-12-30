@@ -3,7 +3,7 @@ title: park path, a group ahead
 exercises: group_at on a narrow path; wait vs detour, the detour the planner's goal (DESIGN §3.3)
 net: park
 dt: 0.5
-ticks: 140
+ticks: 150
 chair: {at: [2.5, 0.5], width: 0.7, length: 1.1, speed: 1.2}        # in plaza_w, facing east
 person:
   - {t: 0, atom: "goal_reach(c36_0)"}
@@ -22,3 +22,5 @@ expect:
     - {holder: planner, after: wait, why: "the planner's detour goal granted after nav's wait"}
   path: {zones: [plaza_w, path_b, plaza_e], never: [path_a beyond c12_0], why: "the group stays: the detour"}
   reached: {cell: c36_0, by_tick: 140}
+  planned:
+    reached: {cell: c36_0, by_tick: 145, why: "the planner brakes and slows at no more than 1.0 m/s² and keeps the whole outline on known ground; before that it was there by 133"}

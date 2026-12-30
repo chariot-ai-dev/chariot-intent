@@ -1,4 +1,4 @@
-scene S8 net=street dt=0.5 ticks=110 cell=1.0 seg=5.0
+scene S8 net=street dt=0.5 ticks=120 cell=1.0 seg=5.0
 I cell_zone(c40_0,sw_s) 1
 I cell_zone(c40_1,sw_s) 1
 I cell_zone(c40_10,sw_n) 1
@@ -984,4 +984,24 @@ T 107
 T 108
 .
 T 109
+.
+T 110
+.
+T 111
+.
+T 112
+.
+T 113
+.
+T 114
+.
+T 115
+.
+T 116
+.
+T 117
+.
+T 118
+.
+T 119
 .

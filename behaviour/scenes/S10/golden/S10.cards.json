@@ -29,7 +29,7 @@
      {
       "ok": true,
       "row": {
-       "command": "hold",
+       "rule": "yield_zone",
        "ticks": [
         8,
         15
@@ -44,7 +44,7 @@
      {
       "ok": true,
       "row": {
-       "command": "keep",
+       "rule": "keep_cross",
        "ticks": [
         16,
         19
@@ -61,7 +61,7 @@
    "card": "speed",
    "expect": [
     {
-     "command": "hold",
+     "rule": "yield_zone",
      "ticks": [
       8,
       15
@@ -69,7 +69,7 @@
      "why": "the zone is another's and someone comes"
     },
     {
-     "command": "keep",
+     "rule": "keep_cross",
      "ticks": [
       16,
       19
@@ -95,6 +95,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "bb22a78e43bf",
+ "image": "57b64b58cc01",
  "scene": "S10"
 }

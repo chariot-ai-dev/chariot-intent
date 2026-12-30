@@ -49,7 +49,7 @@ def said(rows):
 
 
 class Plant(base.PlantBase):
-    """The measured plant with the softest braking the planner can plan at this pace, a quarter of the speed a tick (world/local.py LEVELS)."""
+    """The measured plant with the softest braking the planner can plan at this pace, 0.6 m/s², under what the planner reckons with (world/local.py LEVELS)."""
     ACCEL = 0.6
 
 
@@ -167,7 +167,7 @@ def test_no_short_move_away_from_a_person_ends_on_the_road(tmp_path, sector, wor
 @pytest.mark.parametrize("a_base", [base.FakeBase, Plant])
 def test_a_crossing_found_late_stops_the_chair_and_it_does_not_go_on(tmp_path, a_base):
     """The map calls the crossing a sidewalk until the chair's front is at the line at full speed. It brakes as hard as it can, and stands."""
-    sc = reader.read(made(tmp_path, "S1", lambda s: s.update(chair={**s["chair"], "at": [61.5, 0.6]}, ticks=40, actors=[])))
+    sc = reader.read(made(tmp_path, "S1", lambda s: s.update(chair={**s["chair"], "at": [61.5, 0.75]}, ticks=40, actors=[])))
     if a_base is Plant:
         sc.header["accel"] = 0.25
     found = []
@@ -220,7 +220,7 @@ def test_while_a_person_drives_the_rules_say_nothing_whatever_the_model_sees():
     # a brake that is asked and not passed on: tests/test_late_car.py, the chair that waits over the line
     assert any(p["dangerous"] for t in mine for p in t["pairs"]), "the model sees no danger here: the scene shows nothing"
     assert all(t["command"] == "person" and t["rule"] is None and t["by"] is None and t["moved"] for t in mine if t["tick"] < 28)
-    assert not [f for t in mine for f in t["fired"] if f[1] not in ("decide", "back", "again")]
+    assert not [f for t in mine for f in t["fired"] if not f[1].startswith(("decide", "back", "again"))]
 
 
 def test_the_light_changes_nothing(tmp_path):
@@ -246,3 +246,30 @@ def test_nor_does_it_cross_a_corner_of_the_road_between_two_poses(v):
     way = [{"tick": k + 1, "chair": {"x": x, "y": y, "heading": h}} for k, (a, b) in enumerate(zip(at, at[1:])) if k not in by_person
            for x, y, h in swept.between([a, b])]
     assert cards.on_road(sc, way) == []
+
+
+def test_a_drive_away_does_not_take_the_outline_off_the_known_ground(tmp_path):
+    """The review's case: centre 0.9 m from the map's edge, a drive away towards it. The front went 0.25 m past the edge."""
+    w = motion.Motion(reader.read(made(tmp_path, "S10", lambda s: s["chair"].update(at=[42.5, 0.9]))), str(tmp_path))
+    w.read()
+    w.tick([("start", "d0")])
+    w.read()
+    assert w.goal is not None
+    w.r["fold"].update(drive_away_sector=6)
+    w.tick([("drive_away", None)])
+    assert w.m.y == 0.9 and not w.moved
+
+
+@pytest.mark.parametrize("v", [v for _, v, _ in record.variants()])
+def test_in_every_record_the_whole_outline_stays_on_known_ground(v):
+    """Measured on the net's rectangles, a stated width counted, and not by the rules' own ground; no allowance."""
+    sc = reader.read(ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v))
+    rows = [json.loads(x) for x in (ROOT / "scenes" / v.rstrip("abc") / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[1:]]
+    boxes = []
+    for z in sc.net["zones"]:
+        x0, y0, x1, y1 = z["rect"]
+        more = max(0.0, z.get("width", 0.0) - min(x1 - x0, y1 - y0)) / 2
+        boxes.append((x0, y0 - more, x1, y1 + more) if x1 - x0 >= y1 - y0 else (x0 - more, y0, x1 + more, y1))
+    out = [t["tick"] for t in rows for x, y in cards._corners(t["chair"]["x"], t["chair"]["y"], t["chair"]["heading"], sc.chair["length"], sc.chair["width"])
+           if not any(a - 1e-3 <= x <= c + 1e-3 and b - 1e-3 <= y <= d + 1e-3 for a, b, c, d in boxes)]
+    assert out == []

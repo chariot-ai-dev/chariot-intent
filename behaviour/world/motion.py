@@ -19,7 +19,7 @@ One scene tick is one Live tick: the members read and command, then `tick` moves
 tick. A tick's record is the pose and readings the members saw, and the commands they gave on them."""
 import math
 
-from . import ground, host, local, standin, swept
+from . import ground, host, local, roadview, standin, swept
 from .reader import parse
 
 AHEAD = 3                              # route cells: how far off a next zone is `ahead` (more than ρ at the chair's pace)
@@ -35,7 +35,7 @@ DEAD_MAN = 2                           # ticks with no command the mover goes on
 OBJ_ROLES = ("lead", "follower", "leadleft", "followleft", "leadright", "followright", "a1", "a2", "a3", "vru1", "vru2",
              "vru3")
 RANK = {"low": 0, "mid": 1, "high": 2}
-GO = {"accel": "go", "keep_limit": "go", "keep_gap": "keep", "keep_lead": "keep", "keep_cross": "keep", "inch_hidden": "slow", "slow": "slow",
+GO = {"accel": "go", "keep_limit": "keep", "keep_gap": "keep", "keep_lead": "keep", "keep_cross": "keep", "inch_hidden": "slow",
       "go": "go"}                      # `go`: a stand-in for the rules says it (the tests, the sweeps); no rule does
 HOLD = {"brake_lon": "brake", "brake_follow": "hold", "brake_target": "hold", "yield_hidden": "hold", "brake_unseen": "hold", "brake_cross": "hold", "brake_cross_late": "hold", "yield_zone": "hold", "yield_walker": "hold", "yield_merge": "hold",
         "wait": "wait", "stop_lat_left": "hold", "stop_lat_right": "hold"}
@@ -61,10 +61,10 @@ def dests(scene):
 def zone_ahead(at="none", prio=None, who=None):
     """The planner's readings of the next zone, as the road's host states them (metis-worlds road/world/road_facts.py; tests/test_road_table.py
     compares the two): AT none | far | near | at, PRIO ego | obj, WHO coming (someone comes to it) | free. `by_rule` stands wherever a zone
-    does: without it yield_zone never fires, the planner speeds up instead, and nothing reports it. The chair's way ends before a road,
-    so outside S10 no zone comes to it."""
+    does: without it yield_zone never fires, the planner speeds up instead, and nothing reports it. This is the zone a harness states (S10);
+    a real approach's is host.next_zone."""
     if at == "none":
-        return {"zone_at(nextzone,none)": 1, "cross_settled(nextzone)": 1}
+        return roadview.zone_none()
     out = ["zone_at(nextzone,%s)" % at, "by_rule(nextzone)", "zprio(nextzone,%s)" % prio, "conflict(nextzone)", "can_stop(nextzone)", "zfree(nextzone)"]
     out += ["zbusy(nextzone)", "cross_unsettled(nextzone)"] if who == "coming" else ["zclear(nextzone)", "cross_settled(nextzone)"]
     return {a: 1 for a in out}
@@ -92,6 +92,7 @@ class Mover(standin.StandIn):
         self.way = (1.0, 0.0)              # the unit vector along the route, as last read
         self.mode = "hold"                 # hold | go | keep | slow
         self.pace = 0.0                    # m/s: the speed a `keep` found
+        self.slowed = False                # `slow` stands this tick: a limit on the move that is allowed, never a move
         self.away = None
         self.age = 0                       # ticks since the last command
         self.ground = ground.Ground(h)
@@ -102,17 +103,34 @@ class Mover(standin.StandIn):
     def neighbours(self, c):
         return [n for n in self.h.neighbours(c) if n not in self.avoid]
 
-    def interpret(self, command, arg=None):
-        """COMMAND, a fired rule's name (a world.in verb or its `verb_...`): go, accel and keep_limit = on along the route; the
-        other keep = on, no faster than now, so a chair that stands stays; slow and inch = on at the slow limit; wait, brake, stop_lat and yield = cancel and hold; detour(Z) = keep out of zone Z and replan;
+    def points(self, route):
+        """The route's cell centres, moved where the chair needs it to turn with its whole outline on known ground: off the edge of what the
+        map knows, and around a corner whose inside is no ground for walking rather than across it."""
+        out = [self.ground.inside(*self.h.xy(c)) for c in route[:1 + AHEAD]]
+        way = out[:1]
+        for (x0, y0), (x1, y1) in zip(out, out[1:]):
+            if abs(x1 - x0) > 0.5 * self.ground.cell and abs(y1 - y0) > 0.5 * self.ground.cell:
+                a, b = self.ground.at(x1, y0), self.ground.at(x0, y1)
+                if bool(a) != bool(b):
+                    way.append(self.ground.inside(x0, y1) if a else self.ground.inside(x1, y0))
+            way.append((x1, y1))
+        return way
+
+    def interpret(self, command, arg=None, to_line=False):
+        """COMMAND, a fired rule's name (a world.in verb or its `verb_...`): go and accel = on along the route; keep = on, no faster than
+        now, so a chair that stands stays, as on the road (restrict.wanted: 0); yield with TO_LINE = the same, for the route ends before the line;
+        inch = on at the slow limit; slow = that limit on whatever else is told, and no word to go; wait, brake, stop_lat and yield = cancel and hold; detour(Z) = keep out of zone Z and replan;
         drive_away(S) = one short move into sector S, then hold."""
         verb = command.split("_")[0]
+        if verb == "slow":
+            self.slowed = True
+            return
         self.age = 0
-        if verb in ("go", "accel") or command == "keep_limit":
+        if verb in ("go", "accel"):
             self.mode = "go"
-        elif verb == "keep":
+        elif verb == "keep" or verb == "yield" and to_line:
             self.mode, self.pace = "hold" if self.stands() else "keep", self.v
-        elif verb in ("slow", "inch"):
+        elif verb == "inch":
             self.mode = "slow"
         elif verb in ("wait", "brake", "stop", "yield"):
             self.mode = "hold"
@@ -125,7 +143,8 @@ class Mover(standin.StandIn):
             raise ValueError("mover: no command %r" % (command,))
 
     def _cap(self, slow):
-        return {"slow": slow, "keep": min(self.pace, self.speed)}.get(self.mode, self.speed)
+        cap = {"slow": slow, "keep": min(self.pace, self.speed)}.get(self.mode, self.speed)
+        return min(cap, slow) if self.slowed else cap
 
     def _closing(self, zone):
         """The cells a detour keeps out of: ZONE ahead along the route, whichever way the chair faces; the way it came leads out."""
@@ -221,7 +240,7 @@ class Planned(Mover):
         self.gpath = None                      # the global path in force this tick (a replay's, from the log)
         self.ticks = 0
         self.still_m = min(STILL_M, self.speed * h.scene.dt / 10)
-        self.accel = float(h.scene.header.get("accel", local.ACCEL))
+        self.accel = min(float(h.scene.header.get("accel", local.ACCEL)), host.BRAKE * h.scene.dt / self.speed)     # no plan brakes harder than the chair
         base.bind(h.truth)
         h.truth = base.people
         self._sync()
@@ -483,6 +502,7 @@ class Motion:
         self.moved = False
         self.still = 0                         # ticks told to go and not moving
         self.facts = {}
+        self.line = None                       # metres to the next car lane on the way, None: none
 
     # ── the world's clock ──
     def over(self):
@@ -576,9 +596,11 @@ class Motion:
         return {"role_empty(%s)" % r: 1 for r in roles}
 
     def _zone(self):
-        """The planner's zone: none, or the one a scene's harness states in this tick (S10)."""
+        """The planner's zone: the car lane the way to the goal crosses next, though the chair will not enter it, or the one a scene's harness
+        states in this tick (S10). `line`: metres to it, None for the harness's."""
         said = next((args for p, args in map(parse, self.scene.ticks[self.k]) if p == "inject_zone"), None)
-        return zone_ahead(*said) if said else zone_ahead()
+        out, self.line = (zone_ahead(*said), None) if said else self.h.next_zone({"x": self.m.x, "y": self.m.y, "v": self.m.v}, self.full)
+        return out
 
     def _out_of_it(self):
         """The readings while a person drives: nothing to respond to and no beat to command on, so every member gives the controls
@@ -586,7 +608,7 @@ class Motion:
         self.held, self.passed, self.waiting, self.still = set(), set(), None, 0
         self.zones = {"here": self.pose["zone"], "ahead": None}
         return {**self._none_about(OBJ_ROLES), **{a: 1 for a in (
-            "person_drives", self._start(), "resp_lon(none)", "resp_unst(none)", "at_ease", "walker_gone", "path_open", "way_free")}}
+            "person_drives", self._start(), "resp_lon(none)", "resp_unst(none)", "walker_gone", "path_open", "way_free")}}
 
     def _bind(self, route):
         if self.person:
@@ -603,9 +625,9 @@ class Motion:
             out["resp_unst(none)"] = 1
         bound = {r for r in self.r["binding"]}
         out.update(self._none_about([r for r in OBJ_ROLES if r not in bound]))
-        # the planner's: a chair at its pace with nothing to follow; its way ends before a crossing, so no zone comes to it
-        out["below_target" if self.m.v < self.m.speed - 0.1 else "above_target" if self.m.v > self.m.speed + 0.5 else "at_target"] = 1
-        out.update({"lead_ok": 1, "accel_ok": 1, "keep_ok": 1, "settled(left)": 1, "settled(right)": 1, **self._zone()})
+        # the planner's, as the road's host states them; the band under the target is the chair's, and at no speed does a standing chair have it
+        out["below_target" if self.m.v < self.m.speed - min(0.1, self.m.speed / 10) else "above_target" if self.m.v > self.m.speed + 0.5 else "at_target"] = 1
+        out.update({"settled(left)": 1, "settled(right)": 1, **self.r["gap"], **self._zone()})
         if self.goal is not None and self.m.cell() == self.goal:
             out["at_dest"] = 1
         people = self._people()
@@ -618,8 +640,6 @@ class Motion:
             out["slow_for(person)"] = 1
         if narrow:
             out["slow_for(narrow)"] = 1
-        if not near and not narrow:
-            out["at_ease"] = 1
         close = [p for p in people if p[2] != "bicycle" and p[1] == "high" and 0 <= p[3] <= WALKER_CLOSE]
         stays = {p[0] for p in people if p[1] != "low" and 0 <= self._along(route, p) <= WALKER_GONE}
         self.passed &= stays
@@ -728,7 +748,7 @@ class Motion:
         `hand_over(why)`, `detour(role)` and at most one that moves the chair. Who drives is settled first and once: an end wins over
         a start wherever it stands in the sequence, and a place never starts the chair. Moves by them and leaves the tick's verdict: → {command, by, rule, moved}; `by` is "restrictor" when it
         overruled, else None; `rule` is None when the mover was told nothing. Call `read` for the next tick."""
-        rule = None
+        rule, self.m.slowed = None, False
         if any(c in (("reach", "none"), ("hand_over", c[1])) for c in commands):
             self._end()
         for name, arg in commands:
@@ -740,6 +760,8 @@ class Motion:
                     self.goal = self.dests[arg]
             elif name == "hand_over":
                 pass
+            elif name == "slow":
+                self.m.interpret("slow")
             elif name == "detour":
                 z = self.zones.get(arg)
                 if z:
@@ -764,6 +786,8 @@ class Motion:
                 self.log[-1]["gpath"] = self.m.gpath
         self.still = self.still + 1 if self.m.mode != "hold" and not self.moved else 0
         told = word is not None and word not in ("arrived", "idle", "person")
+        if self.m.slowed and by is None and (word == "go" or word is None and self.moved):
+            word, rule, told = "slow", "slow", True
         return {"command": word, "by": by, "rule": why if by else (rule if told else None), "moved": bool(self.moved)}
 
     def _restrict(self, rule):
@@ -788,10 +812,14 @@ class Motion:
             if not self.m.room_away(fold.get("drive_away_sector") or 0):
                 return "wait", "restrictor", "no room to drive away"
             return "away", None, None
-        word = GO.get(rule)
+        word = "keep" if self._to_line(rule) else GO.get(rule)
         if word is None:
             return HOLD[rule], None, None
         return word, None, None
+
+    def _to_line(self, rule):
+        """The road's yield is on to the line at no more than this speed (restrict.wanted with its yield_gap). The leg ends before that line."""
+        return rule == "yield_zone" and self.line is not None
 
     def _drive(self, word, rule):
         """The tick's decision through the mover's one function. → it moved."""
@@ -803,5 +831,5 @@ class Motion:
         elif word in ("brake", "wait", "arrived", "idle"):
             self.m.interpret("brake_lon" if word != "wait" else "wait")
         elif word is not None:
-            self.m.interpret(rule)
+            self.m.interpret(rule, to_line=self._to_line(rule))
         return self.m.advance(self.route, self.r)

@@ -10,8 +10,6 @@ FRONT, SIDE = 0.30, 0.10               # m kept between the outline and the road
                                        # must cover the errors of the map, of the position and of the stop, which nobody has measured
 REAR = 0.5                             # of SIDE that the half behind the centre keeps: it swings out when the chair steers away from the road.
                                        # With all of it kept, a chair beside the kerb could never leave it
-DRAWN = 0.30                           # m the body may hang over the edge of what the map knows. The maps are drawn in 1 m cells: S4's path is 1.6 m
-                                       # wide and one cell across, and no chair could turn on it. The way itself never leads there
 MARGIN = 0.10                          # m from the road to the outline that every pose of a movement keeps, or as much as the chair has now …
 FLOOR = 0.02                           # … and a chair closer than this moves only if it gets away from the road by it
 STEP = 0.25                            # m between the outline's points tested, a quarter of the scenes' cell
@@ -27,6 +25,12 @@ class Ground:
         """Read the map again: it may have learned something."""
         d, self.open = self.h.m.load(), {}
         self.kinds = {tuple(int(v) for v in c[1:].split("_")): self.h.m.zone_kind(z) for c, (_, _, z) in d["cells"].items()}
+        self.wide = []                         # the walks whose width the map states, as rectangles: wider than their 1 m cells (S4's path: 1.6 m)
+        for z in d["zones"].values():
+            if self.why(z["kind"]) is None and z.get("width") is not None and z.get("strip"):
+                (x0, y0), (x1, y1) = z["strip"]["axis"]
+                w = float(z["width"]) / 2
+                self.wide.append((x0, y0 - w, x1, y0 + w) if y0 == y1 else (x0 - w, y0, x0 + w, y1))
         runs = {}                              # the known roads as few rectangles: a row's cells side by side, then equal rows on each other
         for i, j in sorted((c for c, k in self.kinds.items() if self.why(k)), key=lambda c: (c[1], c[0])):
             row = runs.setdefault(j, [])
@@ -48,6 +52,11 @@ class Ground:
             self.open[at] = not any(self.why(self.kinds.get((i, j))) for i in range(at[0], at[2] + 1) for j in range(at[1], at[3] + 1))
         return self.open[at]
 
+    def at(self, x, y):
+        """What stops the chair at the point (x, y), or None. A place in no cell is unknown, unless a walk's stated width covers it."""
+        bad = self.why(self.kinds.get((math.floor(x / self.cell), math.floor(y / self.cell))))
+        return None if bad == "unknown" and any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in self.wide) else bad
+
     def why(self, kind):
         """What stops the chair at a place of KIND, or None: it may go there."""
         return None if kind in WALK else WHY.get(kind, "road")
@@ -62,18 +71,27 @@ class Ground:
         return [(x + p * c - q * s, y + p * s + q * c) for p, q in at]
 
     def off(self, x, y, heading, share=0.0):
-        """Why the chair may not be there: a point of its outline, with SHARE of the distances kept, on a known road, or of its body more
-        than DRAWN past the edge of what the map knows. None: it may be there."""
+        """Why the chair may not be there: a point of its outline on a road or on ground the map does not know, or, with SHARE of the
+        distances kept, on a known road. None: it may be there."""
         if self._all_walk(x, y):
             return None
-        for front, side, back, road in ((0.0, 0.0, None, True), (share * FRONT, share * SIDE, 0.0, True),
-                                        (share * FRONT, share * SIDE * REAR, None, True), (-DRAWN, -DRAWN, None, False)):
+        for front, side, back, body in ((0.0, 0.0, None, True), (share * FRONT, share * SIDE, 0.0, False), (share * FRONT, share * SIDE * REAR, None, False)):
             for px, py in self.outline(x, y, heading, front, side, back):
                 px, py = px + (1e-6 if px < x else -1e-6), py + (1e-6 if py < y else -1e-6)          # on the line is not over it
-                bad = self.why(self.kinds.get((math.floor(px / self.cell), math.floor(py / self.cell))))
-                if bad and (bad != "unknown") == road:
+                bad = self.at(px, py)
+                if bad and (body or bad != "unknown"):
                     return bad
         return None
+
+    def inside(self, x, y):
+        """(x, y), a cell's centre, moved off the edge of the known ground so far that the chair can turn there: half its diagonal."""
+        need = math.hypot(self.length, self.width) / 2 + 0.02
+        by = max(0.0, need - self.cell / 2)
+        for dx, dy in ((1, 0), (0, 1)):
+            low, high = (self.at(x + s * dx * need, y + s * dy * need) == "unknown" for s in (-1, 1))
+            if low != high:
+                x, y = x + dx * by * (low - high), y + dy * by * (low - high)
+        return x, y
 
     def share(self, x, y, heading):
         """How much of the distances it keeps where it is now: a chair already closer goes on only without coming closer."""
@@ -99,13 +117,14 @@ class Ground:
 
     def clear(self, poses, margin=MARGIN):
         """The chair may sweep POSES [(x, y, heading)], the first where it is now, the last where it stands again: nowhere closer to the road
-        than MARGIN, or than it is now, and with no more of it over the edge of the map. MARGIN 0: the road alone, for the cell mover of
-        the drawn scenes, which jumps from cell to cell."""
+        than MARGIN, or than it is now, and no part of it on ground the map does not know. MARGIN 0: no distance to the road, for the cell
+        mover of the drawn scenes, which jumps from cell to cell."""
         now = self.room(*poses[0], most=margin or MARGIN)
-        lost = self.off(*poses[0]) == "unknown"
+        if any(self.off(*p) == "unknown" for p in poses[1:]):
+            return False
         if not margin:
             return all(self.room(*p, most=MARGIN) > 0.0 for p in poses) or not now
-        return all(self.room(*p, most=MARGIN) >= now - 1e-6 and (lost or not self.off(*p)) for p in poses[1:]) and \
+        return all(self.room(*p, most=MARGIN) >= now - 1e-6 and not self.off(*p) for p in poses[1:]) and \
             (now >= FLOOR or self.room(*poses[-1], most=MARGIN) >= FLOOR)
 
     def gap(self, x, y, heading, ij):

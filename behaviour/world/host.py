@@ -35,13 +35,19 @@ The host's parameters (the library has no default for them; a Host may be given 
 import math
 import os
 import tempfile
+from dataclasses import replace
 
-from semantic_world import mixed, situation
-from semantic_world.lane import Lane, LaneMap, Zone, dynamics_for, link_neighbours
+from semantic_world import lane, mixed, situation
+from semantic_world.lane import Lane, LaneMap, Mover, Zone, dynamics_for, link_neighbours
 from semantic_world.sensing import Body, Sensor
 
+from . import roadview
 from .reader import parse
 
+BRAKE = 1.0                            # m/s²: the hardest the chair can brake, whatever is asked of it. ASSUMED, not measured: the workbench's
+                                       # chair_assumptions.yaml (decel_mps2). The library's wheelchair may ask brake_max 2.0, which no chair here does,
+                                       # so its class is replaced for every computation of this host (lane.VCLASS allows a host to)
+lane.VCLASS[mixed.CHAIR] = {k: min(v, BRAKE) if k.startswith("brake_") else v for k, v in lane.VCLASS[mixed.CHAIR].items()}
 LEVELS = (0.02, 0.5)                   # meets < 0.02 low, < 0.5 mid, else high (fitted on S1–S6; the wc manifest's at:)
 NARROW_MARGIN = 0.5                    # path_width(Z, narrow) under the chair's width × 2 + this (m; §3.3)
 GROUP_BAND = 2.0                       # group_at(Z): two tracks standing within this of each other (m), Z narrow
@@ -139,6 +145,7 @@ class Host:
     def __init__(self, scene, workdir=None, levels=LEVELS, narrow_margin=NARROW_MARGIN, group_band=GROUP_BAND):
         self.scene = scene
         self.levels = tuple(levels)
+        self.speed = float(scene.chair["speed"])
         self.narrow = round(float(scene.chair["width"]) * 2 + narrow_margin, 6)
         self.group_band = group_band
         chair, cyclist = dynamics_for(mixed.CHAIR, ego=True), dynamics_for("bicycle")
@@ -167,6 +174,7 @@ class Host:
             zones[z]["width"] = int(w) / 100.0
         links = sorted({tuple(sorted((a, b))) + (LINK[p],) for p in LINK for a, b in scene.of(p)})
         self.lanemap = LaneMap(list(lanes.values()), czones)
+        self.back = self._backwards(lanes, czones)
         self.m = mixed.MixedMap.build(os.path.join(self.dir, "%s.map.json" % scene.name), self.lanemap, cells, zones,
                                       links, dt=scene.dt, cell=cell, journal="")
         self.signalled = {z for (z,) in scene.of("signalled")}
@@ -174,6 +182,40 @@ class Host:
         self.sit = situation.Situation()
         self.zone_facts = self.m.zone_facts(self.narrow)
         self.born = False
+
+    def _backwards(self, lanes, zones):
+        """The lane map for a chair that comes to a crossing from the far end of its crosswalk lane: those lanes run the other way."""
+        walks = set(self.walks.values())
+        turn = {k: replace(v, shape=v.shape[::-1]) if k in walks else v for k, v in lanes.items()}
+        return LaneMap(list(turn.values()), [Zone(z.id, {k: (lanes[k].length - b, lanes[k].length - a) if k in walks else (a, b) for k, (a, b) in z.lanes.items()},
+                                                  priority=z.priority, junction=z.junction) for z in zones])
+
+    def next_zone(self, chair, route):
+        """The planner's readings of the car lane that ROUTE, the whole way to the goal, crosses next (world/roadview.py), and the metres to
+        it. The chair is a mover on the crosswalk's lane, before its start by the way that is left."""
+        n = next((i for i, c in enumerate(route) if self.kind_of(c) == "crossing" and self.zone_of(c) in self.walks), None)
+        if not n:
+            return roadview.zone_none(), None
+        walk = self.walks[self.zone_of(route[n])]
+        at = self.xy(route[n - 1])
+        lm = self.lanemap if _s(self.lanemap.lanes[walk], *at) < self.lanemap.lanes[walk].length / 2 else self.back
+        for z, own in zip(self.back.zones, self.lanemap.zones):
+            z.priority = own.priority
+        way = [(chair["x"], chair["y"])] + [self.xy(c) for c in route[1:n]]
+        s = _s(lm.lanes[walk], *way[-1]) - sum(math.dist(a, b) for a, b in zip(way, way[1:])) + self.scene.chair["length"] / 2
+        me = Mover("ego", walk, s, dynamics_for(mixed.CHAIR, v=chair["v"], ego=True), route=[walk], length=self.scene.chair["length"],
+                   width=self.scene.chair["width"], vclass=mixed.CHAIR)
+        return roadview.zone(lm, me, chair["v"], self.cars())
+
+    def cars(self):
+        """The vehicles the map has on a lane, as movers."""
+        d, out = self.m.load(), []
+        for t, p in sorted((d.get("pos") or {}).items()):
+            th = d["things"].get(t) or {}
+            if th.get("layer") != "people" and "lane" in p and d["belief"].get(t):
+                cls = th.get("class", "passenger")
+                out.append(Mover(t, p["lane"], p["s"], dynamics_for(cls, v=d["speed"].get(t, 0.0)), length=th.get("length", 4.5), vclass=cls))
+        return out
 
     # ── geometry the stand-in reads ──
     def zone_of(self, c):
@@ -267,6 +309,7 @@ class Host:
             "seen": sorted(d.get("_people_seen") or ()),
             "facts": sorted(facts),
             "projected": proj,
+            "gap": roadview.gap(pairs, ego_dyn, chair["v"], self.speed),
             "pairs": [{"id": s.id, "type": s.type, "role": s.role, "dangerous": s.dangerous,
                        "resp_lon": s.resp_lon, "resp_unst": s.resp_unst, "d_lon": r4(s.d_lon), "d_safe": r4(s.d_safe),
                        "xing": s.xing} for s in states],

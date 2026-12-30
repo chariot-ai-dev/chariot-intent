@@ -8,11 +8,14 @@ a road rule is overridden, or when these pins fall behind the road's (`tests/tes
 - **added**: the chair's own: people, the kerb, the road's edge, the goal, who drives. **left out**: the road has it, the chair does not.
 - **deviates**: the chair says something else than the road under the same name. Each one needs a reason, or it is a fault.
 
-89 same, 31 parameter, 74 added, 83 left out, 3 deviates.
+97 same, 32 parameter, 67 added, 77 left out, 0 deviates.
 
-Removed on 2026-12-30, all accidental: the older pins; the restrictor that knew only `brake_min`; `inch_hidden`, a command that would have
-stopped the program; `keep_gap`, `keep_lead` and `keep_cross`, which made a standing chair start; safety facts about roles nobody fills; a `go` command no
-rule gives; the names `asked_start` and `veto` for the road's `go_on` and `stop_now`.
+The chair's own rules can take a move away and never give one: `slow` limits what the road's planner does, which keeps the controls, and all
+else nav says is a hold. `tests/test_arbitration.py` plays each road rule that holds or keeps the speed against each rule the chair adds.
+
+Removed on 2026-12-30, all accidental: the older pins; the restrictor that knew only `brake_min`; `inch_hidden`, which would have stopped the
+program; `keep_*`, which made a standing chair start; `slow` as a move of its own, which won over the road's yield; the zone ahead, stated as none on
+every real approach; `lead_ok`, `accel_ok` and `keep_ok` stated without looking; a `go` no rule gives; the names `asked_start` and `veto`.
 
 Must stay as they are, whatever the road does: the chair never enters a road by itself; it stops and hands over; after a person's stop
 only a person starts it; the limits of chariot-device hold over everything here.
@@ -40,22 +43,22 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `cancel_none` | planner_domain | same |  |
 | `released` | planner_domain | same |  |
 | `arrive` | planner_domain | same |  |
-| `yield_zone` | planner_domain | same | no zone comes to the chair, its way ends before a road; S10 shows `yield_zone` and `keep_cross` |
-| `yield_hidden` | planner_domain | same | never fires: no zone comes to the chair |
-| `inch_hidden` | planner_domain | same | never fires: no zone comes to the chair |
-| `brake_cross` | planner_domain | same | never fires: no zone comes to the chair |
-| `brake_cross_late` | planner_domain | same | never fires: no zone comes to the chair |
+| `yield_zone` | planner_domain | same | at a crossing on the way to the goal, though the chair will not enter it: on to the line at no more than its speed, and no start |
+| `yield_hidden` | planner_domain | same | never fires: see `road_hidden` |
+| `inch_hidden` | planner_domain | same | never fires: see `road_hidden` |
+| `brake_cross` | planner_domain | same |  |
+| `brake_cross_late` | planner_domain | same |  |
 | `brake_unseen` | planner_domain | same | never fires: the host does not state `unseen_ahead` |
-| `yield_walker` | planner_domain | same | never fires: no zone comes to the chair |
-| `yield_merge` | planner_domain | same | never fires: no zone comes to the chair |
+| `yield_walker` | planner_domain | same | never fires: `crossing` is left out |
+| `yield_merge` | planner_domain | same | never fires: no merge |
 | `decide` | planner_domain | same |  |
 | `accel` | planner_domain | same |  |
-| `keep_cross` | planner_domain | same | no zone comes to the chair, its way ends before a road; S10 shows `yield_zone` and `keep_cross` |
-| `keep_gap` | planner_domain | same | never fires: see `lead_ok` below |
+| `keep_cross` | planner_domain | same | as `yield_zone` |
+| `keep_gap` | planner_domain | same | behind a lead; no scene has one |
 | `keep_limit` | planner_domain | same |  |
 | `brake_target` | planner_domain | same |  |
-| `keep_lead` | planner_domain | same | never fires: see `lead_ok` below |
-| `brake_follow` | planner_domain | same | never fires: see `lead_ok` below |
+| `keep_lead` | planner_domain | same | never fires: see `lead_slow` |
+| `brake_follow` | planner_domain | same | behind a lead; no scene has one |
 | `back` | planner_domain | same |  |
 | `change` | change | left out | needed: a sidewalk has no lanes to change |
 | `change_pass` | change | left out | needed: a sidewalk has no lanes to change |
@@ -89,29 +92,23 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `to_blocked_by` | nav | added | people: someone in the way |
 | `to_blocked_still` | nav | added | people: no way on, no one to name |
 | `to_yield` | nav | added | people: a walker close |
-| `to_slow` | nav | added | people: people near, or a narrow way |
 | `cancel` | nav | added | same name as the road's: the protocol's, generated |
 | `cancel_holding` | nav | added | the protocol's, generated |
-| `cancel_slowing` | nav | added | the protocol's, generated |
 | `cancel_yielding` | nav | added | the protocol's, generated |
 | `cancel_none` | nav | added | same name as the road's: the protocol's, generated |
 | `released` | nav | added | same name as the road's: the protocol's, generated |
-| `slowing_to_blocked` | nav | added | people |
-| `slowing_to_blocked_by` | nav | added | people |
-| `slowing_to_yield` | nav | added | people |
-| `slowing_done` | nav | added | people |
 | `yield_to_blocked` | nav | added | people: the wait is bounded |
 | `yield_done` | nav | added | people |
 | `detour` | nav | added | people: round a group, over ground for walking only |
 | `hold_done` | nav | added | people |
 | `detoured` | nav | added | people |
 | `decide` | nav | added | same name as the road's, for nav's own stages |
-| `slow` | nav | added | people |
+| `decide_yield` | nav | added | nav's own stages |
+| `decide_wait` | nav | added | nav's own stages |
+| `slow` | nav | added | people: a limit on what the holder of the controls does, never a move: `tests/test_arbitration.py` |
 | `yield_walker` | nav | added | same name as the road's, same command, another reason: a person near in free space, not at a crossing |
 | `wait_group` | nav | added | people |
 | `back` | nav | added | same name as the road's, for nav's own stages |
-| `drop` | nav | added | the beat's token |
-| `again` | nav | added | nav's own stages |
 | `start` | wc | added | only a person starts it |
 | `reach` | wc | added | the goal |
 | `note_place` | wc | added | the goal, while off |
@@ -128,15 +125,15 @@ only a person starts it; the limits of chariot-device hold over everything here.
 <!-- table: commands -->
 | command | chair | why |
 |---|---|---|
-| `brake_lon` | parameter | to a stand, whatever the response asks: the base has one braking |
+| `brake_lon` | parameter | to a stand, whatever the response asks, at what the chair can do: see the bound below |
 | `stop_lat_left` | same | never comes |
 | `stop_lat_right` | same | never comes |
 | `drive_away` | parameter | one short move, only where the outline stays off the road; road: up to 3 m/s |
-| `yield_zone` | parameter | stands at once; road: brakes to the line |
+| `yield_zone` | parameter | on to the line at no more than its speed; the line is the end of its way, 0.3 m before the road; road: 0.5 m |
 | `yield_walker` | parameter | stands at once; road: brakes to the line |
 | `yield_merge` | parameter | stands at once; road: brakes to the line |
 | `accel` | parameter | to the chair's pace, no acceleration given |
-| `keep_limit` | same |  |
+| `keep_limit` | same | no faster than now |
 | `keep_gap` | same | no faster than now |
 | `keep_lead` | same | no faster than now |
 | `keep_cross` | same | no faster than now |
@@ -147,7 +144,7 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `yield_hidden` | parameter | stands at once; road: brakes to the line |
 | `inch_hidden` | parameter | at the slow pace, 0.6 m/s; road: 1 m/s |
 | `brake_unseen` | parameter | stands while it is told; road: eases off |
-| `slow` | added | people |
+| `slow` | added | people: a limit only |
 | `wait` | added | people: a bounded wait |
 | `detour` | added | people: round them |
 | `start` | added | the person's |
@@ -193,40 +190,40 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `oncoming_busy` | left out | needed: lanes |
 | `pass_blocked` | left out | needed: lanes |
 | `emergency` | left out | needed: lanes |
-| `below_target` | parameter | 0.1 m/s under the pace; road 0.5 |
+| `below_target` | parameter | 0.1 m/s under the pace, or a tenth of it if less; road 0.5 |
 | `at_target` | parameter | between the two |
 | `above_target` | parameter | 0.5 m/s over; road 3.5 |
 | `change_reason` | left out | needed: lanes |
-| `lead_slow` | left out | as `lead_ok` |
-| `lead_ok` | deviates | always stated: the local planner keeps the distance, the responder brakes. Accidental in origin, no effect in any scene (no `lead` was ever bound). To repair, `gap_room` and `lead_slow` must move from the road's host to the library |
-| `accel_ok` | deviates | as `lead_ok` |
-| `accel_no` | left out | as `lead_ok` |
-| `keep_ok` | deviates | as `lead_ok` |
-| `keep_no` | left out | as `lead_ok` |
+| `lead_slow` | same | never comes: it needs a lead 2 m/s slower than the chair's own 1.2 |
+| `lead_ok` | same | `world/roadview.py`, compared with the road's host |
+| `accel_ok` | same | as `lead_ok` |
+| `accel_no` | same | as `lead_ok` |
+| `keep_ok` | same | as `lead_ok` |
+| `keep_no` | same | as `lead_ok` |
 | `at_dest` | parameter | in the goal's cell; road: past a mark on the lane |
-| `zone_at` | same | `none`: the way ends before a road |
-| `zprio` | same | stated only by S10's harness: no zone comes to the chair |
-| `can_stop` | same | stated only by S10's harness: no zone comes to the chair |
-| `late` | left out | needed: no zone comes to the chair |
-| `zfree` | same | stated only by S10's harness: no zone comes to the chair |
-| `zbusy` | same | stated only by S10's harness: no zone comes to the chair |
-| `zclear` | same | stated only by S10's harness: no zone comes to the chair |
+| `zone_at` | same | the car lane the way to the goal crosses next; `none` without one, and before there is a goal |
+| `zprio` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
+| `can_stop` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
+| `late` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
+| `zfree` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
+| `zbusy` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
+| `zclear` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
 | `seen_ahead` | left out | needed for now: no sight along a sidewalk is computed; the chair's stopping way is under 2 m, and unknown ground stops it (`world/ground.py`) |
 | `unseen_ahead` | left out | as `seen_ahead` |
-| `road_in_view` | left out | needed: no zone comes to the chair |
-| `road_hidden` | left out | needed: no zone comes to the chair |
-| `stop_sign` | left out | needed: no zone comes to the chair |
-| `inch_room` | left out | needed: no zone comes to the chair |
-| `inch_no` | left out | needed: no zone comes to the chair |
+| `road_in_view` | left out | needed for now: how far the chair sees into the road is not computed; it does not go on there, a person looks and drives |
+| `road_hidden` | left out | needed for now: how far the chair sees into the road is not computed; it does not go on there, a person looks and drives |
+| `stop_sign` | left out | needed: no signs and no merges for a chair |
+| `inch_room` | left out | needed for now: how far the chair sees into the road is not computed; it does not go on there, a person looks and drives |
+| `inch_no` | left out | needed for now: how far the chair sees into the road is not computed; it does not go on there, a person looks and drives |
 | `cross_settled` | same |  |
-| `cross_unsettled` | same | stated only by S10's harness: no zone comes to the chair |
-| `cross_overlap` | left out | needed: no zone comes to the chair |
-| `conflict` | same | stated only by S10's harness: no zone comes to the chair |
-| `share` | left out | needed: no zone comes to the chair |
-| `turn` | left out | needed: no zone comes to the chair |
-| `wait_turn` | left out | needed: no zone comes to the chair |
-| `holder` | left out | needed: no zone comes to the chair |
-| `crossing` | left out | needed: no zone comes to the chair |
+| `cross_unsettled` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
+| `cross_overlap` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
+| `conflict` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
+| `share` | left out | needed: no signs and no merges for a chair |
+| `turn` | left out | needed: no signs and no merges for a chair |
+| `wait_turn` | left out | needed: no signs and no merges for a chair |
+| `holder` | left out | no rule the two share reads it |
+| `crossing` | left out | people are nav's, near the chair and not at a zone |
 | `signal` | left out | needed: a light does not let the chair onto a road. A record's `signal` is the world model's; no rule reads it |
 | `can_halt` | left out | needed: a light does not let the chair onto a road |
 | `tick__stop` | same |  |
@@ -240,7 +237,6 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `believed` | left out | needed: the game at a junction |
 | `level_belief` | left out | needed: the game at a junction |
 | `slow_for` | added | people |
-| `at_ease` | added | people |
 | `walker_close` | added | people |
 | `walker_gone` | added | people |
 | `group_ahead` | added | people |
@@ -312,7 +308,7 @@ only a person starts it; the limits of chariot-device hold over everything here.
 |---|---|---|---|---|
 | `accel` | 3.5 | 1.0 | parameter | m/s² |
 | `brake_min` | 4.0 | 1.0 | parameter | m/s² |
-| `brake_max` | 8.0 | 2.0 | parameter | used for others behind it |
+| `brake_max` | 8.0 | 1.0 | parameter | m/s²; `host.BRAKE`, the library's wheelchair has 2.0 |
 | `brake_min_correct` | 3.0 | 0.8 | parameter | m/s² |
 | `rho` | 2.0 | 1.0 | parameter | s; as ego both take 1.0 |
 | `min_dist` | 1.0 | 0.5 | parameter | m |
@@ -326,8 +322,8 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | number | road | chair |  | why |
 |---|---|---|---|---|
 | rules' beat | 0.1 s responder, 1 s planner | 0.5 s both | parameter | a holder repeats its command every tick; without one the chair stops after 2 |
-| zone is `near` | from 30 m | not computed | left out | needed: no zone comes to the chair |
-| priority | responder, signals, planner | responder, nav, planner | parameter | the responder first in both; people before the plan |
-| bound on every command | `restrict.bound`: any response that brakes, and `stay` | `Motion._restrict`: the same | same | since 2026-12-30; before, only `brake_min`, so `brake_max`, the hardest, was missed until the responder had the controls |
+| zone is `near` | from 30 m | from 30 m | same | `at` from 3 m; others count within 40 m of it |
+| priority | responder, signals, planner | responder, nav, planner | parameter | the responder first in both; nav's own words can only slow or hold, with the controls or without |
+| bound on every command | `restrict.bound`: any response that brakes, and `stay` | `Motion._restrict`: any response that brakes, and `stay` | parameter | the chair is told to stand, and brakes at what it can, **1.0 m/s²**: assumed, not measured (the workbench's `chair_assumptions.yaml`). Not the road's bound, 8 m/s² for a car: from 1.2 m/s it needs 0.72 m and the delay. The world model and the planner reckon with that number (`host.BRAKE`) |
 | limits past the rules | none | `world/ground.py`, `world/swept.py` | added | the chair never enters a road by itself; a start needs a person |
 | compiler | metis-lang `ff9f8af` | the same | same | `world/toolchain.pin` |

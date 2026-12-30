@@ -18,7 +18,7 @@ import math
 
 HORIZON = 8                            # ticks of the plan: 4 s at the scenes' 0.5 s
 RHO = 2                                # ticks a moving person's disc is hard (1 s)
-LEVELS = 4                             # speeds above zero, up to the chair's
+LEVELS = 5                             # speeds above zero, up to the chair's: two of them a tick are 0.96 m/s², under what the chair can brake (host.BRAKE)
 ACCEL = 0.5                            # of the chair's speed, a tick
 OFFSETS = (-2.0, -1.5, -1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0)
 BLEND = 1.5                            # m over which a path reaches its offset
@@ -95,12 +95,13 @@ def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=
     (world/ground.py). OFFSETS: the laterals tried."""
     if len(line) < 2:
         return None
-    levels = [speed * i / LEVELS for i in range(LEVELS + 1)]
-    levels = [u for u in levels if u <= cap + 1e-9]
+    top = min(cap, speed)
+    n = math.ceil(top * LEVELS / speed - 1e-9)                             # the cap is a level of its own, and no step is larger than the free chair's
+    levels = [top * i / n for i in range(n + 1)] if n > 0 else [0.0]
     ds = levels[1] * dt / 2 if len(levels) > 1 else 0.0
     if not ds:
         return None
-    step_v = max(1, int(round(accel * LEVELS)))                            # speed levels a tick
+    step_v = max(1, int(accel * speed / levels[1] + 1e-9))                            # speed levels a tick
     ss = _along(line)
     s0, d0 = project(line, x, y)
     stop_bins = [_stop_bins(i, step_v) for i in range(len(levels))]

@@ -6,27 +6,17 @@
      [
       "planner",
       1,
-      6
+      27
      ],
      [
       "nav",
-      7,
-      33
+      28,
+      35
      ],
      [
       "planner",
-      34,
-      34
-     ],
-     [
-      "nav",
-      35,
-      61
-     ],
-     [
-      "planner",
-      62,
-      133
+      36,
+      140
      ]
     ],
     "rows": [
@@ -40,17 +30,12 @@
        [
         "planner",
         1,
-        6
+        27
        ],
        [
         "planner",
-        34,
-        34
-       ],
-       [
-        "planner",
-        62,
-        133
+        36,
+        140
        ]
       ]
      },
@@ -62,8 +47,8 @@
        "why": "group_at(g1) on a path narrower than the chair's need: nav takes the controls and waits (DESIGN amendment 7)"
       },
       "ticks": [
-       25,
-       32
+       27,
+       34
       ]
      },
      {
@@ -77,17 +62,12 @@
        [
         "planner",
         1,
-        6
+        27
        ],
        [
         "planner",
-        34,
-        34
-       ],
-       [
-        "planner",
-        62,
-        133
+        36,
+        140
        ]
       ]
      }
@@ -142,25 +122,26 @@
   },
   {
    "actual": {
-    "tick": 133
+    "tick": 140
    },
    "card": "reached",
    "expect": {
-    "by_tick": 140,
-    "cell": "c36_0"
+    "by_tick": 145,
+    "cell": "c36_0",
+    "why": "the planner brakes and slows at no more than 1.0 m/s\u00b2 and keeps the whole outline on known ground; before that it was there by 133"
    },
    "ok": true,
    "owner": "wc-member"
   }
  ],
- "image": "bb22a78e43bf",
+ "image": "57b64b58cc01",
  "motion": {
   "collisions": 0,
-  "deviation": 0.5,
+  "deviation": 2.0,
   "floor_stops": 0,
   "freezes": [],
-  "min_distance": 3.051,
-  "time_to_goal": 133
+  "min_distance": 3.231,
+  "time_to_goal": 140
  },
  "scene": "S4"
 }

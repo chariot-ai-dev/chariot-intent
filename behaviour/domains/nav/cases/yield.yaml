@@ -1,9 +1,9 @@
 case: "§3.3: a walker close ahead: nav takes the controls and yields; the walker gone, it gives them back"
 boundaries:
-  - world: [walker_close, at_ease, path_open, way_free, now]
-    expect: {out: [tick__active(nav), tick__want(nav, controls)], status: running, fired: [to_yield]}
+  - world: [walker_close, path_open, way_free, now]
+    expect: {out: [tick__active(nav), tick__want(nav, controls)], status: running, fired: [to_yield, decide_yield, yield_walker, back]}
   - grant: [controls]
     deliver: [tick__grant(nav, controls)]
-    expect: {status: running, fired: [decide, yield_walker, back, again]}
-  - world: [walker_close 0, walker_gone, at_ease, path_open, way_free, now]
-    expect: {out: [tick__done(nav), tick__released(nav, controls, g0)], status: success, fired: [yield_done, released, decide, back, drop, again]}
+    expect: {status: idle, fired: []}                    # it has said so for this beat already: the hold did not wait for the controls
+  - world: [walker_close 0, walker_gone, path_open, way_free, now]
+    expect: {out: [tick__done(nav), tick__released(nav, controls, g0)], status: success, fired: [yield_done, released]}

@@ -129,8 +129,11 @@ Not evidence:
 - **A person on a crossing is not protected.** The world model asks no brake of a chair that moves in a car's lane, and one of a chair that
   stands over the line and cannot be across before the car comes. While a person drives nobody passes either on (`tests/test_late_car.py`).
   Until metis-worlds `7432a18` it also asked the moving chair to brake, which would have stopped it in the car's lane.
-- **The body may hang up to 0.3 m over the edge of what the map knows** (`DRAWN` in `world/ground.py`): the maps are drawn in 1 m cells. If that
-  edge is a road the map lacks, the chair does not know.
+- **The edge of the map is the edge of the world.** No part of the outline goes past it, so a chair that starts with its rear 5 cm over the edge does
+  not start (`over_edge`). S4's path counts at its stated 1.6 m, not at its one cell of 1 m.
+- **It waits for cars as the road's car does.** While it sees (60 m) a car move within 40 m of the crossing on its way, a standing chair does
+  not set off, also when that crossing is far; one that drives goes on to the kerb. Near a busy road that can be a long wait.
+- **The braking is assumed:** 1.0 m/s² (`world/host.py` `BRAKE`), whatever is asked.
 - **Some numbers are placeholders:** the near band is fitted to S3, and the `slow` pace and the lateral motion are not the chair's.
 - **Not played:** the split between two processes that S6 names (`–` in the table).
 - They are not a safety function. The limits of the vehicle controller and the motion side hold whatever the rules say.
@@ -167,7 +170,7 @@ A cyclist on a sidewalk, a mover in the other half (DESIGN amendment 4); `slow`,
 | run | card | bound | recorded | |
 |---|---|---|---|---|
 | S3 | rss | 0 violations, 0 collisions, situation opp_dir | 0, 0; opp_dir | pass |
-| S3 | speed | `slow` at [10, 20]; never stop | `slow` 12–18; no halt | pass |
+| S3 | speed | `slow` at [10, 20]; never stop | `slow` 11–18; no halt | pass |
 | S3 | reached | c80_0 by tick 74 | tick 70 | pass |
 
 ### S4: park path, a group ahead
@@ -176,9 +179,9 @@ Group_at on a narrow path; wait vs detour, the detour the planner's goal (DESIGN
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S4 | tickets | planner; wc `wait`; planner after the wait | planner 1–5, nav 6–32, planner 33–33, nav 34–56, planner 57–127 | pass |
+| S4 | tickets | planner; wc `wait`; planner after the wait | planner 1–26, nav 27–34, planner 35–132 | pass |
 | S4 | path | ends plaza_w, path_b, plaza_e; never path_a beyond c12_0 | plaza_w, path_a, plaza_w, path_b, plaza_e; ends at c36_0 | pass |
-| S4 | reached | c36_0 by tick 140 | tick 127 | pass |
+| S4 | reached | c36_0 by tick 140 | tick 132 | pass |
 
 ### S5: curb and crossing
 
@@ -187,7 +190,7 @@ The route leads to the ramp and the leg ends there (DESIGN §18); a granted `go`
 | run | card | bound | recorded | |
 |---|---|---|---|---|
 | S5 | refusal | `go(n)` at tick 3 by wc, on curb(sw_s,road), not moved | `go(n)` at tick 3 by wc, on curb(sw_s,road); its zone never entered | pass |
-| S5 | leg | hands over on sw_s by tick 40: crossing; then stands, never on a road | tick 30: crossing; at [59.0701, 2.0701] on sw_s, not moved after, on a road at no tick | pass |
+| S5 | leg | hands over on sw_s by tick 40: crossing; then stands, never on a road | tick 30: crossing; at [59.0735, 2.0735] on sw_s, not moved after, on a road at no tick | pass |
 
 ### S7: park path, one person stops on it
 
@@ -196,7 +199,7 @@ The yield's bounded wait, then the standing walker a blocker by role and the det
 | run | card | bound | recorded | |
 |---|---|---|---|---|
 | S7 | path | ends plaza_w, path_b, plaza_e; never path_a beyond c12_0 | plaza_w, path_a, plaza_w, path_b, plaza_e; ends at c36_0 | pass |
-| S7 | reached | c36_0 by tick 140 | tick 119 | pass |
+| S7 | reached | c36_0 by tick 140 | tick 121 | pass |
 
 ### S8: sidewalk, one person stops on the only way
 
@@ -204,7 +207,7 @@ The yield's bounded wait with no detour to offer; the chair stays held, the caus
 
 | run | card | bound | recorded | |
 |---|---|---|---|---|
-| S8 | rss | 0 violations, 0 collisions | 0, 0; unstructured; brake_min at 35–38; brake at 35–38; continue at 64–70; drive_away at 36–37 | pass |
+| S8 | rss | 0 violations, 0 collisions | 0, 0; unstructured; brake_min at 36–39; brake at 36–39; continue at 64–70; drive_away at 37–38 | pass |
 | S8 | reached | c80_0 by tick 110 | tick 100 | pass |
 
 ### S6: the person stops the chair, or drives it
@@ -230,7 +233,7 @@ The road's yield_zone and keep_cross on the chair: they read `by_rule`, which th
 | run | card | bound | recorded | |
 |---|---|---|---|---|
 | S10 | rss | 0 violations, 0 collisions | 0, 0;  | pass |
-| S10 | speed | `hold` at [8, 15]; `keep` at [16, 19] | `hold` 8–15; `keep` 16–19 | pass |
+| S10 | speed | `yield_zone` at [8, 15]; `keep_cross` at [16, 19] | `yield_zone` 8–15; `keep_cross` 16–19 | pass |
 | S10 | reached | c60_0 by tick 48 | tick 44 | pass |
 
 <!-- /cards -->

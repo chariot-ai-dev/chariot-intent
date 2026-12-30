@@ -25,6 +25,7 @@
     "commands": [
      "arrived",
      "go",
+     "keep",
      "slow",
      "stop"
     ],
@@ -40,7 +41,7 @@
        "why": "cy1 within the near band; the passing is at about tick 15"
       },
       "ticks": [
-       12,
+       11,
        18
       ]
      },
@@ -91,6 +92,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "bb22a78e43bf",
+ "image": "57b64b58cc01",
  "scene": "S3"
 }

@@ -349,7 +349,7 @@ their numbers; the ticket rows name nav where a people decision was wc's. Subjec
 
 As built (wc-nav step 1):
 
-- nav's rules read `slow_for`, `at_ease`, `walker_close`, `walker_gone`, `group_ahead`, `group_in`, `blocked`, `blocked_by`, `way_free`,
+- nav's rules read `slow_for`, `walker_close`, `walker_gone`, `group_ahead`, `group_in`, `blocked`, `blocked_by`, `way_free`,
   `path_open` and `waited`, and emit `slow`, `yield_walker`, `wait` and `detour`. Ruling 1's `walker_top` and `person_clear` stay wc's
   alone (the commit, the on-crossing rules), and nav gives no `go`: no moved rule reads or emits them.
 - `slowing_to_crossing` is gone: its state is nav's and its target wc's, so `to_crossing` and the director's preempt do it.

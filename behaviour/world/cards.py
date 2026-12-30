@@ -57,13 +57,13 @@ def collisions(sc, ticks):
 
 
 def violations(ticks):
-    """Ticks the chair went on (`go`) though the fold asked a brake (resp_lon, resp_unst brake) or a drive
+    """Ticks the chair went on (`go`, `keep`, `slow`) though the fold asked a brake (resp_lon, resp_unst brake) or a drive
     away: the stand-in not following the proper response."""
     out = []
     for t in ticks:
         f = t["fold"]
-        asked = f["resp_lon"] in ("brake_min", "brake_min_correct") or f.get("resp_unst") in ("brake", "drive_away")
-        if asked and t["command"] in ("go", "keep") and t["moved"]:
+        asked = f["resp_lon"] != "none" or f.get("resp_unst") in ("brake", "drive_away")
+        if asked and t["command"] in ("go", "keep", "slow") and t["moved"]:
             out.append(t["tick"])
     return out
 
@@ -131,8 +131,8 @@ def _ticket_row(row, spans, ticks):
 def _speed(bounds, ticks):
     res, ok = [], True
     for row in bounds:
-        if "command" in row:
-            hit = [t["tick"] for t in ticks if t["command"] == row["command"]]
+        if "command" in row or "rule" in row:
+            hit = [t["tick"] for t in ticks if (t["command"] == row["command"] if "command" in row else t["rule"] == row["rule"])]
             a, b = row["ticks"]
             good = bool(hit) and a - TOL <= hit[0] <= a + TOL and b - TOL <= hit[-1] <= b + TOL
             res.append({"row": row, "ticks": [hit[0], hit[-1]] if hit else None, "ok": good})

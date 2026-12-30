@@ -27,11 +27,11 @@
    "actual": {
     "at": [
      61.5,
-     2.1
+     2.04
     ],
     "moved_after": [],
     "on_road": [],
-    "tick": 5,
+    "tick": 6,
     "why": "crossing",
     "zone": "sw_s"
    },
@@ -45,13 +45,13 @@
    "owner": "wc-member"
   }
  ],
- "image": "bb22a78e43bf",
+ "image": "57b64b58cc01",
  "motion": {
   "collisions": 0,
   "deviation": 0.0,
   "floor_stops": 0,
   "freezes": [],
-  "min_distance": 0.25,
+  "min_distance": 0.252,
   "time_to_goal": null
  },
  "scene": "S2"

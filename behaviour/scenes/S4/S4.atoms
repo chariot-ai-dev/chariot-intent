@@ -1,4 +1,4 @@
-scene S4 net=park dt=0.5 ticks=140 cell=1.0 seg=5.0
+scene S4 net=park dt=0.5 ticks=150 cell=1.0 seg=5.0
 I cell_zone(c0_0,plaza_w) 1
 I cell_zone(c0_1,plaza_w) 1
 I cell_zone(c0_2,plaza_w) 1
@@ -502,4 +502,24 @@ T 137
 T 138
 .
 T 139
+.
+T 140
+.
+T 141
+.
+T 142
+.
+T 143
+.
+T 144
+.
+T 145
+.
+T 146
+.
+T 147
+.
+T 148
+.
+T 149
 .

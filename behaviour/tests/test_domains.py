@@ -99,10 +99,10 @@ def test_a_members_shared_list_is_what_its_rules_read_and_emit(member):
 
 def test_people_are_navs_and_the_road_is_wcs():
     wc, nav = rules("wc")[0], rules("nav")[0]
-    assert not set().union(*wc.values()) & {"group_ahead", "group_in", "blocked", "blocked_by", "walker_close", "walker_gone", "at_ease",
-                                            "waited", "path_open", "slowing", "yielding", "holding", "detouring"}
+    assert not set().union(*wc.values()) & {"group_ahead", "group_in", "blocked", "blocked_by", "walker_close", "walker_gone",
+                                            "waited", "path_open", "yielding", "holding", "detouring"}
     assert not set().union(*nav.values()) & {"leg_end", "may_start", "no_start", "person_drives", "goal_reach", "place", "go_on", "stop_now", "asked_go", "on", "off"}
-    assert {"to_slow", "to_yield", "to_blocked", "to_blocked_by", "to_blocked_still", "slow", "yield_walker", "wait_group", "detour"} <= set(nav)
+    assert {"to_yield", "to_blocked", "to_blocked_by", "to_blocked_still", "slow", "yield_walker", "wait_group", "detour"} <= set(nav)
     assert not set(wc) & set(nav)
 
 

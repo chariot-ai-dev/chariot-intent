@@ -1,15 +1,15 @@
-case: "the director's preempt (wc comes first; tests/test_tickets.py has the composition's trace): a revoke takes the body and keeps the goal: nav stays yielding, silent, and yields again on the next grant"
+case: "the director's preempt (tests/test_tickets.py has the composition's trace): a revoke takes the controls and keeps the goal: nav stays yielding and goes on saying so, for a hold needs no controls"
 boundaries:
-  - world: [walker_close, at_ease, path_open, way_free, now]
-    expect: {out: [tick__active(nav), tick__want(nav, controls)], status: running, fired: [to_yield]}
+  - world: [walker_close, path_open, way_free, now]
+    expect: {out: [tick__active(nav), tick__want(nav, controls)], status: running, fired: [to_yield, decide_yield, yield_walker, back]}
   - grant: [controls]
     deliver: [tick__grant(nav, controls)]
-    expect: {status: running, fired: [decide, yield_walker, back, again]}
+    expect: {status: idle, fired: []}                    # it has said so for this beat already: the hold did not wait for the controls
   - lines: ["-tick__grant(nav,controls)"]
     revoke: [controls]
-    world: [walker_close, at_ease, path_open, way_free, now]
-    expect: {status: idle, fired: []}
+    world: [walker_close, path_open, way_free, now]
+    expect: {status: running, fired: [decide_yield, yield_walker, back]}
   - grant: [controls]
     deliver: [tick__grant(nav, controls)]
-    world: [walker_close, at_ease, path_open, way_free, now]
-    expect: {status: running, fired: [decide, yield_walker, back, again]}
+    world: [walker_close, path_open, way_free, now]
+    expect: {status: running, fired: [decide_yield, yield_walker, back]}

@@ -1,8 +1,8 @@
 scene: S10
 title: a zone that is another's, stated by the harness
 exercises: "the road's yield_zone and keep_cross on the chair: they read `by_rule`, which the host must state with every zone. A host that does not makes the planner speed up where it must yield, and says nothing"
-# The chair's own way ends before a road, so no scene of its own brings a zone to the planner. Here the harness states one, as the road's
-# host would (world/motion.py zone_ahead); the chair and the ground are S5's, with nobody there.
+# The harness states the zone, as the road's host would (world/motion.py zone_ahead), so that all three cases come in one run; a real approach's
+# are in tests/test_road_facts.py. The chair and the ground are S5's, with nobody there.
 net: street
 dt: 0.5
 ticks: 60
@@ -18,6 +18,6 @@ expect:
   cards: [rss, speed, reached]
   rss: {violations: 0, collisions: 0}
   speed:
-    - {command: hold, ticks: [8, 15], why: "the zone is another's and someone comes"}
-    - {command: keep, ticks: [16, 19], why: "a chair that stands keeps standing until the other has shown it yields"}
+    - {rule: yield_zone, ticks: [8, 15], why: "the zone is another's and someone comes"}
+    - {rule: keep_cross, ticks: [16, 19], why: "a chair that stands keeps standing until the other has shown it yields"}
   reached: {cell: c60_0, by_tick: 48, why: "29 ticks of travel at 1.2 m/s, 12 of waiting, the ticket and a margin"}

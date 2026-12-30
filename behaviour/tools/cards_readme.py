@@ -41,7 +41,7 @@ def bound(c):
                 rows.append(r["holder"])
         return "; ".join(rows)
     if name == "speed":
-        return "; ".join("`%s` at %s" % (r["command"], r["ticks"]) if "command" in r else "never %s" % r["never"] for r in e)
+        return "; ".join("`%s` at %s" % (r.get("command") or r["rule"], r["ticks"]) if "ticks" in r else "never %s" % r["never"] for r in e)
     if name == "path":
         return "ends %s; never %s" % (", ".join(e["zones"]), ", ".join(e.get("never") or []))
     if name == "reached":
@@ -71,7 +71,7 @@ def recorded(c):
     if name == "tickets":
         return spans(a["holders"])
     if name == "speed":
-        return "; ".join("`%s` %d–%d" % (r["row"]["command"], *r["ticks"]) if r.get("ticks") else "no halt" for r in a["rows"])
+        return "; ".join("`%s` %d–%d" % (r["row"].get("command") or r["row"]["rule"], *r["ticks"]) if r.get("ticks") else "no halt" for r in a["rows"])
     if name == "path":
         return "%s; ends at %s" % (", ".join(a["zones"]), a["end"])
     if name == "reached":

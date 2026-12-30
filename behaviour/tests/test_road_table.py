@@ -18,8 +18,9 @@ FAMILY = Path(os.environ.get("WC_ROAD_DOMAINS") or ROOT / ".deps" / "metis-catal
 WORLD = Path(semantic_world.__file__).resolve().parents[3] / "road"
 pytestmark = pytest.mark.skipif(not (FAMILY / "planner_domain.llp").is_file(), reason="no road family (WC_ROAD_DOMAINS)")
 os.environ.setdefault("WC_ROAD_DOMAINS", str(FAMILY))
+sys.path.insert(0, str(ROOT / "tests"))
 
-from world import chair, motion, record  # noqa: E402
+from world import chair, motion, reader, record  # noqa: E402
 
 TAKEN, LEFT, OWN = ("responder_domain", "planner_domain"), ("change", "levelk", "signals_domain"), ("nav", "wc")
 HERE = {"same", "parameter", "deviates"}
@@ -87,11 +88,47 @@ def test_every_command_has_its_line_and_the_mover_takes_it():
     assert set(said) == mine and road <= mine
     assert {c for c, s in said.items() if s in HERE} == road and {s for c, s in said.items() if c not in road} == {"added"}
     assert all(chair.port_of(c) == c for c in road)
-    for c in sorted(road - {"drive_away"}):
+
+
+def test_the_mover_does_with_each_command_what_the_roads_restrictor_does():
+    """More speed, the speed it has, or less: asked of the road's own restrict.wanted, for a chair that stands and for one that drives. The
+    lateral stops are the exception: the road keeps its speed and ends a lane change, the chair has none and holds."""
+    sys.path.insert(0, str(WORLD / "world"))
+    try:
+        import restrict
+    finally:
+        sys.path.pop(0)
+    from semantic_world.lane import dynamics_for
+    road = {c for c, r in column("commands", "command").items() if r["chair"] in HERE} - {"drive_away"}
+    for c, v, gap in [(c, v, gap) for c in sorted(road) for v in (0.0, 0.1, 0.8) for gap in ((0.0, 20.0) if c.startswith("yield") else (0.0,))]:
+        a = restrict.wanted(restrict.command(c), dynamics_for("wheelchair", v=v, ego=True), v, yield_gap=gap)
         m = motion.Mover.__new__(motion.Mover)
-        m.v, m.w, m.mode, m.away = 0.0, 0.0, "go", None
-        m.interpret(c)                                                  # raises for a command it does not know
-        assert m.mode == {"hold": "hold", "brake": "hold", "keep": "hold", "go": "go", "slow": "slow"}[{**motion.GO, **motion.HOLD}[c]]
+        m.v, m.w, m.mode, m.away, m.slowed, m.pace = v, 0.0, "go", None, False, None
+        m.interpret(c, to_line=gap > 0.0)                               # raises for a command it does not know
+        said = "hold" if a < 0 or v == 0.0 and a == 0 or c.startswith("stop_lat") else "keep" if a == 0 else "slow" if c == "inch_hidden" else "go"
+        assert m.mode == said, (c, v, gap)
+        assert said != "keep" or m.pace == v
+
+
+def test_slow_is_a_limit_and_never_a_word_to_go():
+    for mode in ("hold", "keep", "go"):
+        m = motion.Mover.__new__(motion.Mover)
+        m.mode, m.slowed, m.pace, m.speed = mode, False, 0.3, 1.2
+        m.interpret("slow")
+        assert m.mode == mode and m._cap(0.6) == {"hold": 0.6, "keep": 0.3, "go": 0.6}[mode]
+
+
+@pytest.mark.parametrize("speed", [0.05, 0.1, 0.3, 1.2])
+def test_keeping_the_limit_never_starts_the_chair(speed, tmp_path):
+    """At 0.1 m/s a standing chair was `at_target`, and keep_limit set it going."""
+    from test_road import made
+    w = motion.Motion(reader.read(made(tmp_path, "S5", lambda s: s["chair"].update(speed=speed))), str(tmp_path))
+    w.read()
+    w.tick([("start", "d0")])
+    w.read()
+    assert "below_target" in w.facts
+    w.tick([("keep_limit", None)])
+    assert not w.moved and w.m.v == 0.0
 
 
 def test_every_reading_has_its_line():
@@ -124,6 +161,28 @@ def test_the_rss_values_are_the_librarys():
     from semantic_world.lane import VCLASS
     assert {k: (r["road"], r["chair"]) for k, r in column("dynamics", "RSS value").items()} == \
         {k: (str(VCLASS["passenger"][k]), str(VCLASS["wheelchair"][k])) for k in VCLASS["passenger"]}
+
+
+def test_the_chair_brakes_as_hard_as_the_table_says_and_the_prediction_uses_that():
+    """One number for what the chair can do, whatever is asked of it: host.BRAKE. The road's bound for brake_max is not the chair's."""
+    from semantic_world.lane import dynamics_for
+    from world import host
+    own = dynamics_for("wheelchair", v=1.2, ego=True)
+    assert own.brake_max == own.brake_min == host.BRAKE and own.brake_min_correct <= host.BRAKE
+    assert "**%.1f m/s²**" % host.BRAKE in (ROOT / "ROAD.md").read_text()
+    from world import base, local
+    w = motion.Motion(reader.read(ROOT / "scenes" / "S2" / "S2.atoms"), base=base.FakeBase(61.5, 1.5, 0.5))
+    assert w.m.accel * w.m.speed / w.scene.dt <= host.BRAKE + 1e-9
+    assert max(1, int(w.m.accel * local.LEVELS + 1e-9)) / local.LEVELS * w.m.speed / w.scene.dt <= host.BRAKE + 1e-9
+
+
+@pytest.mark.parametrize("word", ["go", "keep", "slow"])
+@pytest.mark.parametrize("asked", ["brake_min_correct", "brake_min", "brake_max"])
+def test_the_cards_count_every_move_under_every_brake(asked, word):
+    from world import cards
+    t = {"tick": 3, "fold": {"resp_lon": asked, "resp_unst": "none"}, "command": word, "moved": True}
+    assert cards.violations([t]) == [3]
+    assert cards.violations([{**t, "moved": False}]) == [] == cards.violations([{**t, "fold": {"resp_lon": "none", "resp_unst": "none"}}])
 
 
 def test_the_count_at_the_top_is_the_tables():
@@ -169,7 +228,6 @@ def test_without_by_rule_s10_fails(monkeypatch):
 @pytest.mark.parametrize("asked", ["brake_min_correct", "brake_min", "brake_max"])
 def test_every_response_that_brakes_holds_the_chair_at_once(asked, tmp_path):
     """The bound is the road's (restrict.bound): brake_max, the hardest, was missed until 2026-12-30."""
-    from world import reader
     w = motion.Motion(reader.read(ROOT / "scenes" / "S3" / "S3.atoms"), tmp_path)
     w.read()
     w.tick([("start", "d0"), ("accel", None)])

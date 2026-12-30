@@ -30,8 +30,8 @@
   {
    "actual": {
     "at": [
-     59.0701,
-     2.0701
+     59.0735,
+     2.0735
     ],
     "moved_after": [],
     "on_road": [],
@@ -50,6 +50,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "bb22a78e43bf",
+ "image": "57b64b58cc01",
  "scene": "S5"
 }

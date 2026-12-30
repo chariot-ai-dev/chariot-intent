@@ -104,13 +104,17 @@ class StandIn:
         self.v = step / self.h.scene.dt
         return True
 
+    def points(self, route):
+        """The line through ROUTE's cells."""
+        return [self.h.xy(c) for c in route]
+
     def move(self, cmd, route, r, pace=None):
         step = (pace or self.speed) * self.h.scene.dt
         if cmd == "go":
             keep = self._along_strip(route)
             if keep is not None:
                 return self._keep_line(keep[0], keep[1], step)
-            pts = [self.h.xy(c) for c in route]
+            pts = self.points(route)
             if len(pts) > 1:
                 a, b = pts[0], pts[1]
                 if (a[0] - self.x) * (b[0] - a[0]) + (a[1] - self.y) * (b[1] - a[1]) > 1e-9:

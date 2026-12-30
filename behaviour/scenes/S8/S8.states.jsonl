@@ -1,4 +1,4 @@
-{"chair": {"length": 1.1, "speed": 1.2, "width": 0.7, "x": 50.5, "y": 2.5}, "dt": 0.5, "scene": "S8", "ticks": 110}
+{"chair": {"length": 1.1, "speed": 1.2, "width": 0.7, "x": 50.5, "y": 2.5}, "dt": 0.5, "scene": "S8", "ticks": 120}
 {"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 1.3, "vclass": "pedestrian", "width": 0.5, "x": 75.0, "y": 0.75}}, "signals": {}, "t": 0.0, "tick": 0}
 {"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 1.3, "vclass": "pedestrian", "width": 0.5, "x": 74.35, "y": 0.75}}, "signals": {}, "t": 0.5, "tick": 1}
 {"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 1.3, "vclass": "pedestrian", "width": 0.5, "x": 73.7, "y": 0.75}}, "signals": {}, "t": 1.0, "tick": 2}
@@ -109,3 +109,13 @@
 {"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 53.5, "tick": 107}
 {"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 54.0, "tick": 108}
 {"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 54.5, "tick": 109}
+{"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 55.0, "tick": 110}
+{"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 55.5, "tick": 111}
+{"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 56.0, "tick": 112}
+{"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 56.5, "tick": 113}
+{"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 57.0, "tick": 114}
+{"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 57.5, "tick": 115}
+{"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 58.0, "tick": 116}
+{"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 58.5, "tick": 117}
+{"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 59.0, "tick": 118}
+{"bodies": {"w1": {"heading": 3.1416, "length": 0.5, "v": 0.0, "vclass": "pedestrian", "width": 0.5, "x": 40.0, "y": 2.25}}, "signals": {}, "t": 59.5, "tick": 119}

@@ -6,7 +6,8 @@
 #   behaviour/check.sh scenes     the scenes parse, their renders and the README's cards are current
 #   behaviour/check.sh records    the image links to domains/image.golden; S1 to S10 play to the committed records, byte for byte
 #   behaviour/check.sh tests      the test suite; a skipped test is a failure
-#   behaviour/check.sh align      ROAD.md, the table of the chair against the road, is complete and true and no road rule is overridden; and the
+#   behaviour/check.sh align      ROAD.md, the table of the chair against the road, is complete and true, no road rule is overridden, no rule of the
+#                                 chair's moves a chair the road's rules hold, and the two hosts state the same zone and lead; and the
 #                                 pins are not behind the road's own (this asks metis-worlds' main branch, so it can fail with no change here)
 #
 # Needs git, make, an OCaml compiler (ocaml-nox) and Python 3.12 (PYTHON=<interpreter>). METIS_DEPS defaults to behaviour/.deps.
@@ -82,14 +83,16 @@ tests() {
 }
 
 align() {
-  "$PY" -m pytest -q -rs -p no:cacheprovider tests/test_road_table.py | tee "$DEPS/align.log"
+  "$PY" -m pytest -q -rs -p no:cacheprovider tests/test_road_table.py tests/test_arbitration.py tests/test_road_facts.py | tee "$DEPS/align.log"
   if grep -q '^SKIPPED' "$DEPS/align.log"; then echo "check.sh: a test was skipped" >&2; exit 1; fi
-  "$PY" tools/road_pins.py "$DEPS"
+  pins
 }
+
+pins() { "$PY" tools/road_pins.py "$DEPS"; }
 
 case ${1:-all} in
   deps) deps ;;
   scenes | records | tests | align) use_deps; "$1" ;;
-  all) deps; use_deps; scenes; records; tests; align; echo "check.sh: all passed" ;;
-  *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  all) deps; use_deps; scenes; records; tests; pins; echo "check.sh: all passed" ;;
+  *) sed -n '2,14s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

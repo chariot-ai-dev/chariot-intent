@@ -3,7 +3,7 @@ title: sidewalk, one person stops on the only way
 exercises: the yield's bounded wait with no detour to offer; the chair stays held, the cause named, and goes on when the person goes (wc-nav step 3)
 net: street
 dt: 0.5
-ticks: 110
+ticks: 120
 chair: {at: [50.5, 2.5], width: 0.7, length: 1.1, speed: 1.2}
 person:
   - {t: 0, atom: "goal_reach(c80_0)"}
@@ -20,3 +20,5 @@ expect:
   cards: [rss, reached]
   rss: {violations: 0, collisions: 0}
   reached: {cell: c80_0, by_tick: 110}
+  planned:
+    reached: {cell: c80_0, by_tick: 114, why: "the planner brakes and slows at no more than 1.0 m/s², the braking assumed of the chair; with 1.2 it was there by 110"}
