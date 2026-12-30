@@ -165,6 +165,15 @@ What would repair it: let "no faster than now" be "no faster than the speed from
 bound. That is one number in how the chair carries out the two commands, not a change of a road rule. It is not built, because it gives a yielding
 chair leave to speed up, which the road's host does not do: the owner decides, and the road project should know.
 
+## Known faults, to be repaired before a real chair drives with this
+
+Found in review. The rules here have driven in simulation only.
+
+- **A corner inside one tick (`FakeBase`, `world/base.py`).** The simple base reduces a tick with a turn in it to one turn and one straight line, and the last check looks at that prediction. A post beside the inner corner can be touched. The full path of the tick has to be checked.
+- **Two contradicting links in the map (`world/ground.py`).** Of two links between the same pair of places only the last one counts, so a second link without a height hides a step that the first one states. Until this is refused or the worst height is kept, every border must be given once only.
+- **Place lost while arriving (`world/motion.py`).** If the chair loses its place and comes to a stand at its goal, it stands and does not start again, but it does not say `lost` before it gets another goal.
+- **Grids need their epoch.** A grid without an epoch is taken as belonging to the present one. Whoever feeds the grid must state the epoch, or empty the memory when it changes.
+
 ## What is tested, and what is not
 
 `tests/test_guard.py` plays the cases of a review, then streets, starts, speeds, delays of 0 to 0.3 s, cars and commands at random, 40 decisions each, one street in three
