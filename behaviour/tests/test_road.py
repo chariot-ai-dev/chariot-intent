@@ -24,14 +24,14 @@ from world import base, cards, ground, motion, reader, record  # noqa: E402
 
 def made(tmp_path, name, change=None):
     """Scene NAME with CHANGE(the scene) made to it, rendered. → its atoms file."""
-    s = copy.deepcopy(dict(scene.load(name[:2]))[name])
+    s = copy.deepcopy(dict(scene.load(name.rstrip("abc")))[name])
     if change:
         change(s)
     scene.check(name, s)
     st, ticks, states, head = scene.run(name, s)
     (tmp_path / "nets").mkdir()
     (tmp_path / "nets" / ("%s.yaml" % s["net"])).write_text(json.dumps(s["net_data"]))
-    d = tmp_path / name[:2]
+    d = tmp_path / name.rstrip("abc")
     d.mkdir()
     (d / ("%s.atoms" % name)).write_text(scene.atoms_text(st, ticks, head))
     (d / ("%s.states.jsonl" % name)).write_text(scene.states_text(name, s, states))
@@ -69,8 +69,8 @@ def always_go(sc, wd, a_base=None, ticks=None, at=None):
 # ── the records ──
 @pytest.mark.parametrize("v", [v for _, v, _ in record.variants()])
 def test_in_every_record_only_a_person_takes_the_chair_onto_a_road(v):
-    sc = reader.read(ROOT / "scenes" / v[:2] / ("%s.atoms" % v))
-    rows = [json.loads(x) for x in (ROOT / "scenes" / v[:2] / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[1:]]
+    sc = reader.read(ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v))
+    rows = [json.loads(x) for x in (ROOT / "scenes" / v.rstrip("abc") / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[1:]]
     by_person = cards.driven(sc, rows)
     road = [k for k, _ in cards.on_road(sc, rows)]
     assert set(road) <= set(by_person)
@@ -81,7 +81,7 @@ def test_in_every_record_only_a_person_takes_the_chair_onto_a_road(v):
 @pytest.mark.parametrize("v", ["S1", "S2", "S5", "S6b"])
 @pytest.mark.parametrize("a_base", [None, base.FakeBase, Plant])
 def test_told_to_go_on_and_on_the_motion_side_stays_off_the_road(tmp_path, v, a_base):
-    sc = reader.read(ROOT / "scenes" / v[:2] / ("%s.atoms" % v))
+    sc = reader.read(ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v))
     if a_base is Plant:
         sc.header["accel"] = 0.25                            # the plan's braking must be the plant's (MOTION §7.6)
     _, rows = always_go(sc, tmp_path, a_base)
@@ -217,8 +217,8 @@ def test_a_person_who_takes_the_chair_on_the_way_ends_the_leg_and_it_does_not_co
 def test_while_a_person_drives_the_rules_say_nothing_whatever_the_model_sees():
     rows = [json.loads(x) for x in (ROOT / "scenes" / "S6" / "golden" / "S6c.record.jsonl").read_text().splitlines()[1:]]
     mine = [t for t in rows if "person_drives" in t["read"]]
-    asked = [t["tick"] for t in mine if t["fold"]["resp_lon"] != "none"]
-    assert asked, "the model asks for no brake here: the scene shows nothing"
+    # a brake that is asked and not passed on: tests/test_late_car.py, the chair that waits over the line
+    assert any(p["dangerous"] for t in mine for p in t["pairs"]), "the model sees no danger here: the scene shows nothing"
     assert all(t["command"] == "person" and t["rule"] is None and t["by"] is None and t["moved"] for t in mine if t["tick"] < 28)
     assert not [f for t in mine for f in t["fired"] if f[1] not in ("decide", "back", "again")]
 
@@ -240,8 +240,8 @@ def test_the_light_changes_nothing(tmp_path):
 def test_nor_does_it_cross_a_corner_of_the_road_between_two_poses(v):
     """The poses of a record are half a second apart: S6c once turned at a corner with its front 0.14 m over the kerb, between two poses that were clear."""
     from world import swept
-    sc = reader.read(ROOT / "scenes" / v[:2] / ("%s.atoms" % v))
-    rows = [json.loads(x) for x in (ROOT / "scenes" / v[:2] / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[1:]]
+    sc = reader.read(ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v))
+    rows = [json.loads(x) for x in (ROOT / "scenes" / v.rstrip("abc") / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[1:]]
     by_person, at = cards.driven(sc, rows), [(t["chair"]["x"], t["chair"]["y"], t["chair"]["heading"]) for t in rows]
     way = [{"tick": k + 1, "chair": {"x": x, "y": y, "heading": h}} for k, (a, b) in enumerate(zip(at, at[1:])) if k not in by_person
            for x, y, h in swept.between([a, b])]

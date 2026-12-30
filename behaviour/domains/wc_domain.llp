@@ -13,14 +13,15 @@ catalog wc_domain 1.
 provenance text "the wheelchair's own rules: the person's start and stop, the road, the curb" "2026-12-29".
 layers (dyn).
 stages (act).
-types (dir end veto_kind dest).   % completed by the instance (capacity.llp)
+types (dir end dest).   % completed by the instance (capacity.llp)
 include "iface/protocol_domain.llp".
 
 namespace wc produce (dyn).
 % the world's readings
 pred goal_reach(dest) : wc.            % the person names another place (one tick)
-pred asked_start(dest) : wc.           % the person's start, to the place last named (one tick)
-pred veto(veto_kind) : wc.             % the person's stop
+pred place(dest) : wc.                 % … the place last named, every tick: where a start goes
+pred go_on : wc.                       % the person's start (one tick); go_on and stop_now are the road's words for it (its `task`)
+pred stop_now : wc.                    % the person's stop (one tick)
 pred person_drives : wc.               % the vehicle controller's: a person has the chair (stick, radio or a helper)
 pred leg_end(end) : wc.                % the motion side's: the chair stands, and its way on is no ground for walking
 pred may_start : wc.                   % … the whole outline is on ground for walking, and nobody drives
@@ -34,19 +35,19 @@ pred on : wc.                          % … it does
 
 stage act {
   %% The person starts me: I go to {D}.
-  start [dyn] : asked_start(D) * $may_start * off -o on.
+  start [dyn] : go_on * $place(D) * $may_start * off -o on.
   %% The person asks for {D} instead: I go there.
   reach [dyn] : goal_reach(D) * $on -o ().
   %% The person names {D}: I note it, and go there once I am started.
   note_place [dyn] : goal_reach(D) * $off -o ().
   %% The person starts me, and I drive already: nothing to do.
-  drives_already [dyn] : asked_start(D) * $may_start * $on -o ().
-  %% The person starts me for {D}, but I do not start now ({C}).
-  refuse_start [dyn] : asked_start(D) * $no_start(C) * $off -o ().
+  drives_already [dyn] : go_on * $may_start * $on -o ().
+  %% The person starts me, but I do not start now ({C}).
+  refuse_start [dyn] : go_on * $no_start(C) * $off -o ().
   %% The person says stop: I stop, and I do not start again by myself.
-  reach_none [dyn] : veto(K) * on -o off.
+  reach_none [dyn] : stop_now * on -o off.
   %% The person says stop, and I do not drive: nothing to do.
-  ignore_stop [dyn] : veto(K) * $off -o ().
+  ignore_stop [dyn] : stop_now * $off -o ().
   %% My way ends here ({C}). I have stopped: please take over.
   hand_over [dyn] : on * $leg_end(C) -o off.
   %% A person drives: I am out of it until I am started again.

@@ -374,10 +374,10 @@ The owner: a crossing, with or without a light, is not the chair's to handle. It
 - **The leg.** The route is cut at its last place for walking (`Motion._leg`). That is the end of what the chair drives itself, for the planner,
   the projection on the crosswalk, the people's band and the zone roles alike, so no pair with a car in the road brakes a chair that
   will not go there. At the end, standing, the motion side reads out `leg_end(why)`, and wc fires `hand_over`.
-- **On and off.** wc holds one token, `on` or `off`. Only `asked_start`, a person's word, with `may_start` turns it on. The person's stop, a
+- **On and off.** wc holds one token, `on` or `off`. Only `go_on`, a person's word, with `may_start` turns it on. The person's stop, a
   person driving (`person_drives`) and `leg_end` turn it off. wc asks for no controls: `start`, `reach` and `hand_over` go past the ticket.
 - **A wish is not a start.** `goal_reach` names a place, for one tick: on, the chair goes there instead (`reach`); off, it is noted
-  (`note_place`). The behaviour side keeps the place last named and puts it into the next `asked_start`. Every word of the person's is an
+  (`note_place`). The behaviour side keeps the place last named and states it in every tick as `place`, where the next `go_on` goes. Every word of the person's is an
   event of its tick, taken or refused, and never comes again. In the tick of an end `no_start` stands in place of `may_start`, so the order in
   which rules fire cannot matter. The motion side keeps the tick of the last start and of the last end, and moves only if the start is newer.
 - **The swept outline.** A movement is allowed as a whole: `Base.foresee` gives every pose from now to the standstill, for each braking the

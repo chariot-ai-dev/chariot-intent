@@ -25,6 +25,7 @@ The atoms (truth, for the adapter to read and to sense through; never a reading 
   per tick actor_at(A,C)  actor_on(A,G)
            truth_intent(A,I)  signal(Z,S)  the person's atoms (goal_reach(X) holds until another is named; start and
            veto(K) for one tick)  person_drives  inject_command(CMD,ARG) (the harness's fault, one tick)
+           inject_zone(AT,PRIO,WHO) (a zone ahead the harness states to the planner, in place of the host's none)
 
     python tools/scene.py check              every scene parses and is consistent
     python tools/scene.py render [S ...]     write the renders (all scenes without arguments)
@@ -319,7 +320,10 @@ def run(name, s):
         if goal:                                               # one place at a time: the last one named
             now.add(sorted(goal, key=lambda e: e["t"])[-1]["atom"])
         for e in s.get("inject") or ():
-            if e["t"] == k:
+            if "zone" in e:
+                if e["t"] <= k < e["until"]:
+                    now.add("inject_zone(%s,%s,%s)" % tuple(e["zone"][x] for x in ("at", "prio", "who")))
+            elif e["t"] == k:
                 cmd, _, arg = e["command"].partition("(")
                 now.add("inject_command(%s,%s)" % (cmd, arg.rstrip(")")))
         states.append({"tick": k, "t": round(k * s["dt"], 3), "bodies": bodies, "signals": sig})
@@ -463,7 +467,8 @@ def picture(name, s, st, ticks, states):
     for e in s.get("person") or ():
         events.append((e["t"], "the person: %s" % e["atom"]))
     for e in s.get("inject") or ():
-        events.append((e["t"], "injected: %s" % e["command"]))
+        events.append((e["t"], "injected: %s" % (e["command"] if "command" in e else "a zone until %d: %s" % (e["until"], ", ".join(
+            "%s %s" % kv for kv in e["zone"].items())))))
     for a in s.get("actors") or ():
         for e in a.get("script") or ():
             what = ", ".join("%s %s" % (k, v) for k, v in e.items() if k not in ("t", "at"))
@@ -527,6 +532,10 @@ def check(name, s):
             raise SceneError("%s: goal %s is no zone or cell" % (name, m.group(1)))
         if not 0 <= e["t"] < s["ticks"]:
             raise SceneError("%s: person at tick %d outside 0..%d" % (name, e["t"], s["ticks"] - 1))
+    for e in s.get("inject") or ():
+        if "zone" in e and not (0 <= e["t"] < e["until"] <= s["ticks"] and e["zone"]["at"] in ("far", "near", "at") and
+                                e["zone"]["prio"] in ("ego", "obj") and e["zone"]["who"] in ("coming", "free")):
+            raise SceneError("%s: a zone the harness states has t < until, at, prio and who: %r" % (name, e))
     for e in s.get("drives") or ():
         if not 0 <= e["from"] < e["until"] <= s["ticks"] or not e["path"] or not 0 < e["v"] <= 2.0:
             raise SceneError("%s: a person drives from a tick until a later one, on a path, at 0 < v <= 2 m/s: %r" % (name, e))
@@ -586,7 +595,7 @@ def main(argv):
             print("%-4s %4d ticks  %5d static atoms  %5d tick lines (+/-)  %7d B atoms  %7d B states" % (
                 rn, len(ticks), len(st), dyn, len(text.encode()), len(files["%s.states.jsonl" % rn].encode())))
     elif cmd == "picture":
-        for rn, (n, files, _, _) in sorted(render([argv[1][:2]], write=False).items()):
+        for rn, (n, files, _, _) in sorted(render([argv[1].rstrip("abc")], write=False).items()):
             if rn.startswith(argv[1]):
                 sys.stdout.write(next(t for f, t in files.items() if f.startswith("picture")))
     else:

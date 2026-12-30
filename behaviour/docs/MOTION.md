@@ -114,10 +114,10 @@ the discovery process for the maps; the ROS 2 carrier for the image's own ports.
 1. **The commit crosses as a command.** wc's crossing commit is its own state; the motion side needs the gate
    opened. So wc fires `commit(Z)` (a rule named `commit_*`, Z the crossing's role) when it commits, and the
    gate closes on its yield; the image hash moves, the goldens are re-recorded with that reason.
-2. **The person's atoms.** `veto(K)` and `consent(cross)` stay hosted with wc's process (the agent's world
+2. **The person's atoms.** `stop_now` (once `veto(K)`) and `consent(cross)` stay hosted with wc's process (the agent's world
    share in wc-split; the scene file or the console before that): nothing of them crosses, as spec/17 §5.3
    allows no non-port atom in a message. The GOAL crosses as wc's commands `start(dest)` and, while it drives, `reach(dest)`: wc turns the person's
-   `asked_start(X)` and `goal_reach(X)` into the mover's destination, and a veto's cancel reaches the mover in tick order through
+   `go_on` with `place(X)` and `goal_reach(X)` into the mover's destination, and a veto's cancel reaches the mover in tick order through
    the stop path (the dead-man and `wait`), never as an injected line.
 3. **`gives_way(R)`**, not `yielding(R)`, for the planner's reading: `yield_*` is wc's own vocabulary.
 4. **`take_ramp` dropped** from the table in §2: a ramp is a zone kind with its speed in the mask; `go` suffices.

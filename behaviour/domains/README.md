@@ -4,7 +4,7 @@ The chair is one image of four members under the generated director (DESIGN §2,
 
 | package | whose | what |
 |---|---|---|
-| `responder/`, `planner/` | road's rules, by name | A thin instance and a manifest here. The rules are `responder_domain.llp` and `planner_domain.llp`, found through `METIS_HOME` = the road FAMILY, metis-catalog `domains/road` at `world/catalog.pin` (road-family, DESIGN amendment 8). The chair's planner includes `planner_domain.llp` alone: the lane change is the car's unit (`change.llp`) and never enters the chair's image. `tests/test_domains.py` holds each manifest's `shared` equal to road's. |
+| `responder/`, `planner/` | road's rules, by name | A thin instance and a manifest here. The rules are `responder_domain.llp` and `planner_domain.llp`, found through `METIS_HOME` = the road FAMILY, metis-catalog `domains/road` at `world/catalog.pin` (road-family, DESIGN amendment 8). The chair's planner includes `planner_domain.llp` alone: the lane change is the car's unit (`change.llp`) and never enters the chair's image. `tests/test_domains.py` holds each manifest's `shared` equal to road's, and [ROAD.md](../ROAD.md) lists every difference. |
 | `nav/`, `nav_domain.llp` | this repo | The people member (DESIGN amendment 7): free-space motion among people. It decides that the chair slows, yields, waits at a group or asks for a detour, on the road's vocabulary, and holds the controls while it does. Its cases run nav alone. |
 | `wc/`, `wc_domain.llp` | this repo | The chair's own: the person's start and stop, the curb's gate, and the end of the self-driven leg before a road (§18). It holds no controls and reads nothing about people. |
 

@@ -23,7 +23,7 @@ VARIANTS = sorted(v for _, v, _ in record.variants())
 
 
 def golden(v):
-    lines = (ROOT / "scenes" / v[:2] / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()
+    lines = (ROOT / "scenes" / v.rstrip("abc") / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()
     return [json.loads(x) for x in lines[1:]]
 
 
@@ -36,7 +36,7 @@ def program(img, m):
 
 @pytest.mark.parametrize("v", VARIANTS)
 def test_the_trace_replays_to_the_goldens_fired_column(v, tmp_path):
-    world, img, _ = live.play(ROOT / "scenes" / v[:2] / ("%s.atoms" % v), trace=tmp_path / "t")
+    world, img, _ = live.play(ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v), trace=tmp_path / "t")
     rows = golden(v)
     assert world.rec == rows, "the reader moved the run"
     head = trace.read(tmp_path / "t")[0].header
@@ -57,7 +57,7 @@ def test_the_trace_replays_to_the_goldens_fired_column(v, tmp_path):
 def test_the_composition_replays_with_no_candidate_to_the_record(v, tmp_path):
     """The whole bundle on the real Live, the hosts feeding the record, the agent's own relays: every tick's fired rows, takes and commands."""
     from metis_agent.trace import replay_composition
-    _, img, _ = live.play(ROOT / "scenes" / v[:2] / ("%s.atoms" % v), trace=tmp_path / "t")
+    _, img, _ = live.play(ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v), trace=tmp_path / "t")
     r = replay_composition(tmp_path / "t", live.config(img))
     assert r.ok, (v, r.divergence)
     assert r.ticks == len(golden(v)) and r.checkpoints == len(trace.read(tmp_path / "t")) - 1
@@ -66,7 +66,7 @@ def test_the_composition_replays_with_no_candidate_to_the_record(v, tmp_path):
 @pytest.mark.parametrize("v", ["S1", "S8"])
 def test_a_window_of_the_trace_replays_from_its_checkpoint(v, tmp_path):
     from metis_agent.trace import replay_composition
-    _, img, _ = live.play(ROOT / "scenes" / v[:2] / ("%s.atoms" % v), trace=tmp_path / "t")
+    _, img, _ = live.play(ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v), trace=tmp_path / "t")
     (tmp_path / "t" / "seg-0.jsonl").unlink()         # as the ring drops it
     r = replay_composition(tmp_path / "t", live.config(img))
     assert r.ok, (v, r.divergence)

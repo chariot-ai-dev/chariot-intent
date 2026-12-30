@@ -25,4 +25,4 @@ def test_every_card_of_the_committed_scenes_has_an_owner():
         sc = yaml.safe_load(f.read_text())
         for v in [sc["scene"]] + [sc["scene"] + k for k in (sc.get("variants") or {})]:
             names = [n for n in expect_of(f.parent, v) if n != "cards"]
-            assert not [n for n in names if (v[:2], n) not in cards.SCENE_OWNER and n not in cards.OWNER], v
+            assert not [n for n in names if (v.rstrip("abc"), n) not in cards.SCENE_OWNER and n not in cards.OWNER], v

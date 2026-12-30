@@ -7,6 +7,8 @@ pose and readings the members saw, and the commands they gave on them; the chair
 from . import motion, standin
 from .reader import parse
 
+# The scene's words of the person → the ports they enter by: goal_reach(X) → goal_reach(D) and place(D); start → go_on; veto(K) → stop_now.
+# go_on and stop_now are the names the road's page takes them by (metis-worlds road/domains/task).
 PORTS = tuple(motion.GO) + tuple(motion.HOLD) + ("drive_away",)
 
 
@@ -64,7 +66,7 @@ class Chair:
 
     def _person(self, k):
         """The person's words of tick K, each an event of this tick alone: the image takes it or refuses it, and it is gone. The place they
-        want is kept apart (`asked`): naming one does not start the chair, but for the first one, before anything has ended."""
+        want is kept apart (`asked`, the reading `place`): naming one does not start the chair, but for the first one, before anything has ended."""
         self.person = {}
         atoms = [parse(a) for a in self.scene.ticks[k]]
         named = next((args[0] for p, args in atoms if p == "goal_reach"), None)
@@ -74,19 +76,21 @@ class Chair:
         stop = next((args[0] for p, args in atoms if p == "veto"), None)
         start = any(p == "start" for p, _ in atoms)
         if self.asked and (start or named and self.fresh):
-            self.person["asked_start(%s)" % self.slot[self.asked]] = 1
+            self.person["go_on"] = 1
             self.vetoed, self.fresh = None, False
         elif named:
             self.person["goal_reach(%s)" % self.slot[named]] = 1
         if stop:
             self.vetoed, self.stop_due = k, True
-            self.person["veto(%s)" % stop] = 1
+            self.person["stop_now"] = 1
         if stop or any(p == "person_drives" for p, _ in atoms):
             self.fresh = False
 
     def _person_facts(self):
         self.facts.update(self.person)
-        if any(a.startswith("veto(") for a in self.person):        # the tick's one word on who drives: a stop wins over a start
+        if self.asked:
+            self.facts["place(%s)" % self.slot[self.asked]] = 1
+        if "stop_now" in self.person:                                    # the tick's one word on who drives: a stop wins over a start
             self.facts = {a: n for a, n in self.facts.items() if a != "may_start" and not a.startswith("no_start(")}
             self.facts["no_start(stop)"] = 1
         for a in self.scene.ticks[self.k]:
@@ -149,7 +153,7 @@ class Chair:
                          "fired": self.fired, "route": route[:standin.BAND_AHEAD + 1], "goal": w.goal,
                          "vetoed": self.vetoed, "said": self.said, "refused": self.refused,
                          "detours": list(w.detours), "moved": v["moved"], "roles": zones, "holder": self.holder(),
-                         "read": sorted(a for a in self.facts if not a.startswith(("type(", "safe_", "resp", "settled"))),
+                         "read": sorted(a for a in self.facts if not a.startswith(("type(", "safe_", "resp", "settled", "role_empty("))),
                          **r})
 
     def holder(self):

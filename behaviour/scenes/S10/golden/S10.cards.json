@@ -1,0 +1,100 @@
+{
+ "adapter": "metis-worlds@7432a1858bcc",
+ "cards": [
+  {
+   "actual": {
+    "collisions": [],
+    "responses": {},
+    "situations": [],
+    "violations": []
+   },
+   "card": "rss",
+   "expect": {
+    "collisions": 0,
+    "violations": 0
+   },
+   "ok": true,
+   "owner": "adapter"
+  },
+  {
+   "actual": {
+    "commands": [
+     "arrived",
+     "go",
+     "hold",
+     "keep",
+     "stop"
+    ],
+    "rows": [
+     {
+      "ok": true,
+      "row": {
+       "command": "hold",
+       "ticks": [
+        8,
+        15
+       ],
+       "why": "the zone is another's and someone comes"
+      },
+      "ticks": [
+       8,
+       15
+      ]
+     },
+     {
+      "ok": true,
+      "row": {
+       "command": "keep",
+       "ticks": [
+        16,
+        19
+       ],
+       "why": "a chair that stands keeps standing until the other has shown it yields"
+      },
+      "ticks": [
+       16,
+       19
+      ]
+     }
+    ]
+   },
+   "card": "speed",
+   "expect": [
+    {
+     "command": "hold",
+     "ticks": [
+      8,
+      15
+     ],
+     "why": "the zone is another's and someone comes"
+    },
+    {
+     "command": "keep",
+     "ticks": [
+      16,
+      19
+     ],
+     "why": "a chair that stands keeps standing until the other has shown it yields"
+    }
+   ],
+   "ok": true,
+   "owner": "wc-member"
+  },
+  {
+   "actual": {
+    "tick": 44
+   },
+   "card": "reached",
+   "expect": {
+    "by_tick": 48,
+    "cell": "c60_0",
+    "why": "29 ticks of travel at 1.2 m/s, 12 of waiting, the ticket and a margin"
+   },
+   "ok": true,
+   "owner": "wc-member"
+  }
+ ],
+ "driver": "wc-member",
+ "image": "bb22a78e43bf",
+ "scene": "S10"
+}

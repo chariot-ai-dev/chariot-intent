@@ -24,7 +24,7 @@ from world import cards, record  # noqa: E402
 
 def played(tmp_path, script, variant="S1", drives=None):
     """VARIANT with car1 on SCRIPT [(tick, speed)] and the person's DRIVES, played by the image. → (the scene, its ticks)."""
-    [(name, s)] = [x for x in scene.load(variant[:2]) if x[0] == variant]
+    [(name, s)] = [x for x in scene.load(variant.rstrip("abc")) if x[0] == variant]
     s = copy.deepcopy(s)
     s["actors"][0]["script"] = [{"t": t, "v": v, "intent": "yield" if script[-1][1] == 0.0 else "run_light"} for t, v in script]
     if drives:
@@ -32,7 +32,7 @@ def played(tmp_path, script, variant="S1", drives=None):
     scene.check(name, s)
     st, ticks, states, head = scene.run(name, s)
     shutil.copytree(scene.SCENES / "nets", tmp_path / "nets")
-    d = tmp_path / variant[:2]
+    d = tmp_path / variant.rstrip("abc")
     d.mkdir()
     (d / ("%s.atoms" % name)).write_text(scene.atoms_text(st, ticks, head))
     (d / ("%s.states.jsonl" % name)).write_text(scene.states_text(name, s, states))

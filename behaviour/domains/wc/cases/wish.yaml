@@ -4,5 +4,5 @@ boundaries:
     expect: {status: running, fired: [note_place]}
   - world: [person_drives 0, no_start(person) 0, may_start]
     expect: {status: idle, fired: []}
-  - world: [asked_start(d1), may_start]
+  - world: [place(d1), go_on, may_start]
     expect: {status: running, fired: [start]}

@@ -21,7 +21,7 @@ from world import record  # noqa: E402
 
 @pytest.mark.parametrize("v", ["S1", "S2", "S5", "S6a", "S6b", "S6c"])
 def test_the_golden_is_the_recorders(v):
-    s = v[:2]
+    s = v.rstrip("abc")
     with tempfile.TemporaryDirectory() as t:
         record.record([v], t)
         for f in ("%s.record.jsonl" % v, "%s.cards.json" % v):
@@ -32,13 +32,13 @@ def test_every_golden_is_of_the_pinned_library():
     pin = (ROOT / "world" / "semantic-world.pin").read_text().strip()
     assert len(pin) == 40
     for _, v, _ in record.variants():
-        head = json.loads((ROOT / "scenes" / v[:2] / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[0])
+        head = json.loads((ROOT / "scenes" / v.rstrip("abc") / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[0])
         assert pin.startswith(head["adapter"].split("@")[1]), (v, head["adapter"], pin)
 
 
 def test_every_golden_says_its_driver_and_its_adapter():
     for _, v, _ in record.variants():
-        s = v[:2]
+        s = v.rstrip("abc")
         head = json.loads((ROOT / "scenes" / s / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[0])
         assert head["adapter"].startswith("metis-worlds@"), v
         cards = json.loads((ROOT / "scenes" / s / "golden" / ("%s.cards.json" % v)).read_text())["cards"]

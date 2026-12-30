@@ -1,5 +1,9 @@
 name: behaviour
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule: [{cron: "17 4 * * 1"}]   # once a week: `align` fails when the road has moved on, also when nothing changed here
 # Every source is public and read anonymously. Pull requests come from anyone: no secrets, and never pull_request_target.
 permissions:
   contents: read
@@ -10,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [scenes, records, tests]
+        part: [scenes, records, tests, align]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -18,7 +22,12 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with: {python-version: "3.12"}
       - name: the OCaml compiler (Ubuntu's; it builds metisc)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ocaml-nox
+        timeout-minutes: 10
+        # apt has hung here for 40 minutes: give up on a stalled download and try again
+        run: |
+          apt() { sudo timeout -k 10 "$1" apt-get -qq -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "${@:2}"; }
+          for i in 1 2 3; do apt 60 update && apt 120 install -y ocaml-nox && exit 0; done
+          exit 1
       - name: the pinned Metis sources
         run: PYTHON=python behaviour/check.sh deps
       - name: ${{ matrix.part }}

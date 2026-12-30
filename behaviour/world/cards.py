@@ -63,7 +63,7 @@ def violations(ticks):
     for t in ticks:
         f = t["fold"]
         asked = f["resp_lon"] in ("brake_min", "brake_min_correct") or f.get("resp_unst") in ("brake", "drive_away")
-        if asked and t["command"] == "go" and t["moved"]:
+        if asked and t["command"] in ("go", "keep") and t["moved"]:
             out.append(t["tick"])
     return out
 
@@ -215,7 +215,7 @@ def evaluate(sc, expect, ticks, driver="stand-in"):
     wc = driver == "wc-member"
 
     def card(name, bounds, actual, ok):
-        owner, why = SCENE_OWNER.get((sc.name[:2], name), (OWNER.get(name, "wc-member"), None))
+        owner, why = SCENE_OWNER.get((sc.name.rstrip("abc"), name), (OWNER.get(name, "wc-member"), None))
         if wc:
             owner, why = "wc-member" if owner in ("stand-in", "wc-member") else owner, None
         c = {"card": name, "owner": owner, "expect": bounds, "actual": actual,
@@ -226,7 +226,7 @@ def evaluate(sc, expect, ticks, driver="stand-in"):
     for name, bounds in expect.items():
         if name == "cards":
             continue
-        if (sc.name[:2], name) not in SCENE_OWNER and name not in OWNER:
+        if (sc.name.rstrip("abc"), name) not in SCENE_OWNER and name not in OWNER:
             out.append({"card": name, "owner": None, "expect": bounds, "actual": None, "ok": None, "why": "no owner"})
             continue
         if name == "rss":

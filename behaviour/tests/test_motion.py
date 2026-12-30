@@ -83,7 +83,7 @@ def go_always(v, ticks=None):
     pytest.importorskip("semantic_world.occupancy")
     from world import base, motion
     from world.reader import read
-    sc = read(ROOT / "scenes" / v[:2] / ("%s.atoms" % v))
+    sc = read(ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v))
     with tempfile.TemporaryDirectory() as wd:
         w = motion.Motion(sc, wd, base=base.FakeBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt))
         goal = [("start", "d0")]
@@ -140,7 +140,7 @@ def test_a_replay_catches_a_changed_plan():
 
 @pytest.mark.parametrize("v,to_goal", [("S4", 133)])
 def test_the_cards_of_a_planned_run(v, to_goal):
-    c = json.loads((ROOT / "scenes" / v[:2] / "golden" / "planned" / ("%s.cards.json" % v)).read_text())["motion"]
+    c = json.loads((ROOT / "scenes" / v.rstrip("abc") / "golden" / "planned" / ("%s.cards.json" % v)).read_text())["motion"]
     assert c["collisions"] == 0 and c["freezes"] == [] and c["floor_stops"] == 0 and c["time_to_goal"] == to_goal
 
 
@@ -158,8 +158,8 @@ needs_image = pytest.mark.skipif(not os.environ.get("WC_ROAD_DOMAINS"), reason="
 def test_the_scenes_cards_hold_under_the_planner(v):
     pytest.importorskip("metis_agent.service")
     from world import cards, live, record
-    w, _, _ = live.play(ROOT / "scenes" / v[:2] / ("%s.atoms" % v), planned=True)
-    cs = cards.evaluate(w.scene, record.expect_of(ROOT / "scenes" / v[:2], v, planned=True), w.rec, "wc-member")
+    w, _, _ = live.play(ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v), planned=True)
+    cs = cards.evaluate(w.scene, record.expect_of(ROOT / "scenes" / v.rstrip("abc"), v, planned=True), w.rec, "wc-member")
     assert [c["card"] for c in cs if c["ok"] is False] == []
     m = cards.motion_cards(w.world.log)
     assert m["collisions"] == 0 and m["freezes"] == []
@@ -200,7 +200,7 @@ def test_the_split_over_a_socket_is_the_one_process_run(v):
     from world import base, endpoint, live, motion
     from world.reader import read
     run, mot = _carriers()
-    atoms = ROOT / "scenes" / v[:2] / ("%s.atoms" % v)
+    atoms = ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v)
     sc = read(atoms)
     img = live.image()
     box = {}
@@ -218,7 +218,7 @@ def test_the_split_over_a_socket_is_the_one_process_run(v):
     run.close()
     mot.close()
     mine = [json.dumps(x, sort_keys=True, separators=(",", ":")) for x in box["world"].log]
-    assert mine == (ROOT / "scenes" / v[:2] / "golden" / "planned" / ("%s.motion.jsonl" % v)).read_text().splitlines()
+    assert mine == (ROOT / "scenes" / v.rstrip("abc") / "golden" / "planned" / ("%s.motion.jsonl" % v)).read_text().splitlines()
 
 
 def test_only_the_plans_ports_cross_and_a_lost_socket_holds():

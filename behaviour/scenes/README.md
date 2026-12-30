@@ -23,6 +23,7 @@ for byte.
 | S7 | park | 140 | one person stops on the narrow path: the yield's bounded wait, then the detour around a blocker by role (wc-nav step 3) |
 | S8 | street | 110 | one person stops on the only way: no detour to offer, the chair held with the cause named, on when the person goes (wc-nav step 3) |
 | S9 | sim_cafe | 240 | a person up and down the corridor at x -1.5 across the chair's way, not reacting: the live run's forced encounter on the simulator's own map, at PMB2's speed and braking (wc-motion step 4; the chair's own held and detoured, on the plant bench) |
+| S10 | street | 60 | a zone the harness states to the planner: another's and busy (`yield_zone`), the chair's but unsettled (`keep_cross`), another's and free. The chair's own way never has one, and without `by_rule` it would speed up there |
 
 **S6's revoke latency against ρ is wc-split's.** Here the veto is the director's stop (DESIGN §14.4) in one process, and
 the `revoke` card checks where the chair stops. The latency against ρ, and the split trace equal to the unsplit one, are
@@ -50,7 +51,7 @@ A scene (`<S>/<S>.yaml`) has these keys:
 | `occluders` | static bodies: `id`, `x`, `y`, `heading` (degrees), `length`, `width`, `vclass` |
 | `person` | `[{t, atom}]`. `goal_reach(X)` holds from its tick until another place is named, and only the first one starts the chair; `start` (go to the place last named, after a hand-over or a stop) and `veto(K)` last one tick. These are the world side of the person (DESIGN §12.4). |
 | `drives` | `[{from, until, path, v}]`: a person has the chair in these ticks and drives this way; the vehicle controller says so (`person_drives`) |
-| `inject` | `[{t, command}]`: the test harness's faults (S5's `go(n)`) |
+| `inject` | the test harness's: `{t, command}`, a fault (S5's `go(n)`), or `{t, until, zone: {at, prio, who}}`, a zone ahead stated to the planner (S10) |
 | `groups` | `[{id, members}]` |
 | `actors` | Each has an `id`, a `kind` (walker, cyclist or car) and a `vclass`. It has either a `lane` and an `s`, or a `path` [[x, y], ...]. Its `script` is `[{t \| at, v?, brake?, to?, intent?}]`: `t` is a tick, and `at` is the index of a waypoint once it is reached. The intents are the TRUTH the belief is scored against. |
 | `expect` | The expected record, per the design's table. `cards` lists which records the scene produces; each card's bounds follow. Step 2 writes the actual records to `<S>/golden`. |

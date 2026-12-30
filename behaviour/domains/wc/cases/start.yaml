@@ -1,6 +1,6 @@
 case: "a person starts the chair and later names another place"
 boundaries:
-  - world: [asked_start(d0), may_start]
+  - world: [place(d0), go_on, may_start]
     expect: {status: running, fired: [start]}
   - world: [goal_reach(d1), may_start]
     expect: {status: running, fired: [reach]}

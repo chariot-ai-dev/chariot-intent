@@ -1,6 +1,6 @@
 case: "the way ends at a crossing: the chair hands over once and stays off, whatever comes, until a person starts it again"
 boundaries:
-  - world: [asked_start(d0), may_start]
+  - world: [place(d0), go_on, may_start]
     expect: {status: running, fired: [start]}
   - world: [leg_end(crossing), may_start]
     expect: {status: running, fired: [hand_over]}
@@ -8,5 +8,5 @@ boundaries:
     expect: {status: idle, fired: []}
   - world: [may_start]
     expect: {status: idle, fired: []}
-  - world: [asked_start(d0), leg_end(crossing) 0, may_start]
+  - world: [place(d0), go_on, leg_end(crossing) 0, may_start]
     expect: {status: running, fired: [start]}

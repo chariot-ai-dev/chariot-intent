@@ -15,13 +15,13 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def load(v, path=None):
-    p = Path(path) if path else ROOT / "scenes" / v[:2] / "golden" / "planned" / ("%s.motion.jsonl" % v)
+    p = Path(path) if path else ROOT / "scenes" / v.rstrip("abc") / "golden" / "planned" / ("%s.motion.jsonl" % v)
     return [json.loads(x) for x in p.read_text().splitlines()]
 
 
 def replay(v, log):
     """→ [(tick, what differs)]."""
-    sc = read(ROOT / "scenes" / v[:2] / ("%s.atoms" % v))
+    sc = read(ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v))
     out = []
     with tempfile.TemporaryDirectory(prefix="wc-replay-") as wd:
         w = motion.Motion(sc, wd, base=base.ReplayBase(log))

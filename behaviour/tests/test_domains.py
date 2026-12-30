@@ -101,7 +101,7 @@ def test_people_are_navs_and_the_road_is_wcs():
     wc, nav = rules("wc")[0], rules("nav")[0]
     assert not set().union(*wc.values()) & {"group_ahead", "group_in", "blocked", "blocked_by", "walker_close", "walker_gone", "at_ease",
                                             "waited", "path_open", "slowing", "yielding", "holding", "detouring"}
-    assert not set().union(*nav.values()) & {"leg_end", "may_start", "no_start", "person_drives", "goal_reach", "asked_start", "veto", "asked_go", "on", "off"}
+    assert not set().union(*nav.values()) & {"leg_end", "may_start", "no_start", "person_drives", "goal_reach", "place", "go_on", "stop_now", "asked_go", "on", "off"}
     assert {"to_slow", "to_yield", "to_blocked", "to_blocked_by", "to_blocked_still", "slow", "yield_walker", "wait_group", "detour"} <= set(nav)
     assert not set(wc) & set(nav)
 
@@ -112,7 +112,7 @@ def test_no_rule_of_the_chairs_takes_it_over_a_road():
     text = (DOMAINS / "wc_domain.llp").read_text()
     assert not {a for atoms in wc.values() for a in atoms if a.startswith("tick__")}
     on = re.findall(r"^  (\w+) \[dyn\] : (.*?) -o on\.", text, flags=re.M)
-    assert [n for n, _ in on] == ["start"] and "asked_start(D)" in on[0][1] and "$may_start" in on[0][1]
+    assert [n for n, _ in on] == ["start"] and "go_on" in on[0][1].split(" * ") and "$may_start" in on[0][1]
     comp = manifest(DOMAINS / "composition.yaml")
     assert not {"commit", "consent", "zone_signal", "zone_kind", "unsignalled"} & set(comp["world"]["in"] + comp["world"]["out"])
 
@@ -141,5 +141,5 @@ def test_the_behaviour_side_reaches_the_motion_side_through_its_one_way_in():
 def test_the_plans_motion_list_is_the_worlds_ports_that_cross():
     comp = manifest(DOMAINS / "composition.yaml")
     plan = manifest(DOMAINS / "plans" / "chair.yaml")                    # a port left out never crosses, and no error says so
-    hosted = {"asked_go", "goal_reach", "asked_start", "veto"}               # the person's: nothing of them crosses (MOTION §7.2)
+    hosted = {"asked_go", "goal_reach", "place", "go_on", "stop_now"}               # the person's: nothing of them crosses (MOTION §7.2)
     assert sorted(plan["processes"]["motion"]["world"]) == sorted(comp["world"]["in"] + [p for p in comp["world"]["out"] if p not in hosted])

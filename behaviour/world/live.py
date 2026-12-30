@@ -136,7 +136,7 @@ def play(atoms, seed=1, planned=False, remote=None, trace=None, plant=False):
 
 
 if __name__ == "__main__":
-    w, img, wall = play(ROOT / "scenes" / sys.argv[1][:2] / ("%s.atoms" % sys.argv[1]))
+    w, img, wall = play(ROOT / "scenes" / sys.argv[1].rstrip("abc") / ("%s.atoms" % sys.argv[1]))
     print("image", img.name, img.hash, "wall %.2f s" % wall, "ticks", len(w.rec))
     for t in w.rec:
         print(json.dumps([t["tick"], t["chair"]["cell"], t["command"], t["by"], t["rule"], t["holder"], t["moved"],

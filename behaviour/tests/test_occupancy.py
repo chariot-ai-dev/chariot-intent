@@ -24,8 +24,8 @@ from world import host, reader, standin  # noqa: E402
 def replay(v):
     """The scene V played on the Host with the chair where its golden has it. → (scene, host, [(the tick's record, the Host's
     readings, the occupancy, the map's poses)])."""
-    sc = reader.read(ROOT / "scenes" / v[:2] / ("%s.atoms" % v))
-    rec = [json.loads(x) for x in (ROOT / "scenes" / v[:2] / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[1:]]
+    sc = reader.read(ROOT / "scenes" / v.rstrip("abc") / ("%s.atoms" % v))
+    rec = [json.loads(x) for x in (ROOT / "scenes" / v.rstrip("abc") / "golden" / ("%s.record.jsonl" % v)).read_text().splitlines()[1:]]
     h = host.Host(sc)
     band = standin.StandIn(h).band
     out = []

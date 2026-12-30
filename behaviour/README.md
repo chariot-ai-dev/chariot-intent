@@ -17,7 +17,8 @@ copied here ([DESIGN.md](DESIGN.md) section 17).
 | `wc` | `domains/wc_domain.llp`, the chair's | the person's start and stop, the curb, the road: when the chair stops driving itself, and why |
 
 - The priority is responder, then nav, then planner (`domains/composition.yaml`). `wc` never holds the controls: it starts and ends the drive.
-- The commit that is included is `world/catalog.pin`. The chair's own numbers (margins, speeds, thresholds) are in `world/`, never in a rule.
+- [ROAD.md](ROAD.md) has a line for each rule, command and reading of the two: the same, a parameter, added, left out or deviating, and why. `check.sh align` holds it true.
+- The commit that is included is `world/catalog.pin`, the road's own. The chair's own numbers (margins, speeds, thresholds) are in `world/`, never in a rule.
 - A road rule the chair cannot live with is changed in metis-catalog, not overridden here. A new pin changes the image, so every record is played again.
 
 ## Roads: the rule in plain words
@@ -86,14 +87,14 @@ From a clean clone, with git, make, an OCaml compiler (`ocaml-nox`) and Python 3
 behaviour/check.sh
 ```
 
-It fetches five public repositories at the commits in `world/*.pin`, builds the compiler, links the image, plays S1 to S9 and compares
-every record byte for byte, then runs the tests. `behaviour/check.sh deps`, then `scenes`, `records` or `tests`, runs one part.
+It fetches five public repositories at the commits in `world/*.pin`, builds the compiler, links the image, plays S1 to S10 and compares
+every record byte for byte, then runs the tests. `behaviour/check.sh deps`, then `scenes`, `records`, `tests` or `align`, runs one part.
 `METIS_DEPS=<directory>` keeps the five checkouts elsewhere; a directory that already has them at the pins is used as it is.
 
 | pin | what |
 |---|---|
 | `world/catalog.pin` | metis-catalog: the road rules |
-| `world/toolchain.pin` | metis-lang (the compiler), metispy and metis-agent (the runtime) |
+| `world/toolchain.pin` | metis-lang (the compiler, the commit the road uses), metispy and metis-agent (the runtime) |
 | `world/semantic-world.pin` | metis-worlds: its library `libs/semantic-world`, the world model the scenes play in. Three tests also read its `road/`, the car's rules, as the other user of the shared road rules |
 
 A record names the metis-worlds commit in its header, so the library must be a Git checkout: from an export without `.git` every
@@ -105,7 +106,7 @@ record differs in that one line.
 |---|---|
 | `domains/` | the composition, the members, their cases and traces ([README](domains/README.md)); `image.golden`, the hash of the linked image |
 | `world/` | the scenes' host, the idealised mover, the recorder ([README](world/README.md)) |
-| `scenes/` | S1 to S9 as data, their renders and records ([README](scenes/README.md)) |
+| `scenes/` | S1 to S10 as data, their renders and records ([README](scenes/README.md)) |
 | `tests/` | the scenes, the members' rules, the ticket between them, the motion side, the traces |
 | `tools/` | the scene generator, the table below, the net export, a test endpoint |
 | `DESIGN.md`, `docs/MOTION.md` | the prototype's design, which the code cites by section. They also describe a simulator bridge that is not in this repository |
@@ -114,7 +115,7 @@ record differs in that one line.
 
 Evidence:
 
-- Each scene's bounds hold, in eleven runs of nine scenes.
+- Each scene's bounds hold, in twelve runs of ten scenes. In S10 the harness states a zone to the planner, as the road's host would; the others have none.
 - Before the rule about roads, the rules made the same decisions as in the prototype, tick by tick. S3, S8 and S9 still do. S4 and S7 do up to the
   turn at a corner, where one step is now shorter; they reach the same goals. S1, S2, S5 and S6 end at the kerb, because of the rule.
 - Each member's rules pass its own cases, and the road rules come from the pinned commit by name.
@@ -221,5 +222,15 @@ The yield's bounded wait with no detour to offer; the chair stays held, the caus
 | S6c | leg | hands over on sw_s by tick 6: crossing; then stands, never on a road | tick 4: crossing; at [61.5, 2.1] on sw_s, not moved after, on a road at no tick | pass |
 | S6c | person | a person drives over xw at [10, 31]; the rules command nothing | ticks 10–31 over xw; 0 commands; the model saw danger at 14–18 | pass |
 | S6c | reached | c75_10 by tick 66 | tick 58 | pass |
+
+### S10: a zone that is another's, stated by the harness
+
+The road's yield_zone and keep_cross on the chair: they read `by_rule`, which the host must state with every zone. A host that does not makes the planner speed up where it must yield, and says nothing.
+
+| run | card | bound | recorded | |
+|---|---|---|---|---|
+| S10 | rss | 0 violations, 0 collisions | 0, 0;  | pass |
+| S10 | speed | `hold` at [8, 15]; `keep` at [16, 19] | `hold` 8–15; `keep` 16–19 | pass |
+| S10 | reached | c60_0 by tick 48 | tick 44 | pass |
 
 <!-- /cards -->
