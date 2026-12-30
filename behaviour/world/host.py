@@ -205,7 +205,7 @@ class Host:
         s = _s(lm.lanes[walk], *way[-1]) - sum(math.dist(a, b) for a, b in zip(way, way[1:])) + self.scene.chair["length"] / 2
         me = Mover("ego", walk, s, dynamics_for(mixed.CHAIR, v=chair["v"], ego=True), route=[walk], length=self.scene.chair["length"],
                    width=self.scene.chair["width"], vclass=mixed.CHAIR)
-        return roadview.zone(lm, me, chair["v"], self.cars())
+        return roadview.zone(lm, me, chair["v"], self.cars(), self.scene.chair["speed"])
 
     def cars(self):
         """The vehicles the map has on a lane, as movers."""

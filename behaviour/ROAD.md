@@ -8,7 +8,7 @@ a road rule is overridden, or when these pins fall behind the road's (`tests/tes
 - **added**: the chair's own: people, the kerb, the road's edge, the goal, who drives. **left out**: the road has it, the chair does not.
 - **deviates**: the chair says something else than the road under the same name. Each one needs a reason, or it is a fault.
 
-97 same, 32 parameter, 67 added, 77 left out, 0 deviates.
+97 same, 34 parameter, 67 added, 77 left out, 0 deviates.
 
 The chair's own rules can take a move away and never give one: `slow` limits what the road's planner does, which keeps the controls, and all
 else nav says is a hold. `tests/test_arbitration.py` plays each road rule that holds or keeps the speed against each rule the chair adds.
@@ -201,7 +201,7 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `keep_ok` | same | as `lead_ok` |
 | `keep_no` | same | as `lead_ok` |
 | `at_dest` | parameter | in the goal's cell; road: past a mark on the lane |
-| `zone_at` | same | the car lane the way to the goal crosses next; `none` without one, and before there is a goal |
+| `zone_at` | parameter | `near` from the chair's own reach, 4.2 m (see the numbers), as is `cross_unsettled`; the car lane the way to the goal crosses next; `none` without one, and before there is a goal |
 | `zprio` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
 | `can_stop` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
 | `late` | same | compared with the road's host on real approaches (`tests/test_road_facts.py`) |
@@ -322,7 +322,9 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | number | road | chair |  | why |
 |---|---|---|---|---|
 | rules' beat | 0.1 s responder, 1 s planner | 0.5 s both | parameter | a holder repeats its command every tick; without one the chair stops after 2 |
-| zone is `near` | from 30 m | from 30 m | same | `at` from 3 m; others count within 40 m of it |
+| from where a zone counts for the vehicle itself: `near`, and its traffic holds a standing one | `near` from 30 m, or the stopping way + 10 m; its traffic at any distance | both from `reach` = pace × 1 s + pace × delay + pace² / (2 × braking) + length = 1.2 + 1.2 + 0.72 + 1.1 = **4.2 m** | parameter | the way of one plan, the stopping way and the vehicle. The road's numbers are a car's values: with the car's delay, braking and length the formula gives 30 m at 30 km/h and 40 m at 38 km/h. The rules are the same; for the chair a zone is `far` until 4.2 m |
+| how close to the zone a CAR counts for it | 40 m | 40 m | same | it is the other's way, at a car's speed: with the chair's 4.2 m a car 5 m from the crossing would not count |
+| zone is `at` | from 3 m | from 3 m | same |  |
 | priority | responder, signals, planner | responder, nav, planner | parameter | the responder first in both; nav's own words can only slow or hold, with the controls or without |
 | bound on every command | `restrict.bound`: any response that brakes, and `stay` | `Motion._restrict`: any response that brakes, and `stay` | parameter | the chair is told to stand, and brakes at what it can, **1.0 m/s²**: assumed, not measured (the workbench's `chair_assumptions.yaml`). Not the road's bound, 8 m/s² for a car: from 1.2 m/s it needs 0.72 m and the delay. The world model and the planner reckon with that number (`host.BRAKE`) |
 | limits past the rules | none | `world/ground.py`, `world/swept.py` | added | the chair never enters a road by itself; a start needs a person |

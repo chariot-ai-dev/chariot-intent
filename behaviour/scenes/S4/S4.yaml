@@ -14,6 +14,10 @@ actors:
   - {id: g1a, kind: walker, vclass: pedestrian, path: [[14.4, 0.4]], script: [{t: 0, v: 0.0, intent: stay}]}
   - {id: g1b, kind: walker, vclass: pedestrian, path: [[15.1, 0.7]], script: [{t: 0, v: 0.0, intent: stay}]}
   - {id: g1c, kind: walker, vclass: pedestrian, path: [[15.8, 0.3]], script: [{t: 0, v: 0.0, intent: stay}]}
+  # While the chair passes on the other path the members hide one another, and the map's belief that a hidden one is where it was falls to 0.74.
+  # That is safe here: no rule reads the belief. The world model's distances use the last place seen, and a level is `high` from 0.5, so 0.7 reads
+  # as 0.95 does. Played with every belief at 0.95: the same commands and poses in every tick. With all three at 0.7 from the start, the rest on the
+  # cells beside them: 16 ticks of another command, the same detour, no closer than 3.8 m to anyone in either run.
 expect:
   cards: [tickets, path]
   tickets:

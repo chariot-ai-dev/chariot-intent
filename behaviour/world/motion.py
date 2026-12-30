@@ -352,10 +352,14 @@ class Planned(Mover):
 
     def _clear(self, what, *args):
         """The base may be told this: until it stands again nothing of the chair comes on or near a road."""
-        return all(self.ground.clear(poses) for poses in self.base.foresee(what, *args))
+        stated, weak = self.base.foresee(what, *args)
+        return all(self.ground.clear(poses) for poses in stated + weak)
 
     def _way_clear(self, plan):
-        return self._clear("follow", plan.path, max(plan.speeds), plan.first)
+        """… and with the braking it is said to have, it keeps its distance before the road: the plan's own line, which a chair with a
+        delay runs past."""
+        return self._clear("follow", plan.path, max(plan.speeds), plan.first) and \
+            all(self.ground.front(poses) for poses in self.base.foresee("follow", plan.path, plan.speeds[0], plan.first)[0])
 
     def _sure(self, line, allowed, cap, people, prefer):
         """The best plan whose whole movement is clear of the road, or None."""
@@ -376,8 +380,9 @@ class Planned(Mover):
         return next((b for b in (by, by - math.copysign(2 * math.pi, by)) if abs(by) > 0.05 and self._clear("turn", b)), None)
 
     def _search(self, line, allowed, cap, people, prefer, offsets=local.OFFSETS):
-        kept = self.kept
-        return local.search(self.x, self.y, self.v, line, allowed, cap, self.speed, self.h.scene.dt, people, prefer, self.accel,
+        """The search begins where the chair is when the command takes effect."""
+        kept, on, h = self.kept, self.v * self.base.delay, self.heading or 0.0
+        return local.search(self.x + on * math.cos(h), self.y + on * math.sin(h), self.v, line, allowed, cap, self.speed, self.h.scene.dt, people, prefer, self.accel,
                             lambda x, y, h: not self.ground.off(x, y, h, kept), offsets)
 
     def _attribute(self, plan, free, line, allowed, cap, people, prefer):

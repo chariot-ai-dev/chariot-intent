@@ -12,9 +12,11 @@ first speed, a cut path and a cancel hold, the collision monitor's stop is `floo
     hold()                  stop now
     away(sector, length)    one short move into SECTOR, then hold
     turn(by)                on the spot by BY rad, left if positive, then hold
-    foresee(what, *args)    → [[(x, y, heading)]]: every pose of the outline's centre if it is told that now, until it stands again: once with a stop one tick
-                            later and once to the command's own end, each for every braking the chair may have. It moves nothing.
+    foresee(what, *args)    → (stated, weak), each [[(x, y, heading)]]: every pose of the outline's centre if it is told that now, until it stands again: once
+                            with a stop one tick later and once to the command's own end; STATED with the braking the chair is said to
+                            have, WEAK with less (empty: no such doubt). It moves nothing.
                             WHAT: follow (path, v, along), away, turn. A real chair's is world/swept.py's
+    delay                   s until a command takes effect: a plan begins that much later
     floor_stopped()         the collision monitor stopped the chair this tick
     settle()                the tick is over: the next pose is what the robot did"""
 import copy
@@ -29,6 +31,7 @@ TURN_STOP = 0.8                        # rad off the path: it turns on the spot 
 
 class FakeBase:
     """A differential drive in one process: it follows the plan exactly, after turning to it. Stands for Nav2 on the bench."""
+    delay = 0.0
 
     def __init__(self, x, y, dt):
         self.x, self.y, self.heading, self.v, self.dt = x, y, None, 0.0, dt
@@ -106,14 +109,14 @@ class FakeBase:
             me.settle()
             once.append((me.x, me.y, me.heading or 0.0))
         if what == "turn":
-            return [swept.between(once), [(self.x, self.y, h + args[0] * i / 60) for i in range(61)]]
+            return [swept.between(once), [(self.x, self.y, h + args[0] * i / 60) for i in range(61)]], []
         if what != "follow":
-            return [swept.between(once)]
+            return [swept.between(once)], []
         whole = [here]
         for x, y in args[0][1:]:
             if math.dist((x, y), whole[-1][:2]) > 1e-6:
                 whole.append((x, y, math.atan2(y - whole[-1][1], x - whole[-1][0])))
-        return [swept.between(once), swept.between(whole)]
+        return [swept.between(once), swept.between(whole)], []
 
     def floor_stopped(self):
         return False
@@ -181,6 +184,7 @@ class PlantBase(FakeBase):
 
 class ReplayBase:
     """A recorded run's poses and people (a <V>.motion.jsonl log): the commands and plans are what is checked against it."""
+    delay = 0.0
 
     def __init__(self, log):
         self.log, self.i = log, 0

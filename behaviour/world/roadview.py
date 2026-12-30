@@ -3,18 +3,24 @@ the next zone where the chair's way crosses a car lane, and the room behind a le
 library, so they are written here over the library's own lane map and distances; tests/test_road_facts.py plays both hosts on the same
 situations and holds the two equal.
 
-What differs is said, not hidden: the chair has no sight range here (road_in_view, seen_ahead), plays no game and shares no merge."""
+What differs is said, not hidden: from which distance a zone counts is the vehicle's own (`reach`; the road's numbers fit a car's speed); the chair has no sight range here (road_in_view, seen_ahead), plays no game and shares no merge."""
 from dataclasses import replace
 
 from semantic_world.situation import safe_same_dir, stated, stop
 
-NEAR_RANGE, AT_RANGE, APPROACH, NEAR_MARGIN = 30.0, 3.0, 40.0, 10.0        # road_facts': m
+AT_RANGE, APPROACH = 3.0, 40.0                                             # road_facts': m; APPROACH: a CAR this close to the zone counts
 SLOW_RANGE, SLOW_MARGIN, STILL = 60.0, 2.0, 0.1                            # road_facts': m, m/s, m/s
 PLAN_T = 1.0                                                               # road_facts': s, one plan
 
 
 def zone_none():
     return {"zone_at(nextzone,none)": 1, "cross_settled(nextzone)": 1}
+
+
+def reach(pace, dyn, length):
+    """Metres from the vehicle's front from which a zone and its traffic count for it: the way of one plan at its own PACE, its stopping way
+    (delay and braking) and its own length. Starting from farther away, it has a whole plan to see the traffic and stand before the line."""
+    return pace * PLAN_T + stated(pace, 0.0, dyn.rho, dyn.brake_min) + length
 
 
 def inside(z, m):
@@ -30,15 +36,16 @@ def _together(z, m, front, d_out, v, margin):
     return e_in - margin <= m_out and m_in - margin <= e_out
 
 
-def zone(lm, ego, v, movers):
-    """(the readings of the zone nearest ahead of EGO on LM, metres from its front to that zone; None: there is none)."""
+def zone(lm, ego, v, movers, pace):
+    """(the readings of the zone nearest ahead of EGO on LM, metres from its front to that zone; None: there is none).
+    PACE: the speed it drives at when nothing holds it. A zone out of its reach is `far`, and the cars about it are not yet its concern."""
     near = lm.nearest_zone(ego.route, ego.s, length=ego.length)
     if near is None:
         return zone_none(), None
     z, own, front, d_out = near
     d = ego.dyn
-    reach = max(NEAR_RANGE, stated(v, 0.0, d.rho, d.brake_min) + NEAR_MARGIN)
-    out = ["zone_at(nextzone,%s)" % ("in" if front <= 0 < d_out else "at" if front <= AT_RANGE else "near" if front <= reach else "far"),
+    counts = front <= reach(pace, d, ego.length)
+    out = ["zone_at(nextzone,%s)" % ("in" if front <= 0 < d_out else "at" if front <= AT_RANGE else "near" if counts else "far"),
            "by_rule(nextzone)", "conflict(nextzone)"]
     mine = lm.priority(z) == own
     out.append("zprio(nextzone,%s)" % ("ego" if mine else "obj"))
@@ -48,7 +55,7 @@ def zone(lm, ego, v, movers):
     if free:
         out.append("zfree(nextzone)")
     out.append("zclear(nextzone)" if free and not any(0 <= z.lanes[m.lane][0] - m.s <= APPROACH for m in others) else "zbusy(nextzone)")
-    crossing = [m for m in others if m.dyn.vmax > STILL and m.s - m.length <= z.lanes[m.lane][1] and z.lanes[m.lane][0] - m.s <= APPROACH]
+    crossing = [m for m in others if counts and m.dyn.vmax > STILL and m.s - m.length <= z.lanes[m.lane][1] and z.lanes[m.lane][0] - m.s <= APPROACH]
     ease = stop(v, d.brake_min) + d.min_dist < front <= stop(v, d.brake_min_correct) + d.min_dist + v * PLAN_T
     if mine and ease and any(_together(z, m, front, d_out, v, d.rho) for m in crossing):
         out.append("cross_overlap(nextzone)")

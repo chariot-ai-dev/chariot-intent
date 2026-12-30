@@ -131,8 +131,9 @@ Not evidence:
   Until metis-worlds `7432a18` it also asked the moving chair to brake, which would have stopped it in the car's lane.
 - **The edge of the map is the edge of the world.** No part of the outline goes past it, so a chair that starts with its rear 5 cm over the edge does
   not start (`over_edge`). S4's path counts at its stated 1.6 m, not at its one cell of 1 m.
-- **It waits for cars as the road's car does.** While it sees (60 m) a car move within 40 m of the crossing on its way, a standing chair does
-  not set off, also when that crossing is far; one that drives goes on to the kerb. Near a busy road that can be a long wait.
+- **It waits for cars as the road's car does, within its own reach.** While it sees a car move within 40 m of the crossing on its way, a standing
+  chair closer than 4.2 m to that crossing (`world/roadview.py` `reach`) does not set off; from farther it does, and stands before the road. Near a
+  busy road that can be a long wait.
 - **The braking is assumed:** 1.0 m/s² (`world/host.py` `BRAKE`), whatever is asked.
 - **Some numbers are placeholders:** the near band is fitted to S3, and the `slow` pace and the lateral motion are not the chair's.
 - **Not played:** the split between two processes that S6 names (`–` in the table).

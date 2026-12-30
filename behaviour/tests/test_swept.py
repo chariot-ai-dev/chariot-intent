@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 from test_road import made  # noqa: E402
-from world import base, motion, reader, swept  # noqa: E402
+from world import base, ground, motion, reader, swept  # noqa: E402
 
 DRIVE = swept.Drive(axle=0.35, delay=0.1, accel=1.0, decel=1.0, rate=0.7, turn=1.5, look=0.6, gain=2.5, first=0.8)
 
@@ -39,6 +39,7 @@ def test_the_way_round_is_kept():
 
 class Real(base.FakeBase):
     """A chair with its axle behind the outline's middle that does what DRIVE says, to the letter; STEPS poses a tick are kept."""
+    delay = DRIVE.delay
 
     def __init__(self, x, y, dt, heading):
         super().__init__(x, y, dt)
@@ -69,7 +70,7 @@ class Real(base.FakeBase):
 
     def foresee(self, what, *args):
         ask = (self.x, self.y, self.heading, self.v, self.w, self.now, self._as(what, *args))
-        return DRIVE.roll(*ask, lasts=self.dt) + DRIVE.roll(*ask)
+        return tuple(zip(DRIVE.roll(*ask, lasts=self.dt), DRIVE.roll(*ask)))
 
     def settle(self):
         n = int(round(self.dt / swept.DT))
@@ -82,13 +83,13 @@ class Real(base.FakeBase):
         self.x, self.y, self.heading, self.now = x, y, h, self.told
 
 
-def beside(tmp_path, degrees, y=2.3, goal="c45_1", ticks=30):
+def beside(tmp_path, degrees, y=2.3, goal="c45_1", ticks=30, x=55.5):
     def change(s):
         s.update(actors=[], ticks=ticks, person=[{"t": 0, "atom": "goal_reach(%s)" % goal}])
-        s["chair"].update(at=[55.5, y], length=1.0, width=0.64)
+        s["chair"].update(at=[x, y], length=1.0, width=0.64)
     sc = reader.read(made(tmp_path, "S1", change))
     (tmp_path / "wd").mkdir()
-    b = Real(55.5, y, sc.dt, math.radians(degrees))
+    b = Real(x, y, sc.dt, math.radians(degrees))
     w = motion.Motion(sc, tmp_path / "wd", base=b)
     ends = []
     w.read()
@@ -99,6 +100,15 @@ def beside(tmp_path, degrees, y=2.3, goal="c45_1", ticks=30):
             ends.append((end[0], p["v"], p["w"]))
         w.read()
     return w, b, ends
+
+
+@pytest.mark.parametrize("x,y,degrees", [(61.5, 0.8, 90), (61.5, 1.5, 90), (57.0, 0.56, 0), (57.0, 1.5, 0), (54.5, 1.9, 0)])
+def test_a_chair_with_a_delay_keeps_its_distance_before_the_road(tmp_path, x, y, degrees):
+    """Straight at the crossing and by the turn to it: a plan takes effect 0.1 s late, and made as if it did not it lets the chair run past the
+    place it was to stand. In every pose, the stop included, the whole of FRONT is kept."""
+    w, b, ends = beside(tmp_path, degrees, y, "c61_11", 30, x)
+    assert not any(w.ground.at(*q) not in (None, "unknown") for p in b.poses for q in w.ground.outline(*p, ground.FRONT - 1e-6, -1e-6))
+    assert [e[0] for e in ends] == ["leg_end(crossing)"]
 
 
 @pytest.mark.parametrize("degrees", [0, 10, 15, 25, 90, 180, 340])

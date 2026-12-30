@@ -1,5 +1,5 @@
 """The chair's host and the road's own (metis-worlds road/world/road_facts.py) on the same situations: the readings the road's planner takes
-of the zone ahead and of a lead are the same, on real approaches. The road's host is given the scene's truth and the net's own numbers, not
+of the zone ahead and of a lead are the same, on real approaches, but for the distance from which a zone counts. The road's host is given the scene's truth and the net's own numbers, not
 what the chair's host made of them."""
 import os
 import sys
@@ -16,7 +16,7 @@ sys.path[:0] = [str(ROOT / "tests"), str(Path(semantic_world.__file__).resolve()
 import road_facts  # noqa: E402  the road's
 from semantic_world import lane, situation  # noqa: E402
 from test_road import made, played  # noqa: E402
-from world import host, motion, reader, roadview  # noqa: E402
+from world import host, live, motion, reader, roadview  # noqa: E402
 
 READ = {"zone_at", "by_rule", "by_game", "zprio", "conflict", "can_stop", "late", "zfree", "zbusy", "zclear", "cross_settled", "cross_unsettled",
         "cross_overlap", "share", "turn", "wait_turn", "lead_ok", "lead_slow", "accel_ok", "accel_no", "keep_ok", "keep_no"}
@@ -27,8 +27,8 @@ def of_the_road(facts):
     return {a for a in facts if a.split("(")[0] in READ}
 
 
-def roads(y, v, cars, walk, north):
-    """The road's readings for a chair at Y going over the crossing; CARS [(lane, s, speed)]; WALK: it has the way; NORTH: it goes north."""
+def street(y, v, cars, walk, north):
+    """(the lane map, the chair, the cars) for a chair at Y going over the crossing; CARS [(lane, s, speed)]; WALK: it has the way; NORTH: it goes north."""
     w = lane.Lane("w", 7.0)
     lanes = [w] + [lane.Lane(n, 120.0) for n in NEAR]
     zones = [lane.Zone("xw:" + n, {"w": span if north else (7.0 - span[1], 7.0 - span[0]), n: (60.0, 64.0) if n == "e_0" else (56.0, 60.0)},
@@ -36,7 +36,13 @@ def roads(y, v, cars, walk, north):
     front = (y - 3.0 if north else 10.0 - y) + 0.55
     ego = lane.Mover("ego", "w", front, dyn=lane.dynamics_for("wheelchair", v=v, ego=True), route=["w"], length=1.1, vclass="wheelchair")
     movers = [lane.Mover("car%d" % i, n, s, dyn=lane.dynamics_for("passenger", v=u)) for i, (n, s, u) in enumerate(cars)]
-    return of_the_road(road_facts.facts(lane.LaneMap(lanes, zones), ego, v, movers, situation.Situation(), pace=1.2)[0])
+    return lane.LaneMap(lanes, zones), ego, movers
+
+
+def roads(y, v, cars, walk, north):
+    """The road's readings there."""
+    lm, ego, movers = street(y, v, cars, walk, north)
+    return of_the_road(road_facts.facts(lm, ego, v, movers, situation.Situation(), pace=1.2)[0])
 
 
 CARS = {"nobody": [], "coming, slowly": [("e_0", 27.0, 3.0)], "coming, fast": [("e_0", 5.0, 11.0)], "far lane": [("w_0", 25.0, 6.0)],
@@ -79,6 +85,47 @@ def test_at_a_real_approach_the_planner_yields(tmp_path):
     early = rows[1:8]
     assert all("by_rule(nextzone)" in t["read"] and "zbusy(nextzone)" in t["read"] for t in early)
     assert any(t["rule"] == "yield_zone" for t in early) and not any(t["rule"] == "accel" for t in early[1:])
+
+
+REACH = 1.2 * 1.0 + (1.2 * 1.0 + 1.2 ** 2 / (2 * 1.0)) + 1.1     # one plan's way at its pace, its delay's way and its braking way, its length
+
+
+@pytest.mark.parametrize("v", [0.0, 1.2])
+@pytest.mark.parametrize("cars", CARS)
+def test_only_the_reach_is_the_chairs_own(cars, v):
+    """Within its reach a zone reads as on the road; out of it, it is `far` and its traffic holds nobody yet. No other reading differs."""
+    def both(front):
+        y = 3.0 - 0.55 - front
+        lm, ego, movers = street(y, v, CARS[cars], False, True)
+        return set(roadview.zone(lm, ego, v, movers, 1.2)[0]), {a for a in roads(y, v, CARS[cars], False, True) if a.split("(")[0] not in ("lead_ok", "accel_ok", "keep_ok")}
+    mine, theirs = both(REACH - 0.01)
+    assert mine == theirs
+    mine, theirs = both(REACH + 0.01)
+    assert mine - theirs <= {"zone_at(nextzone,far)", "cross_settled(nextzone)"} and theirs - mine <= {"zone_at(nextzone,near)", "cross_unsettled(nextzone)"}
+    assert {"zone_at(nextzone,far)", "cross_settled(nextzone)"} <= mine
+
+
+SLOWLY = [("e_0", 22.0, 0.5), ("w_0", 20.0, 0.5)]                 # both lanes, on their way to the crossing as long as the test runs
+
+
+@pytest.mark.parametrize("planned", [False, True], ids=["cells", "planner"])
+@pytest.mark.parametrize("x,sets_off", [(46.5, True), (52.5, True), (56.5, False), (58.5, False)])
+def test_traffic_at_a_crossing_holds_a_standing_chair_only_within_its_reach(tmp_path, x, sets_off, planned):
+    """On the sidewalk, X metres along it, the crossing at 61.5: from far away it sets off and stands before the road; from near it does not start."""
+    def change(s):
+        approach(SLOWLY, False, 1.5, "c61_11")(s)
+        s["chair"]["at"], s["ticks"] = [x, 1.5], 45
+    w, _, _ = live.play(made(tmp_path, "S1", change), planned=planned)
+    rows = w.rec
+    assert all("cross_unsettled(nextzone)" in t["read"] for t in rows[-10:])     # the cars still come
+    if not sets_off:
+        assert {t["chair"]["x"] for t in rows} == {x}
+        return
+    assert next(t["rule"] for t in rows if t["rule"]) == "accel" and rows[-1]["chair"]["x"] > 58.0
+    assert all(t["chair"]["v"] == 0.0 for t in rows[-10:])
+    for t in rows:
+        c = t["chair"]
+        assert w.world.ground.off(c["x"], c["y"], c["heading"], 0.99) is None, t["tick"]
 
 
 @pytest.mark.parametrize("v", [0.0, 0.6, 1.2])

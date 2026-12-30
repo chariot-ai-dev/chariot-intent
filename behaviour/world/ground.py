@@ -12,6 +12,7 @@ REAR = 0.5                             # of SIDE that the half behind the centre
                                        # With all of it kept, a chair beside the kerb could never leave it
 MARGIN = 0.10                          # m from the road to the outline that every pose of a movement keeps, or as much as the chair has now …
 FLOOR = 0.02                           # … and a chair closer than this moves only if it gets away from the road by it
+SLIP = 0.01                            # m a predicted stop may be off: the prediction goes in steps of 0.05 s
 STEP = 0.25                            # m between the outline's points tested, a quarter of the scenes' cell
 
 
@@ -126,6 +127,16 @@ class Ground:
             return all(self.room(*p, most=MARGIN) > 0.0 for p in poses) or not now
         return all(self.room(*p, most=MARGIN) >= now - 1e-6 and not self.off(*p) for p in poses[1:]) and \
             (now >= FLOOR or self.room(*poses[-1], most=MARGIN) >= FLOOR)
+
+    def front(self, poses):
+        """All along POSES, the first where it is now, FRONT is kept before the chair; and SLIP more, unless it is closer now. A chair
+        closer than FRONT, where a person put it or a turn on the spot, is not held by this: it could not turn away. `clear` holds it."""
+        def kept(pose, m):
+            return not any(self.at(px, py) not in (None, "unknown") for px, py in self.outline(*pose, m - 1e-6, -1e-6))
+        if not kept(poses[0], FRONT):
+            return True
+        m = FRONT + (SLIP if kept(poses[0], FRONT + SLIP) else 0.0)
+        return all(self._all_walk(x, y) or kept((x, y, h), m) for x, y, h in poses[1:])
 
     def gap(self, x, y, heading, ij):
         """Metres between the outline and the cell IJ."""
