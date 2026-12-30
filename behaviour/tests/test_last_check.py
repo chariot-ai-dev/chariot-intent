@@ -220,7 +220,7 @@ def stepped(link=None, ends=False):
     def change(s):
         with_()(s)
         net = s["net_data"]
-        net["zones"] = [{"id": "sw_s", "kind": "sidewalk", "rect": [40, 0, 48, 3]}] + ([] if ends else [{"id": "sw_e", "kind": "sidewalk", "rect": [48, 0, 84, 3]}]) + net["zones"][1:]
+        net["zones"] = [{"id": "sw_s", "kind": "sidewalk", "highest_step": 0.02, "rect": [40, 0, 48, 3]}] + ([] if ends else [{"id": "sw_e", "kind": "sidewalk", "highest_step": 0.02, "rect": [48, 0, 84, 3]}]) + net["zones"][1:]
         net["links"] += [dict(link, a="sw_s", b="sw_e")] if link else []
         if ends:
             s["person"] = [{"t": 0, "atom": "goal_reach(c47_0)"}]
@@ -255,7 +255,7 @@ def test_a_step_that_is_drawn_is_an_edge_from_20_mm_on(tmp_path, height, takes, 
 
 @pytest.mark.parametrize("height,takes", [(0.015, True), (0.025, True), (0.060, True), (0.120, False)])
 def test_a_step_that_is_not_drawn_is_seen_from_100_mm_on(tmp_path, height, takes):
-    """KNOWN GAP: 25 and 60 mm are too high, the drawn map says level pavement, and the grid cannot tell them. The chair drives over them."""
+    """KNOWN GAP: 25 and 60 mm are too high, the drawn map claims that there is no such step, wrongly, and the grid cannot tell them. The chair drives over them."""
     front, words, _ = over(tmp_path, with_(), height)
     assert front > 49.0 and not words if takes else 46.5 < front < 48.0 and words
 
@@ -294,8 +294,123 @@ def guard_says(m, x):
     return tuple(guard.refuses(swept.between([(46.0, 1.0, 0.0), (x, 1.0, 0.0)]), m.ground.outline, m.ground.bad)[:2])
 
 
+@pytest.mark.parametrize("claim,takes", [(0.02, True), (0.0, True), (0.021, False), (None, False)])
+def test_a_pavement_is_driven_only_where_the_map_says_that_it_is_flat_enough(tmp_path, claim, takes):
+    """Drawn, level, joined, and seen by the grid as floor: without the claim it is ground nobody knows, and there is no default."""
+    def change(s):
+        stepped({"kind": "join"})(s)
+        z = next(z for z in s["net_data"]["zones"] if z["id"] == "sw_e")
+        z.pop("highest_step")
+        if claim is not None:
+            z["highest_step"] = claim
+    front, words, m = over(tmp_path, change, 0.0)
+    assert front > 49.0 and not words if takes else front < 48.0 and words == [["hand_over", "unknown"]] and guard_says(m, 48.5) == ("road", "map")
+
+
+def test_every_net_of_ours_makes_the_claim():
+    import yaml
+    nets = [yaml.safe_load(p.read_text()) for p in sorted((ROOT / "scenes" / "nets").glob("*.yaml"))]
+    walks = [z for n in nets for z in n.get("zones") or () if z["kind"] in ground.WALK]
+    assert len(walks) == 21 and all(z["highest_step"] <= margin.STEP_ALONE for z in walks)
+
+
 def test_the_owners_numbers():
     assert (margin.STEP_ALONE, margin.STEP_RIDER) == (0.020, 0.040)
+
+
+# ── how well it knows its place ──
+def driven(tmp_path, change, fix, degrees=0.0, high=None):
+    """Played by the image; FIX(k, motion side) → base.Fix. HIGH(k) → (epoch, ground's height) for the height grid's memory. → (the records, the motion side)."""
+    from world import base
+    m, mem = [], {}
+
+    def remote(sc):
+        (tmp_path / "wd").mkdir()
+        from test_guard import drive
+        b = base.DriveBase(float(sc.chair["x"]), float(sc.chair["y"]), sc.dt, drive(), math.radians(degrees))
+        m.append(motion.Motion(sc, tmp_path / "wd", base=b))
+        b.fix = lambda k: fix(k, m[0])
+        if high:
+            def terrain(k):
+                epoch, ground_ = high(k)
+                if epoch not in mem:
+                    mem[epoch] = grids(m[0].m, ground_)
+                return {**mem[epoch](0 if k == 0 else k), "epoch": epoch}
+            b.terrain = terrain
+        return m[0]
+    w, _, _ = live.play(made(tmp_path, "S10", change), remote=remote)
+    return w.rec, m[0]
+
+
+def way(m):
+    ps = m.m.base.poses
+    return sum(math.dist(p[:2], q[:2]) for p, q in zip(ps, ps[1:]))
+
+
+def far(s):
+    with_()(s)
+    s.update(ticks=110, person=[{"t": 0, "atom": "goal_reach(c80_1)"}])
+
+
+def test_a_place_known_worse_and_worse_slows_it_and_stops_it_before_the_edge(tmp_path):
+    """5 cm more in every metre driven: wherever in that it really is, it is on the pavement."""
+    from world import base
+    bound = []
+
+    def fix(k, m):
+        bound.append((0.05 * way(m), m.ground.room(m.m.x, m.m.y, m.m.heading or 0.0)))
+        return base.Fix("weak", bound[-1][0], 0)
+    rec, m = driven(tmp_path, far, fix)
+    assert all(b < room for b, room in bound) and bound[-1][0] > 0.3
+    words = [w for w in ("close", "too_close", "critical") if any("road,%s)" % w in a for t in rec for a in t["read"])]
+    assert words == ["close", "too_close", "critical"] and said(rec)[0][0] == "hand_over" and "near_road" in said(rec)[0][1]
+    assert rec[-1]["chair"]["v"] == 0.0 and rec[-1]["chair"]["x"] < 75.0
+    assert max(t["chair"]["v"] for t in rec) > 1.0 and any(t["command"] == "slow" for t in rec)
+
+
+def test_lost_in_the_middle_of_a_turn_it_stops_at_once_and_says_why(tmp_path):
+    """The goal is behind it. Lost for two ticks only: it stays with the person."""
+    from world import base
+    at = {}
+
+    def fix(k, m):
+        ps = m.m.base.poses
+        if "k" not in at and abs(ps[-1][2] - ps[0][2]) > 0.8:
+            at.update(k=k, turned=ps[-1][2])
+        return base.Fix("lost" if "k" in at and k < at["k"] + 2 else "good", 0.0, 0)
+
+    def change(s):
+        with_()(s)
+        s["chair"].update(at=[60.5, 1.5])
+        s.update(ticks=30, person=[{"t": 0, "atom": "goal_reach(c50_1)"}])
+    rec, m = driven(tmp_path, change, fix)
+    assert abs(m.m.base.poses[-1][2] - at["turned"]) < 0.6                   # its turning and the delay, 0.7 rad/s braked: less than half of what was left
+    t = rec[at["k"]]
+    assert (t["command"], t["by"], t["rule"]) == ("hold", "last check", "pose lost")
+    assert said(rec) == [["hand_over", "lost"]] and len({q["chair"]["heading"] for q in rec[at["k"] + 4:]}) == 1
+
+
+def test_lost_it_takes_no_start(tmp_path):
+    from world import base
+    rec, m = driven(tmp_path, with_(), lambda k, m: base.Fix("lost", 0.0, 0))
+    assert said(rec) == [["refuse_start", "lost"]] and len(set(m.m.base.poses)) == 1
+
+
+def test_a_place_found_anew_empties_the_grid(tmp_path):
+    """Epoch 0's memory has a step of 0.12 m at x 52 that is not there; from tick 8 the place is another one. While the sensors still give the old memory, and
+    when they give a new one, the old step counts for nothing, and one at 56 that the new memory has does."""
+    import numpy as np
+    from world import base
+    fake, true = (lambda x, y: np.where(x > 52.0, -12, 0)), (lambda x, y: np.where(x > 56.0, -12, 0))
+
+    def run(name, change_at, new_at):
+        (tmp_path / name).mkdir()
+        rec, m = driven(tmp_path / name, far, lambda k, m: base.Fix("good", 0.0, int(k >= change_at)), high=lambda k: (1, true) if k >= new_at else (0, fake))
+        return max(p[0] for q in m.m.base.poses for p in body(*q)), said(rec)
+    front, words = run("never", 99, 99)
+    assert 50.0 < front < 52.0 and words                                     # the memory it has counts
+    front, words = run("anew", 8, 10)
+    assert 53.0 < front < 56.0 and words
 
 
 def test_how_far_an_edge_may_be_off_is_taken_before_a_far_one_is_left_out():

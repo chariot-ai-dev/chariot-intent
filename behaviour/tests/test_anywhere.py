@@ -24,7 +24,9 @@ from test_road import made  # noqa: E402
 from world import base, chair, motion, reader  # noqa: E402
 
 KINDS = ("wall", "post", "slant", "stands", "crosses", "blink", "step")
-LOW = ("drawn", "kerb")                                            # besides, by name: a step of 5 to 120 mm that only the map draws, or that is only seen as a kerb, there also with no height
+LOW = ("drawn", "kerb", "pose", "unclaimed")                                            # besides, by name: a step of 5 to 120 mm that only the map draws, or that is only seen as a kerb, there also with no height;
+                                                                   # and a place it knows worse by 2 to 10 cm a metre driven, and at times not at all
+WRONG = "wrong"                                                    # a step of 21 to 99 mm that nothing shows, on a map that claims there is none: the known gap, counted apart
 MOVERS = ("drive", "drive", "fake", "plant", "cells")              # half of them the one with a delay and an axle, as the bench has it
 TICKS = 36
 
@@ -121,6 +123,10 @@ def draw(r, kind):
         more["kerb"] = (cx - 20.0 * ny, y + 20.0 * nx), (cx + 20.0 * ny, y - 20.0 * nx), d
         if d is None or abs(d) > 0.020:
             still.append(quad(cx + 20.0 * nx, y + 20.0 * ny, math.atan2(ny, nx), 40.0, 40.0))
+    elif kind in ("unclaimed", WRONG):                             # the map does not say how flat the rest of the pavement is, or says it wrongly
+        cx = x + to * max(ahead, 0.7)
+        still.append(np.array([(cx, 0.0), (cx + to * 25.0, 0.0), (cx + to * 25.0, w), (cx, w)][::to]))
+        more["split"] = cx, 0.0
     elif kind == "drawn":
         cx, d = x + to * max(ahead, 0.7), r.choice([-1, 1]) * r.choice([r.uniform(0.005, 0.020), r.uniform(0.021, 0.120)])
         more["split"] = cx, d
@@ -216,6 +222,8 @@ def case(seed, kind=None, mover=None):
             elif key == "split":
                 z = s["net_data"]["zones"][0]
                 s["net_data"]["zones"][:1] = [{**z, "rect": [40, 0, v[0], w]}, {**z, "id": "sw_e", "rect": [v[0], 0, 84, w]}]
+                if kind == "unclaimed":
+                    del s["net_data"]["zones"][to > 0]["highest_step"]
                 s["net_data"]["links"].append({"kind": "join", "a": "sw_s", "b": "sw_e", "height": v[1]})
             else:
                 s[key] = v
@@ -233,6 +241,10 @@ def case(seed, kind=None, mover=None):
             (b or m).terrain = terrain(m, high)
         if kind == "kerb":
             (b or m).kerbs = lambda k: [more["kerb"]]
+        worse, gone = r.uniform(0.02, 0.10), r.choice([99, r.randrange(3, 20)])
+        if kind == "pose":
+            where = lambda k: base.Fix("lost" if gone <= k < gone + 3 else "weak", worse * out["metres"], 0)  # noqa: E731
+            setattr(b or m, "fix" if b else "place_known", where)
         if kind == "blink":
             real, things, asphalt = mo.ground.refresh, m.things, r.random() < 0.5
 
@@ -256,7 +268,8 @@ def case(seed, kind=None, mover=None):
                 m.things = lambda: things() + ([[tuple(p) for p in seen["shape"]]] if mo.k == k0 and "shape" in seen else [])
         c, rules = chair.Chair(sc, world=mo), Rules(r)
         late = set()                                               # who sets off so near that it cannot stop any more when it first sees them walk; until it stands, clear of them
-        due = held = None                                          # a road or thing was critical and nothing handed over yet; the speed when critical was read, and whether it stood
+        fast, due = 0.0, None
+        held = None                                          # a road or thing was critical and nothing handed over yet; the speed when critical was read, and whether it stood
         for k in range(TICKS):
             critical = [a for a in c.facts if a.startswith("margin(") and a.endswith("critical)")]
             on, was, n = rules.on, pose(m), len(b.poses) if mover == "drive" else 0
@@ -271,6 +284,7 @@ def case(seed, kind=None, mover=None):
             c.step()
             way = b.poses[n - 1:] if mover == "drive" else [was, pose(m)]
             steps = 10 if mover != "drive" else 1
+            sum_before = out["metres"]
             pts = [tuple(p + (q - p) * i / steps for p, q in zip(u, near(u, v))) for u, v in zip(way, way[1:]) for i in range(1, steps + 1)]
             out["metres"] += sum(math.dist(p[:2], q[:2]) for p, q in zip(way, way[1:]))
             for i, p in enumerate(pts):
@@ -284,15 +298,20 @@ def case(seed, kind=None, mover=None):
                         continue
                     d = gap(me, shape)
                     out["met"] |= what != "road" and d < 1.5
-                    if d <= 0.0:
+                    if d <= (worse * sum_before if kind == "pose" else 0.0):
                         out["bad"].append("touches %s" % what)
                 out["late"] |= any(gap(me, quad(*place(sc, n, k + part), 0.0, 0.6, 0.6)) <= 0.0 for n in excused)
+            if kind == "pose" and gone <= k < gone + 3 and on and (m.v > fast + 1e-3 or m.v > 0.0 and k > gone + 1 + delay and m.v > fast - 0.2):       # at rest, or braking: some bases take several decisions
+                out["bad"].append("moves on when lost")
+            fast = m.v
             faster = m.v > held[0] + 1e-3 if held is not None else False
             if critical and held is not None and (faster or held[1] and math.dist(was[:2], pose(m)[:2]) > 1e-3):
                 out["bad"].append("moves on critical")                # told in the tick before too, so that the command on its way was a hold
             if due is not None and k > due and (faster or k - due >= 8):
                 out["bad"].append("forgot critical")
             held = (m.v, m.stands()) if critical or due is not None else None
+        if kind == WRONG:
+            out["over"], out["bad"] = "touches wrong" in out["bad"], [w for w in out["bad"] if w != "touches wrong"]
         out["bad"] = sorted(set(out["bad"]))
     return out
 
@@ -348,4 +367,4 @@ if __name__ == "__main__":
     for seed in range(first, first + n):
         c = case(seed, *sys.argv[3:5])
         if c:
-            print(seed, c["kind"], c["mover"], "%.1f" % c["metres"], "met" if c["met"] else "-", "BAD " + ", ".join(c["bad"]) if c["bad"] else "late" if c["late"] else "ok", flush=True)
+            print(seed, c["kind"], c["mover"], "%.1f" % c["metres"], "met" if c["met"] else "-", "BAD " + ", ".join(c["bad"]) if c["bad"] else "late" if c["late"] else "over" if c.get("over") else "ok", flush=True)

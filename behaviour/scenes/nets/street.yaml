@@ -14,8 +14,8 @@ net: street
 cell: 1.0
 seg: 5.0
 zones:                                   # in order: a cell belongs to the first zone whose rect holds it
-  - {id: sw_s, kind: sidewalk, rect: [40, 0, 84, 3]}
-  - {id: sw_n, kind: sidewalk, rect: [40, 10, 84, 13]}
+  - {id: sw_s, kind: sidewalk, highest_step: 0.02, rect: [40, 0, 84, 3]}
+  - {id: sw_n, kind: sidewalk, highest_step: 0.02, rect: [40, 10, 84, 13]}
   - {id: xw, kind: crossing, rect: [60, 3, 64, 10], lanes: [e_0, w_0]}
   - {id: road, kind: lane, rect: [40, 3, 84, 10], lanes: [e_0, w_0]}
 lanes:

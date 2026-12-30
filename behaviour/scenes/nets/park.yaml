@@ -14,10 +14,10 @@ net: park
 cell: 1.0
 seg: 5.0
 zones:
-  - {id: plaza_w, kind: plaza, rect: [0, -1, 12, 9]}
-  - {id: plaza_e, kind: plaza, rect: [34, -1, 38, 9]}
-  - {id: path_a, kind: path, rect: [12, 0, 34, 1], width: 1.6}
-  - {id: path_b, kind: path, rect: [12, 6, 34, 9], width: 3.0}
+  - {id: plaza_w, kind: plaza, highest_step: 0.02, rect: [0, -1, 12, 9]}
+  - {id: plaza_e, kind: plaza, highest_step: 0.02, rect: [34, -1, 38, 9]}
+  - {id: path_a, kind: path, highest_step: 0.02, rect: [12, 0, 34, 1], width: 1.6}
+  - {id: path_b, kind: path, highest_step: 0.02, rect: [12, 6, 34, 9], width: 3.0}
 lanes: []
 links:
   - {kind: join, a: plaza_w, b: path_a}

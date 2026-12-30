@@ -72,7 +72,7 @@ def zones_of(cells):
     while left:
         x0, y0, x1, y1 = largest_rect(left)
         narrow = min(x1 - x0, y1 - y0) == 1
-        z = {"id": "z%d" % len(out), "kind": "path" if narrow else "plaza", "rect": [x0 * CELL, y0 * CELL, x1 * CELL, y1 * CELL]}
+        z = {"id": "z%d" % len(out), "kind": "path" if narrow else "plaza", "highest_step": 0.0, "rect": [x0 * CELL, y0 * CELL, x1 * CELL, y1 * CELL]}
         if narrow:
             z["width"] = CELL
         out.append(z)

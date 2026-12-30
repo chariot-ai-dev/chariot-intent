@@ -24,7 +24,7 @@ LENGTH = 120.0
 
 
 def pavement(w):
-    zones = [{"id": "sw_s", "kind": "sidewalk", "rect": [0.0, 0.0, LENGTH, w]}, {"id": "sw_n", "kind": "sidewalk", "rect": [0.0, w + 6.0, LENGTH, w + 9.0]},
+    zones = [{"id": "sw_s", "kind": "sidewalk", "highest_step": 0.02, "rect": [0.0, 0.0, LENGTH, w]}, {"id": "sw_n", "kind": "sidewalk", "highest_step": 0.02, "rect": [0.0, w + 6.0, LENGTH, w + 9.0]},
              {"id": "xw", "kind": "crossing", "rect": [114.0, w, 118.0, w + 6.0], "lanes": ["e_0", "w_0"]},
              {"id": "road", "kind": "lane", "rect": [0.0, w, LENGTH, w + 6.0], "lanes": ["e_0", "w_0"]}]
     links = [{"kind": "ramp", "a": "sw_s", "b": "xw"}, {"kind": "ramp", "a": "sw_n", "b": "xw"}, {"kind": "curb", "a": "sw_s", "b": "road"}, {"kind": "curb", "a": "sw_n", "b": "road"}]

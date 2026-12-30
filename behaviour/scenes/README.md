@@ -35,7 +35,8 @@ A net (`nets/<net>.yaml`) has these keys:
 
 - `cell` and `seg`: the sizes of a cell and of a lane segment, in metres.
 - `zones`: each has an `id`, a `kind` (sidewalk, crossing, lane, path or plaza), a `rect` [x0, y0, x1, y1], and
-  optionally `width` and `lanes`. A cell belongs to the first zone listed whose rect holds it.
+  optionally `width`, `lanes` and `highest_step`: the claim, in metres, that no step on it or on its joined borders is higher. There is no default: ground for walking
+  without the claim, or with more than 0.02, is unknown ground to the chair, and it does not drive there by itself. A cell belongs to the first zone listed whose rect holds it.
 - `lanes`: each has an `id`, `from` and `to` (the centre line), a `width` and a `speed`.
 - `links`: each has a `kind` (curb, ramp or join) and the two zones `a` and `b`; optionally `height`, the step between them in metres, up or down.
   Without it a ramp and a join are level, and a curb is a step of unknown height.

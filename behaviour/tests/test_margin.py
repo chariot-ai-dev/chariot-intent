@@ -136,12 +136,31 @@ def test_the_semantic_worlds_grid_gives_the_kerb_the_post_and_the_unknown():
     assert 0.10 < got["left", "object"] < 0.30 and ("right", "object") not in got
 
 
+@pytest.mark.parametrize("high,blocks", [(130, True), (155, True), (175, False), (None, True)])
+def test_a_branch_over_the_way_blocks_below_the_head_and_its_room(high, blocks):
+    """HEAD and HEADROOM are 1.60 m. The grid has one band from 1.20 to 2.20 m: where it says no height, it blocks."""
+    np = pytest.importorskip("numpy")
+    assert (margin.HEAD, margin.HEADROOM) == (1.40, 0.20)
+    grid = terrain(kerb=0.0)
+    n = len(grid["observed"])
+    at = np.s_[n // 2 + 7:n // 2 + 9, n // 2 - 1:n // 2 + 1]               # 0.70 to 0.90 m to the left
+    grid["height_band"] = np.array(grid["height_band"])
+    grid["height_band"][at] |= margin.OVERHANG
+    assert seen(grid)["left", "object"] == pytest.approx(0.30, abs=0.051)      # as published today: no height at all
+    grid["clear"] = np.full((n, n), -32768)
+    if high:
+        grid["clear"][at] = high
+    assert (("left", "object") in seen(grid)) == blocks
+    grid["height_band"][at] |= margin.BODY                                  # and what also stands there blocks at any height
+    assert ("left", "object") in seen(grid)
+
+
 def test_unknown_ground_is_road():
     from types import SimpleNamespace as O
 
     from world import ground
     cells = {"c%d_0" % i: (i + 0.5, 0.5, "walk") for i in range(4)}
-    zone = {"id": "walk", "kind": "sidewalk", "rect": [0.0, 0.0, 4.0, 1.0]}
+    zone = {"id": "walk", "kind": "sidewalk", "highest_step": 0.02, "rect": [0.0, 0.0, 4.0, 1.0]}
     h = O(scene=O(header={"cell": 1.0}, chair={"length": 1.1, "width": 0.7}, net={"zones": [zone], "lanes": []}),
           m=O(load=lambda: {"cells": cells, "zones": {"walk": {}}}, zone_kind=lambda z: "sidewalk"))
     g = ground.Ground(h)
@@ -201,7 +220,7 @@ def test_the_random_tests_answers_are_the_rules():
 def path(w):
     """S10's pavement W metres wide, a road along it, the chair on its middle."""
     def change(s):
-        s["net_data"].update(zones=[{"id": "sw_s", "kind": "sidewalk", "rect": [40, 0, 84, w]}, {"id": "road", "kind": "lane", "rect": [40, w, 84, w + 6.0], "lanes": ["e_0"]}],
+        s["net_data"].update(zones=[{"id": "sw_s", "kind": "sidewalk", "highest_step": 0.02, "rect": [40, 0, 84, w]}, {"id": "road", "kind": "lane", "rect": [40, w, 84, w + 6.0], "lanes": ["e_0"]}],
                              lanes=[{"id": "e_0", "from": [0, w + 3.0], "to": [120, w + 3.0], "width": 6.0, "speed": 13.9}], links=[{"kind": "curb", "a": "sw_s", "b": "road"}])
         s["chair"].update(at=[45.5, w / 2], length=1.007, width=0.64)
         s.pop("signals", None)

@@ -19,15 +19,22 @@ first speed, a cut path and a cancel hold, the collision monitor's stop is `floo
                             WHAT: follow (path, v, along), away, turn. A real chair's is world/swept.py's
     coming()                (x, y, v) of the centre where a command given now takes effect: a plan begins there
     axle                    metres the outline's centre is ahead of the point it turns about
-    terrain(k)              what semantic_world's TerrainMemory publishes of the ground around the chair, at the pose it has at tick k; None: it has no such sensor
+    terrain(k)              what semantic_world's TerrainMemory publishes of the ground around the chair, at the pose it has at tick k; None: it has no such sensor.
+                            `epoch` in it: the pose's epoch it was gathered in, if it says so
+    fix(k)                  Fix(state, bound, epoch): how well it knows its own place at tick k. STATE good, weak or lost; BOUND, metres the pose may be off; EPOCH, a
+                            number that is another one when the place was found anew, so that what was remembered around the old one is worth nothing
     kerbs(k)                [((x, y), (x, y), height)]: the kerbs that something sees at tick k, each a line in the map's metres; HEIGHT in m, up or down, or None:
                             it sees that there is one and not how high
     floor_stopped()         the collision monitor stopped the chair this tick
     settle()                the tick is over: the next pose is what the robot did"""
 import copy
 import math
+from collections import namedtuple
 
 from . import swept
+
+Fix = namedtuple("Fix", "state bound epoch")
+SURE = Fix("good", 0.0, 0)             # until a robot says otherwise
 
 SECTORS = 8
 TURN = 1.0                             # rad a tick the fake chair turns in place or on the move (2 rad/s at the scenes' 0.5 s)
@@ -55,6 +62,9 @@ class FakeBase:
 
     def people(self, k):
         return self.truth(k)
+
+    def fix(self, k):
+        return SURE
 
     def kerbs(self, k):
         return []
@@ -282,6 +292,9 @@ class ReplayBase:
 
     def people(self, k):
         return self.log[k]["people"]
+
+    def fix(self, k):
+        return SURE
 
     def kerbs(self, k):
         return []

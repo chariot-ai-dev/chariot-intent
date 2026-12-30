@@ -5,59 +5,74 @@ seg: 5.0
 zones:
 - id: z0
   kind: plaza
+  highest_step: 0.0
   rect: [-4.0, -10.0, -2.0, 7.0]
 - id: z1
   kind: plaza
+  highest_step: 0.0
   rect: [-1.0, -1.0, 3.0, 7.0]
 - id: z2
   kind: plaza
+  highest_step: 0.0
   rect: [-1.0, -10.0, 2.0, -2.0]
 - id: z3
   kind: path
+  highest_step: 0.0
   rect: [-2.0, -5.0, -1.0, 3.0]
   width: 1.0
 - id: z4
   kind: path
+  highest_step: 0.0
   rect: [-5.0, 1.0, -4.0, 7.0]
   width: 1.0
 - id: z5
   kind: path
+  highest_step: 0.0
   rect: [-5.0, -10.0, -4.0, -6.0]
   width: 1.0
 - id: z6
   kind: path
+  highest_step: 0.0
   rect: [2.0, -5.0, 3.0, -1.0]
   width: 1.0
 - id: z7
   kind: path
+  highest_step: 0.0
   rect: [3.0, 7.0, 4.0, 10.0]
   width: 1.0
 - id: z8
   kind: path
+  highest_step: 0.0
   rect: [-5.0, -5.0, -4.0, -3.0]
   width: 1.0
 - id: z9
   kind: path
+  highest_step: 0.0
   rect: [-2.0, -8.0, -1.0, -6.0]
   width: 1.0
 - id: z10
   kind: path
+  highest_step: 0.0
   rect: [2.0, -8.0, 3.0, -6.0]
   width: 1.0
 - id: z11
   kind: path
+  highest_step: 0.0
   rect: [-5.0, -2.0, -4.0, -1.0]
   width: 1.0
 - id: z12
   kind: path
+  highest_step: 0.0
   rect: [-1.0, -2.0, 0.0, -1.0]
   width: 1.0
 - id: z13
   kind: path
+  highest_step: 0.0
   rect: [1.0, -2.0, 2.0, -1.0]
   width: 1.0
 - id: z14
   kind: path
+  highest_step: 0.0
   rect: [2.0, 7.0, 3.0, 8.0]
   width: 1.0
 lanes: []

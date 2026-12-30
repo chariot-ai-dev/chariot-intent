@@ -24,8 +24,10 @@ STEP_RIDER = 0.040                     # with the rider in control, slowly and s
 CELL = 0.10                            # m, the grid's
 REACH = 4.0                            # m around the chair that the grid is read: more than it needs to stop
 UNSURE = CELL / 2                      # m an edge may be off when nothing says how much
-HEAD = None                            # m: how high the seated person's head is. Nobody has said yet: until then what hangs over the way (OVERHANG, from 1.20 m)
-                                       # counts for the whole outline, whatever its height
+HEAD = 1.40                            # m above the ground: the seated person's head, a value of each rider's. The owner's, for an average adult; their table goes from 1.30 to 1.50
+HEADROOM = 0.20                        # m over it: the tallest of that table and one step of 0.10 m of a height grid. The project's choice, not the owner's
+                                       # What hangs lower than the two together, or at a height nobody knows, counts for the whole outline; for head and
+                                       # shoulders alone the seat's place in the outline would have to be measured
 EYE = 0.75                             # m: the lowest camera (terrain.Rig); sigma is of the height, and a camera that low sees it as SIGMA * range / EYE along the ground
 STEP = 10                              # cm between two cells that make an edge: the lowest step the grid can tell, far above STEP_ALONE. What lies between only the drawn map can say
 HOLD = 0.03                            # m
@@ -97,7 +99,11 @@ def from_terrain(grid, pose=(0.0, 0.0, 0.0), walk=None, edges=True, res=CELL):
     if edges:
         for iy, ix in np.argwhere(~road & ~(seen & walked)):
             road[iy, ix] = walk is None or not walk(*place(at[ix], at[iy]))
-    there = seen & ~road & (bands & (LOW | BODY | OVERHANG) != 0)                      # the overhang too: HEAD
+    over = bands & OVERHANG != 0
+    if "clear" in grid:                                                                # the slot for how high it hangs, cm over the ground, the least it may be: nothing fills it yet
+        clear = np.asarray(grid["clear"])[lo:hi, lo:hi].astype(int)
+        over &= (clear == -32768) | (clear < round(100 * (HEAD + HEADROOM)))
+    there = seen & ~road & ((bands & (LOW | BODY) != 0) | over)
     kinds = np.where(road, 1, np.where(there, np.where(cls == PERSON, 3, 2), 0))
     out = []
     for iy in np.flatnonzero(kinds.any(axis=1)):

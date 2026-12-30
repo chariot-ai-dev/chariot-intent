@@ -128,7 +128,7 @@ def test_a_world_reading_no_member_reads_is_a_reading_for_the_cards():
 def test_the_chair_talks_to_the_mover_through_one_function():
     text = (ROOT / "world" / "motion.py").read_text()
     calls = set(re.findall(r"self\.m\.(\w+)\(", text))
-    assert calls <= {"interpret", "advance", "by_person", "room_away", "causes", "route", "band", "pose", "cell", "stands", "there", "look", "points"}, calls   # MOTION §2
+    assert calls <= {"interpret", "advance", "by_person", "room_away", "causes", "route", "band", "pose", "cell", "stands", "there", "look", "find", "points"}, calls   # MOTION §2
 
 
 def test_the_behaviour_side_reaches_the_motion_side_through_its_one_way_in():

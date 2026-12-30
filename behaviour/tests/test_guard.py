@@ -90,7 +90,7 @@ def nearest(net, poses, chair):
 
 # ── the review's cases ──
 def pavement_to_8_30(s):
-    s["net_data"].update(zones=[{"id": "sw_s", "kind": "sidewalk", "rect": [40, 0, 84, 8.3]}, {"id": "sw_n", "kind": "sidewalk", "rect": [40, 16, 84, 19]},
+    s["net_data"].update(zones=[{"id": "sw_s", "kind": "sidewalk", "highest_step": 0.02, "rect": [40, 0, 84, 8.3]}, {"id": "sw_n", "kind": "sidewalk", "highest_step": 0.02, "rect": [40, 16, 84, 19]},
                                 {"id": "xw", "kind": "crossing", "rect": [60, 8.3, 64, 16], "lanes": ["e_0", "w_0"]},
                                 {"id": "road", "kind": "lane", "rect": [40, 8.3, 84, 16], "lanes": ["e_0", "w_0"]}],
                          lanes=[{"id": "e_0", "from": [0, 10.4], "to": [120, 10.4], "width": 4.2, "speed": 13.9},
@@ -220,13 +220,13 @@ def street(r):
     a, road, b = r.uniform(1.0, 1.6) if r.random() < 0.33 else r.uniform(2.0, 9.0), r.uniform(4.0, 9.0), r.uniform(2.0, 6.0)
     y1, y2, y3 = a, a + road, a + road + b
     cx, w = r.uniform(12.0, 24.0), r.uniform(2.5, 5.0)
-    zones = [{"id": "sw_s", "kind": "sidewalk", "rect": [0.0, 0.0, 36.0, y1]}, {"id": "sw_n", "kind": "sidewalk", "rect": [0.0, y2, 36.0, y3]}]
+    zones = [{"id": "sw_s", "kind": "sidewalk", "highest_step": 0.02, "rect": [0.0, 0.0, 36.0, y1]}, {"id": "sw_n", "kind": "sidewalk", "highest_step": 0.02, "rect": [0.0, y2, 36.0, y3]}]
     links = [{"kind": "ramp", "a": "sw_s", "b": "xw"}, {"kind": "ramp", "a": "sw_n", "b": "xw"}, {"kind": "curb", "a": "sw_s", "b": "road"}, {"kind": "curb", "a": "sw_n", "b": "road"}]
     if r.random() < 0.3:
         d0 = r.choice([r.uniform(3.0, 7.0), r.uniform(29.0, 31.0)])
         d1 = d0 + r.uniform(2.0, 4.0)
         zones[0]["rect"] = [0.0, 0.0, d0, y1]
-        zones += [{"id": "cut", "kind": "lane", "rect": [d0, 0.0, d1, y1], "lanes": []}, {"id": "sw_e", "kind": "sidewalk", "rect": [d1, 0.0, 36.0, y1]}]
+        zones += [{"id": "cut", "kind": "lane", "rect": [d0, 0.0, d1, y1], "lanes": []}, {"id": "sw_e", "kind": "sidewalk", "highest_step": 0.02, "rect": [d1, 0.0, 36.0, y1]}]
         links += [{"kind": "join", "a": "sw_s", "b": "cut"}, {"kind": "join", "a": "cut", "b": "sw_e"}, {"kind": "curb", "a": "sw_e", "b": "road"}, {"kind": "ramp", "a": "sw_e", "b": "xw"}]
     zones += [{"id": "xw", "kind": "crossing", "rect": [cx, y1, cx + w, y2], "lanes": ["e_0", "w_0"]},
               {"id": "road", "kind": "lane", "rect": [0.0, y1, 36.0, y2], "lanes": ["e_0", "w_0"]}]

@@ -102,8 +102,8 @@ def test_it_stands_with_its_front_a_step_from_the_kerb_and_leaves_the_sidewalk_o
 def driveway(s):
     """The sidewalk is cut by a driveway at x 70 to 73, flat, linked on both sides as a zone one can roll onto."""
     net = s["net_data"]
-    net["zones"] = [{"id": "sw_s", "kind": "sidewalk", "rect": [40, 0, 70, 3]}, {"id": "drive", "kind": "lane", "rect": [70, 0, 73, 3], "lanes": []},
-                    {"id": "sw_e", "kind": "sidewalk", "rect": [73, 0, 84, 3]}] + [z for z in net["zones"] if z["id"] != "sw_s"]
+    net["zones"] = [{"id": "sw_s", "kind": "sidewalk", "highest_step": 0.02, "rect": [40, 0, 70, 3]}, {"id": "drive", "kind": "lane", "rect": [70, 0, 73, 3], "lanes": []},
+                    {"id": "sw_e", "kind": "sidewalk", "highest_step": 0.02, "rect": [73, 0, 84, 3]}] + [z for z in net["zones"] if z["id"] != "sw_s"]
     net["links"] += [{"kind": "join", "a": "sw_s", "b": "drive"}, {"kind": "join", "a": "drive", "b": "sw_e"}]
     s["actors"] = []
 
@@ -178,7 +178,7 @@ def test_a_crossing_found_late_stops_the_chair_and_it_does_not_go_on(tmp_path, a
             real, w.lanes, w.drawn = w.h.m.zone_kind, sc.net["lanes"], sc.net["zones"]
             w.h.m.zone_kind = lambda z: "sidewalk" if z == "xw" and not found else real(z)
         sc.net["lanes"] = w.lanes if found else []             # … nor does it know of the lanes there, nor that the road is drawn under it
-        sc.net["zones"] = w.drawn if found else [z for z in w.drawn if z["id"] != "road"]
+        sc.net["zones"] = w.drawn if found else [{**z, "highest_step": 0.0} for z in w.drawn if z["id"] != "road"]
         if not found and w.m.y + 0.55 >= 2.9:
             found.append((k, w.m.y, w.m.v))
     (tmp_path / "wd").mkdir()

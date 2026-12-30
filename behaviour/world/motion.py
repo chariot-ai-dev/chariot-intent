@@ -20,6 +20,7 @@ tick. A tick's record is the pose and readings the members saw, and the commands
 import math
 
 from . import assumed, ground, guard, host, local, margin, passing, roadview, standin, swept
+from .base import SURE
 from .reader import parse
 from .shapes import Shape, apart, body
 
@@ -103,6 +104,7 @@ class Mover(standin.StandIn):
         self.slowed = False                # `slow` stands this tick: a limit on the move that is allowed, never a move
         self.creeping = False              # … and `creep`, a lower one, which takes no way that comes nearer than it must
         self.k, self.around, self.sees = 0, [], []        # the tick; what is around the chair, the one list of it: [Shape]; what the sensors have of the ground, their part of it
+        self.fix, self.lost = SURE, False  # how well it knows its place; it did not at some time since the driving began: it stands, and a person takes over
         self.refused = None                # what the last check had against this tick's command (guard.Refusal)
         self.margins, self.folk = margin.Margins(), None     # the room beside it as words, the people as read this tick
         self.due, self.near_me = set(), {}  # the (side, kind) of a road or thing that was critical, until the chair has stood and the driving ended; {who was: sides}, until they have gone
@@ -128,8 +130,9 @@ class Mover(standin.StandIn):
         return min(super().beside(st), max(0.0, st["width"] / 2 - self.ground.passes()))
 
     def there(self, goal):
-        """It is in GOAL's cell, or within half a cell of where it can stand for it: with its room to other ground, that place may lie at the cell's border."""
-        return self.cell() == goal or goal in self.h.m.load()["cells"] and \
+        """It is in GOAL's cell, or within half a cell of where it can stand for it: with its room to other ground, that place may lie at the cell's border. A goal on
+        ground it may not enter is reached only in its cell, by a person."""
+        return self.cell() == goal or goal in self.h.m.load()["cells"] and not self.ground.stops(goal) and \
             math.dist((self.x, self.y), self.ground.inside(*self.h.xy(goal))) <= self.ground.cell / 2
 
     def places(self, route):
@@ -205,7 +208,8 @@ class Mover(standin.StandIn):
         """The words of tick K of how much room there is (world/margin.py), {atom: 1}: over the way it needs to stop, and, on its way to GOAL, over
         the way it is about to go, as far as it goes before a slower pace would take hold."""
         self.k, self.folk, grid = k, self._people(), self.terrain(k)
-        self.sees = margin.from_terrain(grid, (self.x, self.y, self.heading or 0.0), edges=False) if grid is not None else []
+        known = grid is not None and grid.get("epoch", self.fix.epoch) == self.fix.epoch        # gathered around another place than the one it has now: nothing
+        self.sees = margin.from_terrain(grid, (self.x, self.y, self.heading or 0.0), edges=False) if known else []
         self.sees += margin.from_kerbs(self.kerbs(k))
         self._meet(self.folk)
         dt = self.h.scene.dt
@@ -238,6 +242,17 @@ class Mover(standin.StandIn):
         for key in self.due | {(side, "person") for sides in self.near_me.values() for side in sides}:
             words[key] = "critical"
 
+    def find(self, k, on):
+        """How well it knows its place at tick K. ON: it drives itself, and a place once lost stays lost to the end of that. A state nobody knows is lost."""
+        self.fix = self.place_known(k)
+        if self.fix.state not in ("good", "weak") or not 0.0 <= self.fix.bound < math.inf:
+            self.fix = self.fix._replace(state="lost", bound=0.0)
+        self.lost = self.fix.state == "lost" or on and self.lost
+
+    def place_known(self, k):
+        """The cell mover knows it (world/base.py `fix`)."""
+        return SURE
+
     def terrain(self, k):
         """What the height grid has of the ground around the chair: the cell mover has no sensor."""
         return None
@@ -251,15 +266,21 @@ class Mover(standin.StandIn):
         return [body(b["x"], b["y"], b["heading"], b["length"], b["width"]) for b in self.h.scene.states[self.k]["bodies"].values() if b.get("static")]
 
     def _meet(self, people):
-        """What is around the chair now: the roads of the map, things, what the height grid sees, PEOPLE and vehicles, these with the way they go."""
+        """What is around the chair now: the roads of the map, things, what the height grid sees, PEOPLE and vehicles, these with the way they go. Each may
+        be nearer by what its own edge may be off and by what the chair's own place may be."""
         self.some = [passing.Passer(q.name, q.x, q.y, q.heading or 0.0, q.speed, *q.half) for q in people if q.seen]
         self.around = self.ground.bad + [Shape("object", s, margin.UNSURE, "thing") for s in self.things()] + self.sees + \
             [Shape("person", p.body(), margin.UNSURE, p.name, (p.speed * p.u[0], p.speed * p.u[1])) for p in self.some] + \
             [Shape("vehicle", body(x, y, h, long, WIDE), margin.UNSURE, n, (v * math.cos(h), v * math.sin(h))) for n, x, y, h, v, long in self.h.vehicles()]
-
+        if self.fix.bound:
+            self.around = [Shape(s.kind, s.points, s.off + self.fix.bound, s.name, s.v) for s in self.around]
+            for p in self.some:
+                p.half += self.fix.bound
     def _against(self, way, kinds=None, names=None, more=None):
         """What the last check has against this WAY. KINDS, NAMES: only these kinds, only these people, for the search with some of them away; as a command
         it is asked with none of the two. MORE: metres to a road that a plan keeps besides what the edge may be off; under 0: less."""
+        if self.lost:
+            return guard.Refusal("pose", "lost", 0.0)
         around = [s for s in self.around if (kinds is None or s.kind in kinds) and (names is None or s.kind != "person" or s.name in names or s.name == "grid")]
         coming = [p for p in self._comers() if names is None or p.name in names] if kinds is None else []
         return guard.refuses(way, self.ground.outline, around, coming, more)
@@ -537,6 +558,9 @@ class Planned(Mover):
     def terrain(self, k):
         return self.base.terrain(k)
 
+    def place_known(self, k):
+        return self.base.fix(k)
+
     def kerbs(self, k):
         return self.base.kerbs(k)
 
@@ -611,8 +635,9 @@ class Planned(Mover):
 
     def _room_beside(self, x, y, h, come, near, now):
         """(metres over the least it may have, the price of a metre of way) at a place of a plan; None where it cannot be."""
-        r = self.ground.room(x, y, h, most=1.0) - margin.UNSURE
-        if r < -margin.UNSURE:
+        off = margin.UNSURE + self.fix.bound
+        r = self.ground.room(x, y, h, most=1.0 + self.fix.bound) - off
+        if r < -off:
             return None
         spare, price = r - local.FLOOR["road"], local.PRICE[margin.band("road", r)]
         if come or near:
@@ -789,6 +814,7 @@ class Motion:
             self._end()                                    # a person has the chair: the leg is over
         else:
             self.m.stick = None
+        self.m.find(self.k, self.goal is not None)
         self.full = self.m.route(self.goal)
         route = self._leg(self.full)
         if self.m.heading is None and len(route) > 1:
@@ -806,7 +832,7 @@ class Motion:
 
     def _leg(self, route):
         """ROUTE as far as it is ground for walking and no step is too high: what the chair drives by itself. The rest is a person's."""
-        n = next((i for i, c in enumerate(route) if self.ground.why(self.h.kind_of(c)) or i and self.ground.stepped(route[i - 1], c)), len(route))
+        n = next((i for i, c in enumerate(route) if self.ground.stops(c) or i and self.ground.stepped(route[i - 1], c)), len(route))
         return route[:max(1, n)]
 
     def _over(self):
@@ -817,6 +843,8 @@ class Motion:
         """Why the self-driving ends here, or None. Said only of a chair that stands: one that finds the road late brakes first."""
         if self.goal is None or not self.m.stands() or self.m.there(self.goal):
             return None
+        if self.m.lost:
+            return "lost"
         if self._over():
             return "over_edge"
         if self.full[-1:] != [self.goal]:
@@ -826,12 +854,12 @@ class Motion:
             return "no_room" if tight else None
         nxt = self.full[len(self.route)]
         ij = tuple(int(v) for v in nxt[1:].split("_"))
-        if self.crossed == self.k - 1 and self.ground.why(self.h.kind_of(nxt)) == "crossing":
+        if self.crossed == self.k - 1 and self.ground.stops(nxt) == "crossing":
             return "crossing"                              # it stands for the traffic there: it says so, and a person decides; that the cars go starts nothing
         gap = self.ground.gap(self.m.x, self.m.y, self.m.heading or 0.0, ij)
         stuck = self.still >= STILL and not any(self.m.causes())
         if gap <= self.m.aim + END_GAP or stuck and gap <= END_NEAR:
-            return self.ground.why(self.h.kind_of(nxt)) or "road"          # a step, an edge like the road's
+            return self.ground.stops(nxt) or "road"          # a step, an edge like the road's
         return "no_room" if tight else None
 
     # ── the readings, over the roles ──
@@ -864,7 +892,7 @@ class Motion:
 
     def _start(self, end=None):
         """Whether a person's start would be taken here, and why not. END: why the self-driving ends in this very tick."""
-        why = "person" if self.person else "over_edge" if self._over() else "near" if self._too_near() else end
+        why = "person" if self.person else "lost" if self.m.lost else "over_edge" if self._over() else "near" if self._too_near() else end
         return "no_start(%s)" % why if why else "may_start"
 
     def _too_near(self):
@@ -1013,7 +1041,7 @@ class Motion:
 
     def _curb(self, d):
         to = self._step_to(d)
-        return to not in self.h.neighbours(self.m.cell()) or self.ground.why(self.h.kind_of(to)) is not None
+        return to not in self.h.neighbours(self.m.cell()) or self.ground.stops(to) is not None
 
     def refusal(self, d):
         """What a `go` asked in direction D would have met: for the record, never a command."""
@@ -1064,6 +1092,8 @@ class Motion:
         word, by, why = self._restrict(rule)
         if near and by is None and word not in ("idle", "arrived", "person"):
             word, rule = "wait", "wait_near"
+        if self.m.lost and word not in ("idle", "arrived", "person"):
+            word, by, why, rule = "hold", "last check", "pose lost", None
         pose = {"x": self.m.x, "y": self.m.y, "heading": self.m.heading, "v": self.m.v, **({"w": self.m.w} if self.m.w else {})}
         self.moved = self._drive(word, rule)
         if isinstance(self.m, Planned):
@@ -1127,7 +1157,7 @@ class Motion:
             return self.m.by_person([tuple(p) for p in drive["path"]], drive["v"])
         if word == "away":
             self.m.interpret("drive_away", self.r["fold"].get("drive_away_sector"))
-        elif word in ("brake", "wait", "arrived", "idle"):
+        elif word in ("brake", "wait", "arrived", "idle") or self.m.lost:
             self.m.interpret("brake_lon" if word != "wait" else "wait")
         elif word is not None:
             self.m.interpret(rule, to_line=self._to_line(rule))

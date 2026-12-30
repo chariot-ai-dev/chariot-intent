@@ -30,8 +30,9 @@ measures from the chair's outline, over the way it is about to go and not only w
 - **The planner prefers `ok`** and pays for less, so it uses it only where the way is narrow. Its line keeps 0.10 m more than `ok`.
 - **A chair that stands `critical`** takes no start, `no_start(near)`. A person drives it away; for somebody who came close it goes on by itself once they have gone.
 - **People who come along the way** have their own rule besides: no move sideways towards them, stop early and wait (`world/passing.py`).
-- **What reaches over the wheels** (a sign, a branch, a table) counts for the whole outline. For head and shoulders alone the height of the seated passenger is needed: `HEAD` in the
-  same file, **not known yet**.
+- **What hangs over the way** (a sign, a branch, a table) blocks below 1.60 m, or where nobody says how high it is; what is surely higher does not. That is `HEAD`, the seated person's head at
+  1.40 m, a value of each rider's (the owner's for an average adult; their table goes from 1.30 to 1.50), and `HEADROOM`, 0.20 m (the project's choice: the tallest of the table and one step of the grid).
+  It counts for the whole outline; for head and shoulders alone the seat's place would have to be measured.
 
 What that means for a straight pavement, with the workbench's chair, 0.64 m wide: its pace from 1.34 m on, slowly from 1.14 m, creeping from 0.94 m, below that a person drives. The
 scenes' chair is 0.70 m wide and needs 6 cm more.
@@ -46,21 +47,24 @@ The owner's limits, up and down alike; two named values beside the table in `wor
 | the rider, slowly and straight | 40 mm, `STEP_RIDER` | nothing reads it yet; to warn the rider above it is for later |
 | nobody, above 40 mm | | only by a ramp |
 
+**The map must claim that a pavement is flat enough.** Each zone for walking has a field `highest_step`, in metres: no step on it or on its joined borders is higher. There is no default. Without the
+claim, or with more than 0.02, the zone is unknown ground as if nobody had drawn it, and the chair does not drive there by itself. The nets in `scenes/nets` make the claim: they are drawn flat.
+
 **A step of unknown height is too high.** Three may tell of one, and the worst of them counts:
 
 - **The drawn map:** a link between two zones may say its `height` in metres. Without it a `join` and a `ramp` are level, a `curb` is unknown, and so is a border between two zones that no link names.
 - **A kerb that something sees,** `kerbs(k)` of the base: a line, with a height or without. Without one it blocks. The cameras need only see that there is a kerb; how high it is comes later from other sensors.
 - **The height grid,** from 0.10 m on.
 
-**Known gap: a step between 20 mm and 100 mm that no map draws and nothing reports as a kerb.** The grid cannot tell it, and where the map draws level pavement the chair takes the map's word and drives over it.
-`tests/test_last_check.py` states this for 25 and 60 mm. Where neither the map nor the grid knows the ground, the chair does not drive.
+**Known gap: a map whose claim is wrong.** A step between 20 mm and 100 mm on ground that the map claims to be flat, and that nothing reports as a kerb, is driven over: the grid cannot tell it.
+`tests/test_last_check.py` states this for 25 and 60 mm, and the random kind `wrong` counts it apart.
 
 ### Where the ground comes from
 
 The drawn map says what is pavement, and **it carries the low kerbs**. The semantic world's height grid adds what it sees (`margin.from_terrain`, no second map): steps, things, holes. They go into the one list of shapes, so the words, the planner and
 the last check all have them. Where neither the drawn map nor the grid can say that it is pavement, it is unknown, and unknown counts as road. So **without a drawn map the live chair does not start by itself**.
 
-**Nobody fills the grid or the kerbs yet.** The ways in are `terrain(k)` and `kerbs(k)` of the base. No scene, no bench and no adapter to a robot gives one; only the tests do, with grids that the semantic world's own
+**Open: nobody fills the grid, the kerbs or the pose's bound yet.** So outside the tests the chair knows of steps, kerbs and things only what the map draws, and no bench case shows the grid or a kerb report at work. The bench in SUMO is to feed both from its own world, and later the robot's adapter. The ways in are `terrain(k)`, `kerbs(k)` and `fix(k)` of the base. No scene, no bench and no adapter to a robot gives one; only the tests do, with grids that the semantic world's own
 `TerrainMemory` made of drawn ground. Until an adapter does, the chair knows the ground from the drawn map alone.
 
 Findings, for the semantic world and for perception:
@@ -70,7 +74,17 @@ Findings, for the semantic world and for perception:
 2. **The grid has no road class.** Level ground is `floor`, asphalt too. A class for the use of the ground (road, sidewalk, crossing, terrain) is to close this. Its place is
    there and unused: `use` in the grid, read by `from_terrain`.
 3. **The grid smears a step over two cells** now and then, and neither is a step by itself. The random cases drove over it; a step over two cells counts now.
-4. **A place the grid has not seen counts as the drawn map says.** A thing behind another one is not known.
+4. **What hangs from 1.20 to 2.20 m is one band,** with no height. So a branch at 1.75 m stops the chair as one at 1.30 m does. Proposed to the semantic world: split the band at 1.60 m, or publish how
+   high it hangs. The place for the latter is there and unused: `clear` in the grid, in cm.
+5. **A place the grid has not seen counts as the drawn map says.** A thing behind another one is not known.
+
+### How well the chair knows its place
+
+`fix(k)` of the base gives a state, a bound in metres and an epoch. Until a robot gives them it is `good`, 0 and 0.
+
+- **The bound** is taken off every distance, to the road, to things and to people, besides what the edge itself may be off. So a chair that knows its place worse and worse slows, creeps, and stops before the edge.
+- **`lost`**, or a state nobody knows: it stops at once, whatever it was doing, says `lost`, and a person takes over. That holds until then, also if the place is found again before; and no start is taken while it is lost.
+- **A new epoch:** what the height grid remembered around the old place counts for nothing. That ground is as if never seen: the drawn map's word stands there, and without one it is unknown, a road.
 
 ## The last check before every command
 
@@ -134,6 +148,7 @@ What a lower number costs, in seconds until it arrives (S1, S5: hands over; `app
 | `crossing`, `road`, `unknown` | it stands at the end of its way, before a crossing, another road or ground the map does not know |
 | `crossing`, also farther off | it stands because of traffic at the crossing on its way. A person decides; that the traffic goes starts nothing |
 | `near_road_left`, `near_road_right`, `near_object_left`, `near_object_right` | the word on that side is `critical`; also where a part of it is on a road already |
+| `lost` | it does not know its place, or did not since the driving began |
 | `no_room` | it is told to go, no word is `critical`, and yet no movement passes the check |
 
 It hands over only when it stands, and only a person starts it again. A start in the same tick is refused, `no_start` with the same word; a later one is
@@ -185,6 +200,9 @@ nearer than 0.30 m. With people the least distance is 0.56 m while the chair mov
 | all | 2,330 | **0** | 147 of 549 |
 | besides: a step of 5 to 120 mm that only the map draws | 392 of 400 | **0** | it knew no steps |
 | a kerb that is only seen, with a height or without | 385 of 400 | **0** | it knew no kerbs |
+| ground without the claim, a step on it that nothing shows | 119 of 120 | **0** | it knew no claim |
+| a pose known worse by 2 to 10 cm a metre, now and then lost | 119 of 120 | **0** | it knew no bound |
+| **wrong claim:** a step of 21 to 99 mm on ground claimed flat | 119 of 120 | besides **0** | drove over it in 108: the known gap |
 
 In 9 of the 2,330 somebody who had stood set off so near that they touched before even an immediate stop could have ended. The speed of who starts to walk is known one decision later, 0.5 s. They
 are counted apart and not as bad. The people never give way, and one who walks into the chair while it stands is not counted.

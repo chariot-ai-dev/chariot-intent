@@ -1,7 +1,8 @@
 """ground — where the chair may be while it drives itself (DESIGN §18): the whole outline on ground known to be for walking. Everything
 else is a road to it: a crossing, a car lane, a driveway, a cycle way, and every place the map does not know.
 
-A list of what is allowed, not of what is forbidden: a kind this file has never heard of is a stop. The boundary is the map's own, in metres
+A list of what is allowed, not of what is forbidden: a kind this file has never heard of is a stop, and so is a pavement of which the map does not say
+`highest_step`, how high the highest step on it is, its joined borders included: it is unknown, like ground that nobody drew. The boundary is the map's own, in metres
 (a zone's rectangle, a lane's strip, whichever way it runs), not its cells': a pavement that ends at 8.30 ends there. A map that draws something
 in another form is refused when it is loaded: what the chair cannot read it must not drive by. Movements are judged in world/guard.py."""
 import math
@@ -12,7 +13,7 @@ from .shapes import Shape, apart, body, box, holds, hull, strip
 WALK = ("sidewalk", "path", "plaza")
 WHY = {"crossing": "crossing", None: "unknown"}        # any other kind: road
 KEEP = margin.TABLE["road"][0] + margin.UNSURE         # m the line it drives and the place it stops at keep from all other ground: the word there is ok
-ZONE, LANE = {"id", "kind", "rect", "width", "lanes"}, {"id", "from", "to", "width", "speed"}           # all that a map may say of one
+ZONE, LANE = {"id", "kind", "rect", "width", "lanes", "highest_step"}, {"id", "from", "to", "width", "speed"}           # all that a map may say of one
 LINK = {"kind", "a", "b", "height"}
 THIN = 1e-3                            # m to each side of a step's line
 FAR = 1000.0                           # m of unknown ground around the map
@@ -31,7 +32,9 @@ class Ground:
         """Read the map again: it may have learned something."""
         d = self.h.m.load()
         known = {tuple(int(v) for v in c[1:].split("_")): z for c, (_, _, z) in d["cells"].items()}
+        flat = {z["id"] for z in self.h.scene.net.get("zones") or () if not margin.too_high(z.get("highest_step"))}       # the map must say so: silence is unknown
         kinds, lanes = {z: self.h.m.zone_kind(z) for z in d["zones"]}, list(self.h.scene.net.get("lanes") or ())
+        kinds = {z: kind if kind not in WALK or z in flat else None for z, kind in kinds.items()}
         if (known, kinds, lanes) == self.known:
             return
         self.known, self.kinds = (known, kinds, lanes), {ij: kinds.get(z) for ij, z in known.items()}
@@ -76,6 +79,10 @@ class Ground:
         if along:
             return x0, y0 - more * (y0 <= b0 + EPS), x1, y1 + more * (y1 >= b1 - EPS)
         return x0 - more * (x0 <= a0 + EPS), y0, x1 + more * (x1 >= a1 - EPS), y1
+
+    def stops(self, c):
+        """What stops the chair at the cell named C, or None: it may go there."""
+        return self.why(self.kinds.get(tuple(int(v) for v in c[1:].split("_"))))
 
     def stepped(self, a, b):
         """Between the cells A and B is a step that the chair does not take by itself."""
@@ -194,6 +201,8 @@ def readable(net):
             r = o.get("rect") if what == "zone" else list(o.get("from") or ()) + list(o.get("to") or ())
             if not r or len(r) != 4 or not all(map(number, r)) or (r[0] >= r[2] or r[1] >= r[3] if what == "zone" else r[:2] == r[2:]):
                 raise ValueError("the map: %s %s is no %s: %s" % (what, o.get("id"), "rectangle" if what == "zone" else "straight way", r))
+            if o.get("highest_step") is not None and not number(o["highest_step"], -EPS):
+                raise ValueError("the map: %s %s has a highest step of %r" % (what, o.get("id"), o["highest_step"]))
             if what == "lane" and not number(o.get("width"), 0.0) or "width" in o and not number(o["width"], 0.0):
                 raise ValueError("the map: %s %s has no width: %r" % (what, o.get("id"), o.get("width")))
 
