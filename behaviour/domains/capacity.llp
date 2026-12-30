@@ -20,5 +20,5 @@ type sector {s0 s1 s2 s3 s4 s5 s6 s7}.
 type zrole {here ahead}.
 type dir {n e s w}.
 type cause {person narrow}.
-type end {crossing road unknown over_edge no_room person stop}.   % why the self-driven leg ends, or does not start
+type end {crossing road unknown over_edge no_room near person stop}.   % why the self-driven leg ends, or does not start
 type dest {d0 d1 none}.

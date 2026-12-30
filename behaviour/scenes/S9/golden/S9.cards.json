@@ -3,7 +3,7 @@
  "cards": [
   {
    "actual": {
-    "tick": 100
+    "tick": 56
    },
    "card": "reached",
    "expect": {
@@ -15,6 +15,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "57b64b58cc01",
+ "image": "081ac2a83bd5",
  "scene": "S9"
 }

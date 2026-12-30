@@ -1,8 +1,8 @@
 """passing — someone comes along the chair's way, from ahead or from behind, or it catches up with them (DESIGN §18). Whatever line the chair drives and whatever the planner
 finds cheaper: while they come, no part of its outline gets nearer to where they can pass. If that leaves them less than ROOM, the chair stops in
 time, where it is, and stands until they are by. It does not make way sideways, and it does not back up: it cannot see behind itself. Who
-stops in front of it is not by: it still stands, and if they stay it says who is in its way (the bounded wait). Beside anyone who stands it keeps
-ROOM too: it makes no move that brings it nearer than that to their body.
+stops in front of it is not by: it still stands, and if they stay it says who is in its way (the bounded wait). How near it may go to people who
+stand is a word for the rules (world/margin.py).
 
 Where they can pass is taken as the strip they ride or walk in now, straight on. That is a guess, and the only one that asks nothing of the belief."""
 import math
@@ -15,6 +15,7 @@ SOON = 4.0                             # s until they are level with the chair: 
 WALKS = 0.3                            # m/s: slower, a person stands
 STAYS = 3.0                            # m: one who came and stopped this near may go on any moment
 ALONG = 0.7                            # cos of 45°: across the way they are a crossing walker, which nav's rules yield to
+TOUCH = 0.02                           # m: as good as contact
 SLACK = 0.02                           # m the outline may waver on a straight line
 
 
@@ -30,11 +31,10 @@ class Passer:
         lo, hi = min(side), max(side)
         return (lo if lo > 0.0 else -hi if hi < 0.0 else -min(hi, -lo)) - self.half
 
-    def near(self, outline):
-        """Metres from OUTLINE, a convex one in order, to their body; 0.0: they touch."""
+    def body(self, on=0.0):
+        """Its corners; ON: with so many metres more before it, where they will be."""
         (ux, uy), a, b = self.u, self.long, self.half
-        body = [(self.x + i * a * ux - j * b * uy, self.y + i * a * uy + j * b * ux) for i, j in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
-        return margin.apart(outline, body)
+        return [(self.x + (i * a + on * (i > 0)) * ux - j * b * uy, self.y + (i * a + on * (i > 0)) * uy + j * b * ux) for i, j in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
 
     def comes(self, outline, v):
         """They are not yet by, and will be level with OUTLINE, which moves at V (vx, vy), within SOON; or it is as near behind them as it needs to
@@ -71,8 +71,11 @@ def waits(people, outline):
     return next((p for p in people if p.gap(outline) < ROOM), None)
 
 
-def lets(people, standing, outlines):
-    """The outline may go through OUTLINES, the first the one it has now: it gets no nearer to where any of PEOPLE, who are coming, can pass, and
-    not within ROOM of the body of anyone STANDING; if it is, no nearer."""
-    return all(p.gap(o) >= min(p.had - SLACK, p.gap(outlines[0])) for p in people for o in outlines[1:]) and \
-        all(p.near(o) >= min(ROOM, p.near(outlines[0])) - 1e-3 for p in standing for o in outlines[1:])
+def lets(people, outlines):
+    """The outline may go through OUTLINES, the first the one it has now: it gets no nearer to where any of PEOPLE, who are coming, can pass."""
+    return all(p.gap(o) >= min(p.had - SLACK, p.gap(outlines[0])) for p in people for o in outlines[1:])
+
+
+def touches(shapes, outlines):
+    """Somewhere on OUTLINES, the first the one it has now, the chair comes to touch one of SHAPES, or nearer to one it touches already."""
+    return any(margin.apart(o, s) < min(TOUCH, margin.apart(outlines[0], s)) - 1e-6 for s in shapes for o in outlines[1:])

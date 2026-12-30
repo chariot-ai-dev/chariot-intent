@@ -19,7 +19,7 @@ One scene tick is one Live tick: the members read and command, then `tick` moves
 tick. A tick's record is the pose and readings the members saw, and the commands they gave on them."""
 import math
 
-from . import ground, host, local, passing, roadview, standin, swept
+from . import assumed, ground, host, local, margin, passing, roadview, standin, swept
 from .reader import parse
 
 AHEAD = 3                              # route cells: how far off a next zone is `ahead` (more than ρ at the chair's pace)
@@ -30,7 +30,8 @@ WALKER_CLOSE = 3.0                     # m ahead: a walker at high here is yield
 WALKER_GONE = 5.0                      # m ahead: a walker close stays close this far, unless it is low or behind (it is held)
 GROUP_NEAR = 4.0                       # m: the group's nearest member this close along the route: the wait (§14.1)
 WAIT = 8                               # ticks: the bounded wait at a blocked lane, then `detour` (§14.3)
-SLOW = 0.6                             # m/s: the `slow` command's pace, half the chair's (a placeholder)
+SLOW = 0.5                             # m/s: the `slow` command's pace, whatever asks for it, or half the chair's if that is less (a placeholder)
+CREEP = 0.2                            # m/s: the `creep` command's, or a sixth of the chair's (a placeholder)
 DEAD_MAN = 2                           # ticks with no command the mover goes on through, then holds (budget + 1, MOTION §2)
 OBJ_ROLES = ("lead", "follower", "leadleft", "followleft", "leadright", "followright", "a1", "a2", "a3", "vru1", "vru2",
              "vru3")
@@ -77,6 +78,8 @@ BICYCLE_COMFORT = 0.5                  # … and 1 m comfortable
 STILL_M = 0.1                          # m a tick: under this the chair has not moved (a slow chair's: a tenth of its top speed's tick, if less)
 LOST = 0.3                             # m of plan lost against the search with no one: the plan is doing something about someone
 BLOCKED_BY = 3                         # ticks told to go, not moving, for one track
+MOVE_IN = 0.07                         # m sideways a metre, from the line along an edge to the room to turn
+TURNS = 3                              # turns back, on the spot and with no way driven between them, before it says that it has no room
 REPATH = 10                            # ticks between asking the base for a global path, as well as on a new goal or a detour
 PATH_STEP = 0.25                       # m between a global path's points as the planner reads them (Nav2's come every 5 cm)
 PATH_LEAST = 0.5                       # m of global path inside the allowed cells: less, and the semantic route's cells are the line
@@ -94,11 +97,14 @@ class Mover(standin.StandIn):
         self.mode = "hold"                 # hold | go | keep | slow
         self.pace = 0.0                    # m/s: the speed a `keep` found
         self.slowed = False                # `slow` stands this tick: a limit on the move that is allowed, never a move
+        self.creeping = False              # … and `creep`, a lower one, which takes no way that comes nearer than it must
+        self.margins, self.beside_me, self.folk = margin.Margins(), [], None     # the room beside it as words, who makes one critical, the people as read this tick
         self.away = None
         self.age = 0                       # ticks since the last command
         self.ground = ground.Ground(h)
         self.aim = self._aim(0.0)
         self.w = 0.0                       # rad/s, as the base says
+        self.turned = 0
         self.tight = False                 # told to go, it finds no movement clear of the road, people or no people
         self.stick = None                  # a person's way: [(x, y)], from where they took the chair
 
@@ -127,12 +133,14 @@ class Mover(standin.StandIn):
             a, b, c = at[max(0, i - 1)], at[i], at[i + 1]
             if i == 0 or abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) < 1e-9:
                 need[i] = self.ground.passes()
+        for i in range(len(at) - 2, -1, -1):                   # to its end it moves in over some metres: turned in sharply its rear swings out
+            if need[i] == self.ground.turns():
+                break
+            need[i] = max(need[i], need[i + 1] - MOVE_IN * math.dist(at[i], at[i + 1]))
         return [self.ground.inside(*p, n) for p, n in zip(at, need)]
 
-    def points(self, route):
-        """The route's cell centres, moved where the chair needs it to turn with its whole outline on known ground: off the edge of what the
-        map knows, and around a corner whose inside is no ground for walking rather than across it."""
-        out = self.places(route[:2 + AHEAD])[:1 + AHEAD]
+    def _bent(self, out):
+        """The line through OUT, by a corner's outer side where straight on would cut it."""
         way = out[:1]
         for a, b in zip(out, out[1:]):
             if min(abs(b[0] - a[0]), abs(b[1] - a[1])) > 0.01 and not self.ground.straight(a, b):
@@ -140,14 +148,25 @@ class Mover(standin.StandIn):
             way.append(b)
         return way
 
+    def points(self, route):
+        """The route's cell centres, moved where the chair needs it to turn with its whole outline on known ground: off the edge of what the
+        map knows, and around a corner whose inside is no ground for walking rather than across it."""
+        way = self._bent(self.places(route[:2 + AHEAD])[:1 + AHEAD])
+        if len(way) > 1:                                       # from where it is on that line: a place moved out of its cell is passed before its cell is reached
+            s, _ = local.project(way, self.x, self.y)
+            ss = local._along(way)
+            if s > 1e-6:
+                way = [local._point(way, ss, s)[:2]] + [p for p, at in zip(way, ss) if at > s + 1e-6]
+        return way
+
     def interpret(self, command, arg=None, to_line=False):
         """COMMAND, a fired rule's name (a world.in verb or its `verb_...`): go and accel = on along the route; keep = on, no faster than
         now, so a chair that stands stays, as on the road (restrict.wanted: 0); yield with TO_LINE = the same, for the route ends before the line;
-        inch = on at the slow limit; slow = that limit on whatever else is told, and no word to go; wait, brake, stop_lat and yield = cancel and hold; detour(Z) = keep out of zone Z and replan;
+        inch = on at the slow limit; slow = that limit on whatever else is told, and no word to go, and creep the lower one; wait, brake, stop_lat and yield = cancel and hold; detour(Z) = keep out of zone Z and replan;
         drive_away(S) = one short move into sector S, then hold."""
         verb = command.split("_")[0]
-        if verb == "slow":
-            self.slowed = True
+        if verb in ("slow", "creep"):
+            self.slowed, self.creeping = True, self.creeping or verb == "creep"
             return
         self.age = 0
         if verb in ("go", "accel"):
@@ -168,7 +187,53 @@ class Mover(standin.StandIn):
 
     def _cap(self, slow):
         cap = {"slow": slow, "keep": min(self.pace, self.speed)}.get(self.mode, self.speed)
-        return min(cap, slow) if self.slowed else cap
+        return min(cap, CREEP, self.speed / 6) if self.creeping else min(cap, slow) if self.slowed else cap
+
+    # ── the room beside it ──
+    def look(self, route, driving):
+        """The words of how much room there is (world/margin.py), {atom: 1}: over the way it needs to stop, and, DRIVING itself, over the way it
+        is about to go, as far as it goes before a slower pace would take hold."""
+        self.folk = self._people()
+        people = [passing.Passer(q.name, q.x, q.y, q.heading or 0.0, q.speed, *q.half) for q in self.folk if q.seen]
+        near = {"road": self.ground.near, "object": [(s, margin.UNSURE) for s in self.things()],
+                "person": [(p.body(p.speed * self.h.scene.dt), margin.UNSURE) for p in people]}
+        stop = self._stop_way()
+        top = min(self.speed, self.v + assumed.BRAKE * self.h.scene.dt)
+        way = self._first(self._way(route), top * (2 * self.h.scene.dt + assumed.DELAY) + top * top / (2 * assumed.BRAKE)) if driving else []
+        a = margin.gaps(stop, self.ground.outline, near)
+        self.margins.read(margin.gaps(stop + way, self.ground.outline, near), a)
+        self.beside_me = [p.name for p in people if margin.band("person", min(margin.apart(self.ground.outline(*q), p.body(p.speed * self.h.scene.dt)) for q in stop) -
+                                                                margin.UNSURE - margin.HOLD) == "critical"] if "critical" in (self.margins.words[s, "person"] for s in margin.SIDES) else []
+        return self.margins.facts()
+
+    def things(self):
+        """The bodies that stand there and are nobody: [corners]."""
+        return [passing.Passer("", b["x"], b["y"], b["heading"], 0.0, b["width"] / 2, b["length"] / 2).body() for b in self.h.scene.states[0]["bodies"].values() if b.get("static")]
+
+    @staticmethod
+    def _first(poses, metres):
+        out = poses[:1]
+        for p, q in zip(poses, poses[1:]):
+            metres -= math.dist(p[:2], q[:2])
+            if metres < 0.0:
+                break
+            out.append(q)
+        return out
+
+    def _stop_way(self):
+        return [(self.x, self.y, self.heading or 0.0)]
+
+    def _way(self, route):
+        """The poses of its next steps, were it told to go: it takes them, and goes back."""
+        was, out = (self.x, self.y, self.heading, self.v), [(self.x, self.y, self.heading or 0.0)]
+        for _ in range(4):
+            if not self.move("go", route, None, self.speed):
+                break
+            x, y, h = out[-1]
+            n = max(1, math.ceil(math.dist((x, y), (self.x, self.y)) / 0.1))
+            out += [(x + (self.x - x) * i / n, y + (self.y - y) * i / n, self.heading) for i in range(n + 1)]
+        self.x, self.y, self.heading, self.v = was
+        return swept.between(out)
 
     def _closing(self, zone):
         """The cells a detour keeps out of: ZONE ahead along the route, whichever way the chair faces; the way it came leads out."""
@@ -222,13 +287,46 @@ class Mover(standin.StandIn):
     def room_away(self, sector):
         """The one short move into SECTOR may be made, the turn to it included."""
         h, step = sector * 2 * math.pi / standin.SECTORS, self.speed * self.h.scene.dt
-        return self.ground.lets(swept.between([(self.x, self.y, self.heading or 0.0), (self.x + step * math.cos(h), self.y + step * math.sin(h), h)]))
+        return self.ground.lets(swept.between([(self.x, self.y, self.heading or 0.0), (self.x + step * math.cos(h), self.y + step * math.sin(h), h)]), ground.FLOOR)
+
+    def _people(self):
+        """The people's tracks of the occupancy as the planner reads them (vehicles are the fold's, MOTION §7)."""
+        from semantic_world import mixed, occupancy
+        dt = self.h.scene.dt
+        occ = occupancy.render(self.h.m, horizon=local.HORIZON * dt)
+        out = []
+        for name, t in sorted(occ.tracks.items()):
+            if t.form == "vehicle":
+                continue
+            ox, oy = 0.0, 0.0
+            if t.pose:
+                c0 = self.h.m.place_at(t.pose[0], t.pose[1])
+                at = self.h.m.xy(c0) if c0 else None
+                if at:
+                    ox, oy = t.pose[0] - at[0], t.pose[1] - at[1]
+            soft = []
+            for k in range(1, local.HORIZON + 1):
+                row = []
+                for c, p in sorted(t.soft(k).items()):
+                    xy = self.h.m.xy(c)
+                    if p >= 0.01 and xy:
+                        row.append((xy[0] + ox, xy[1] + oy, p))
+                soft.append(row)
+            x, y = t.pose if t.pose else (None, None)
+            cyclist = t.cls == "bicycle"
+            r = mixed.CHAIR_BODY[1] / 2 + mixed.BODY["bicycle"][1] / 2 + BICYCLE_LIMIT if cyclist else \
+                mixed.MixedMap.RADIUS["chair"] + mixed.MixedMap.RADIUS["pedestrian"]
+            out.append(local.Person(name, x if x is not None else 0.0, y if y is not None else 0.0, t.heading, t.speed or 0.0, r,
+                                    BICYCLE_COMFORT if cyclist else PERSON_COMFORT, soft, seen=t.pose is not None and t.form != "birth"))
+            out[-1].half = (mixed.BODY["bicycle"][1] / 2, mixed.BODY["bicycle"][0] / 2) if cyclist else (mixed.MixedMap.RADIUS["pedestrian"],) * 2
+        return out
 
     def send(self, cmd, route, r, pace=None):
-        """The last word on every move, whatever rule, line or keep asked for it (world/ground.py `lets`): it is made, or the chair stands."""
+        """The last word on every move, whatever rule, line or keep asked for it (world/ground.py `lets`): it is made, or the chair stands. This one
+        takes no time to stop, so it keeps what a plan keeps."""
         was = self.x, self.y, self.heading
         moved = self.move(cmd, route, r, pace)
-        if moved and not self.ground.lets(swept.between([(was[0], was[1], was[2] or 0.0), (self.x, self.y, self.heading or 0.0)])):
+        if moved and not self.ground.lets(swept.between([(was[0], was[1], was[2] or 0.0), (self.x, self.y, self.heading or 0.0)]), ground.FLOOR):
             (self.x, self.y, self.heading), self.v = was, 0.0
             return False
         return moved
@@ -237,7 +335,7 @@ class Mover(standin.StandIn):
         """One tick of the motion under the last command, as far as `send` lets it. → it moved."""
         if self.away is not None:
             sector, self.away = self.away, None
-            return self.send("away", route, {"fold": {"drive_away_sector": sector}})
+            return self.send("away", route, {"fold": {"drive_away_sector": sector}}, self._cap(SLOW))
         if self.age > DEAD_MAN:
             self.mode = "hold"
         self.age += 1
@@ -257,7 +355,9 @@ class Planned(Mover):
         self.base = base
         self.plan, self.free = None, None
         self.giving, self.blocking = [], []
-        self.coming, self.beside_it = [], []   # who comes along its way this tick, and who stands near (world/passing.py)
+        self.coming, self.solid = [], []       # who comes along its way this tick (world/passing.py), and what it must not touch: [corners]
+        self.snug = None                       # m: the most room over the least there may be that it has had since it creeps
+        self.round, self.turned = 0.0, 0       # the last turn on the spot, rad, and how often one went back on the one before it, since it last drove on
         self.stayed = 0                        # ticks it has stood for one who came and stopped
         self.stopped_for = 0                   # ticks told to go and not moving, with a track to name
         self.floor = False
@@ -267,6 +367,7 @@ class Planned(Mover):
         self.still_m = min(STILL_M, self.speed * h.scene.dt / 10)
         self.accel = min(float(h.scene.header.get("accel", local.ACCEL)), host.BRAKE * h.scene.dt / self.speed)     # no plan brakes harder than the chair
         self.aim = self._aim(base.axle)
+        self.swing = math.hypot(self.ground.length / 2 + base.axle, self.ground.width / 2)       # m from what it turns about to its farthest corner
         base.bind(h.truth)
         h.truth = base.people
         self._sync()
@@ -301,7 +402,7 @@ class Planned(Mover):
         """The line the plan prefers: Nav2's global path where it stays inside the allowed cells, cut where it leaves them (it knows
         the mask, not where the leg ends or a detour); else the semantic route's cell centres. The path is asked for off the tick
         (a planner can take seconds, MOTION §7.6): the line is the last answer, and a tick never waits for one."""
-        cells = self.places(cut) if len(cut) > 1 else []
+        cells = self._bent(self.places(cut)) if len(cut) > 1 else []
         if cells:                                              # a cell back: a chair short of its cell's centre is not yet there
             (x0, y0), (x1, y1) = cells[:2]
             cells.insert(0, (2 * x0 - x1, 2 * y0 - y1))
@@ -346,67 +447,60 @@ class Planned(Mover):
             line.append((x1, y1))
         return line
 
-    def _people(self):
-        """The people's tracks of the occupancy as the planner reads them (vehicles are the fold's, MOTION §7)."""
-        from semantic_world import mixed, occupancy
-        dt = self.h.scene.dt
-        occ = occupancy.render(self.h.m, horizon=local.HORIZON * dt)
-        out = []
-        for name, t in sorted(occ.tracks.items()):
-            if t.form == "vehicle":
-                continue
-            ox, oy = 0.0, 0.0
-            if t.pose:
-                c0 = self.h.m.place_at(t.pose[0], t.pose[1])
-                at = self.h.m.xy(c0) if c0 else None
-                if at:
-                    ox, oy = t.pose[0] - at[0], t.pose[1] - at[1]
-            soft = []
-            for k in range(1, local.HORIZON + 1):
-                row = []
-                for c, p in sorted(t.soft(k).items()):
-                    xy = self.h.m.xy(c)
-                    if p >= 0.01 and xy:
-                        row.append((xy[0] + ox, xy[1] + oy, p))
-                soft.append(row)
-            x, y = t.pose if t.pose else (None, None)
-            cyclist = t.cls == "bicycle"
-            r = mixed.CHAIR_BODY[1] / 2 + mixed.BODY["bicycle"][1] / 2 + BICYCLE_LIMIT if cyclist else \
-                mixed.MixedMap.RADIUS["chair"] + mixed.MixedMap.RADIUS["pedestrian"]
-            out.append(local.Person(name, x if x is not None else 0.0, y if y is not None else 0.0, t.heading, t.speed or 0.0, r,
-                                    BICYCLE_COMFORT if cyclist else PERSON_COMFORT, soft, seen=t.pose is not None and t.form != "birth"))
-            out[-1].half = (mixed.BODY["bicycle"][1] / 2, mixed.BODY["bicycle"][0] / 2) if cyclist else (mixed.MixedMap.RADIUS["pedestrian"],) * 2
-        return out
+    def _stop_way(self):
+        return self.base.foresee("hold")[0][0]
+
+    def _way(self, route):
+        """As the base foresees it, along the plan it would choose at its own speed, or turning to it; none: it stands for who comes, or cannot go."""
+        self._meet(self.folk)
+        here = self.x, self.y, self.heading or 0.0
+        if len(route) < 2 or passing.waits(self.coming, self.ground.outline(*here)):
+            return []
+        self.base.limit(None)
+        self.snug = self.snug if "too_close" in self.margins.words.values() else None
+        cut, allowed = route, self._allowed(route)
+        line = self._line(route, cut, allowed)
+        if len(line) < 2:
+            return []
+        prefer = self._prefer(line)
+        plan = self._sure(line, allowed, self.speed, self.folk, prefer)
+        if plan is not None:
+            return self.base.foresee("follow", plan.path, max(plan.speeds), plan.first)[0][1]
+        best = self._search(line, allowed, self.speed, [], prefer)
+        turn = self._round(best) if best else None
+        return self.base.foresee("turn", turn)[0][1] if turn is not None else []
 
     def room_away(self, sector):
         return self._clear("away", sector, self.speed * self.h.scene.dt)
 
-    def _lets(self, what, *args, names=None):
-        """The base may be told this now: under it for a tick, with the command before it until the delay is over, and a stop after. NAMES: the
-        people to heed, for the search with some of them away; None: all, as for every command."""
+    def _lets(self, what, *args, names=None, keep=0.0):
+        """The base may be told this now: under it for a tick, with the command before it until the delay is over, and a stop after. Bodies only: from
+        this speed, braking and turning as stated, the outline crosses no road's edge, touches nothing and comes no nearer to who comes
+        along. NAMES: the people to heed, for the search with some of them away; None: all, as for every command. KEEP: a plan's, more than that."""
         poses = self.base.foresee(what, *args)[0][0]
-        come, stand = self._heeded(names)
-        return self.ground.lets(poses) and (not come and not stand or not passing.waits(come, self.ground.outline(*poses[0])) and
-                                            passing.lets(come, stand, [self.ground.outline(*p) for p in poses]))
-
-    def _heeded(self, names):
-        return [[p for p in some if names is None or p.name in names] for some in (self.coming, self.beside_it)]
+        come = [p for p in self.coming if names is None or p.name in names]
+        solid = [s for n, s in self.solid if names is None or n is None or n in names]
+        out = [self.ground.outline(*p) for p in poses] if come or solid else []
+        return self.ground.lets(poses, keep) and not (come and passing.waits(come, out[0])) and passing.lets(come, out) and not passing.touches(solid, out)
 
     def _meet(self, people):
-        """Those of PEOPLE who come along the chair's way or along the way it faces, and those who stand near."""
+        """Those of PEOPLE who come along the chair's way or along the way it faces, and the bodies near it."""
         h = self.heading or 0.0
         face = math.cos(h), math.sin(h)
         some = [passing.Passer(q.name, q.x, q.y, q.heading or 0.0, q.speed, *q.half) for q in people if q.seen]
         self.coming = passing.coming(some, self.ground.outline(self.x, self.y, h), (self.v * face[0], self.v * face[1]), (self.way, face), self.coming)
-        self.beside_it = [p for p in some if p.speed < passing.WALKS and p not in self.coming and math.dist((p.x, p.y), (self.x, self.y)) < 6.0]
+        self.stand = [p for p in some if p.speed < passing.WALKS and p not in self.coming and math.dist((p.x, p.y), (self.x, self.y)) < 6.0]
+        self.solid = [(p.name, p.body()) for p in self.stand] + [(None, s) for s in self.things() if math.dist(s[0], (self.x, self.y)) < 12.0]
 
     def _clear(self, what, *args):
-        """… and it is worth beginning: to its own end, and should the chair brake with half of what is stated, it stays off the road too."""
+        """… and it is worth beginning: it stays where the word is not critical, to its own end; and should the chair brake with half of what is
+        stated, it stays off the road all the same."""
         stated, weak = self.base.foresee(what, *args)
-        return self.ground.lets(stated[0]) and all(self.ground.lets(p, ground.KEEP if what == "turn" else ground.WEAK) for p in stated[1:] + weak)
+        return self.ground.lets(stated[0], ground.FLOOR) and all(self.ground.lets(p, ground.FLOOR if what == "turn" else ground.FLOOR - ground.TRACK) for p in stated[1:]) \
+            and all(self.ground.lets(p) for p in weak)
 
     def _way_clear(self, plan, names=None):
-        return self._lets("follow", plan.path, plan.speeds[0], plan.first, names=names) and self._clear("follow", plan.path, max(plan.speeds), plan.first)
+        return self._lets("follow", plan.path, plan.speeds[0], plan.first, names=names, keep=ground.FLOOR) and self._clear("follow", plan.path, max(plan.speeds), plan.first)
 
     def send(self, what, *args):
         """The last word on every command, whatever rule, plan or keep it comes from: the base is told it, or to hold."""
@@ -430,21 +524,37 @@ class Planned(Mover):
         if to is None or self.heading is None or not self.stands():
             return None
         by = swept.wrap(math.atan2(to[1] - self.y, to[0] - self.x) - self.heading)
-        return next((b for b in (by, by - math.copysign(2 * math.pi, by)) if abs(by) > 0.05 and self._clear("turn", b)), None)
+        return next((b for b in (by, by - math.copysign(2 * math.pi, by)) if abs(by) > 0.05 and self._clear("turn", b) and self._keeps(b)), None)
+
+    def _keeps(self, by):
+        """Creeping, it takes no turn that comes nearer to the road: by a swing of its corner of a few centimetres at the most."""
+        return self.snug is None or self.ground.lets(self.base.foresee("turn", by)[0][1], margin.floor("road") + self.snug - ground.TRACK)
 
     def _search(self, line, allowed, cap, people, prefer, offsets=local.OFFSETS):
         """The search begins where the chair is, and as fast as it is, when the command takes effect."""
-        need, (x, y, v) = ground.KEEP + 0.002, self.base.coming()
-        come, stand = self._heeded({q.name for q in people})
+        (x, y, v), names = self.base.coming(), {q.name for q in people}
+        come = [p for p in self.coming if p.name in names]
+        near = [("person" if n else "object", s) for n, s in self.solid if n is None or n in names]
         now = self.ground.outline(self.x, self.y, self.heading or 0.0)
         return local.search(x, y, v, line, allowed, cap, self.speed, self.h.scene.dt, people, prefer, self.accel,
-                            lambda x, y, h: self._room_beside(x, y, h, come, stand, now), need, offsets)
+                            lambda x, y, h: self._room_beside(x, y, h, come, near, now), self.snug, offsets)
 
-    def _room_beside(self, x, y, h, come, stand, now):
-        """Metres to other ground at a place of a plan, and none where it would be nearer than it may to someone who comes or stands."""
-        if (come or stand) and not passing.lets(come, stand, [now, self.ground.outline(x, y, h)]):
-            return -1.0
-        return self.ground.room(x, y, h, front=self.aim - ground.KEEP)
+    def _room_beside(self, x, y, h, come, near, now):
+        """(metres over the least it may have, the price of a metre of way) at a place of a plan; None where it cannot be."""
+        r = self.ground.room(x, y, h, most=1.0)
+        if r < 0.0:
+            return None
+        spare, price = r - margin.floor("road"), margin.price("road", r)
+        if come or near:
+            at = self.ground.outline(x, y, h)
+            if come and not passing.lets(come, [now, at]):
+                return None
+            for kind, shape in near:
+                d = margin.apart(at, shape)
+                if d <= 0.0:
+                    return None
+                spare, price = min(spare, d - margin.floor(kind)), max(price, margin.price(kind, d))
+        return spare, price
 
     def _attribute(self, plan, free, line, allowed, cap, people, prefer):
         """The track whose removal alone gives back what the plan lost against the search with no one, or None."""
@@ -480,11 +590,14 @@ class Planned(Mover):
         self.free = None
         self.giving, self.blocking = [], []
         self.plan = None
-        people = self._people()
+        people, self.folk = self.folk if self.folk is not None else self._people(), None
         self._meet(people)
+        spare = self._room_beside(self.x, self.y, self.heading or 0.0, [], [("person" if n else "object", s) for n, s in self.solid], None) if self.creeping else None
+        self.snug = max(spare[0], self.snug if self.snug is not None else spare[0]) if spare else None
+        self.base.limit(self._cap(min(SLOW, self.speed / 2)) / self.swing if self.slowed else None)
         if self.away is not None:
             sector, self.away = self.away, None
-            self.send("away", sector, self.speed * self.h.scene.dt)
+            self.send("away", sector, self._cap(min(SLOW, self.speed / 2)) * self.h.scene.dt)
             return self._settled(before, False)
         if self.age > DEAD_MAN:
             self.mode = "hold"
@@ -525,6 +638,12 @@ class Planned(Mover):
         if free is None:                                       # no way on is clear: perhaps after a turn
             best = self._search(line, allowed, cap, [], prefer)
             turn = self._round(best) if best else None
+            if turn is not None:
+                self.turned += self.round * turn < 0.0
+                self.round = turn
+                turn = turn if self.turned < TURNS else None       # to and fro, and no way on: there is no room, and it says so
+        elif plan is not None and plan.first >= self.still_m:
+            self.round, self.turned = 0.0, 0
         self.plan, self.free = plan, free
         self.tight = turn is None and (free is None or free.distance < self.still_m)
         who = self._attribute(plan, free, line, allowed, cap, people, prefer) if free is not None else None
@@ -596,10 +715,12 @@ class Motion:
         self.full = self.m.route(self.goal)
         route = self._leg(self.full)
         if self.m.heading is None and len(route) > 1:
-            self.m.heading = self.m._toward(route[1])
+            x, y = self.m.points(route)[-1] if len(route) == 2 else self.m.points(route)[1]
+            self.m.heading = math.atan2(y - self.m.y, x - self.m.x)
         chair = {"x": self.m.x, "y": self.m.y, "heading": self.m.heading or 0.0, "v": self.m.v}
         self.r = self.h.step(self.k, chair, route, self.m.band(route))
         self.route, self.pose = route, self.m.pose()
+        self.words = {} if self.person else self.m.look(route, self.goal is not None and not self.m.there(self.goal))
         self.facts = self._bind(route)
 
     def _end(self):
@@ -666,8 +787,12 @@ class Motion:
 
     def _start(self, end=None):
         """Whether a person's start would be taken here, and why not. END: why the self-driving ends in this very tick."""
-        why = "person" if self.person else "over_edge" if self._over() else end
+        why = "person" if self.person else "over_edge" if self._over() else "near" if self._too_near() else end
         return "no_start(%s)" % why if why else "may_start"
+
+    def _too_near(self):
+        """To a road or a thing: the driving ends, and no start is taken. Someone that near is waited for."""
+        return any("margin(%s,%s,critical)" % (s, k) in self.words for s in margin.SIDES for k in ("road", "object"))
 
     def _none_about(self, roles):
         """A role nobody fills says so and nothing else, as on the road (road_facts): no class and no safety fact of nobody."""
@@ -732,8 +857,9 @@ class Motion:
             out["path_open"] = 1
         for d in standin.DIRS:
             out[("curb_dir(%s)" if self._curb(d) else "open_dir(%s)") % d] = 1
-        end = self._leg_end()
+        end = None if self._too_near() else self._leg_end()     # one reason a tick
         out[self._start(end)] = 1
+        out.update(self.words)
         if end:
             out["leg_end(%s)" % end] = 1
         if here:                                          # the mover's readings, keyed (MOTION §2)
@@ -753,8 +879,9 @@ class Motion:
         if blocking:
             out.pop("blocked(here)", None)
             out["group_in(here)"] = 1
-        out["way_held" if giving or blocking or self.held or group or "blocked(here)" in out else "way_free"] = 1
-        self._wait(out, bool(self.held or group or blocking), {t: r for t, r in roles.items() if t in self.held})
+        beside = set(self.m.beside_me) if self.goal is not None else set()
+        out["way_held" if giving or blocking or self.held or beside or group or "blocked(here)" in out else "way_free"] = 1
+        self._wait(out, bool(self.held or beside or group or blocking), {t: r for t, r in roles.items() if t in self.held | beside})
         out["now"] = 1
         return out
 
@@ -828,20 +955,21 @@ class Motion:
         `hand_over(why)`, `detour(role)` and at most one that moves the chair. Who drives is settled first and once: an end wins over
         a start wherever it stands in the sequence, and a place never starts the chair. Moves by them and leaves the tick's verdict: → {command, by, rule, moved}; `by` is "restrictor" when it
         overruled, else None; `rule` is None when the mover was told nothing. Call `read` for the next tick."""
-        rule, self.m.slowed = None, False
+        rule, self.m.slowed, self.m.creeping = None, False, False
         if any(c in (("reach", "none"), ("hand_over", c[1])) for c in commands):
             self._end()
         for name, arg in commands:
             if name == "start":
                 if self.ended < self.k and (self.goal is not None or self._start() == "may_start"):
                     self.goal, self.begun = self.dests[arg], self.k
+                    self.m.turned = 0
             elif name == "reach":
                 if arg != "none" and self.goal is not None:
                     self.goal = self.dests[arg]
             elif name == "hand_over":
                 pass
-            elif name == "slow":
-                self.m.interpret("slow")
+            elif name in ("slow", "creep"):
+                self.m.interpret(name)
             elif name == "detour":
                 z = self.zones.get(arg)
                 if z:
@@ -869,7 +997,8 @@ class Motion:
         self.still = self.still + 1 if self.m.mode != "hold" and not self.moved else 0
         told = word is not None and word not in ("arrived", "idle", "person")
         if self.m.slowed and by is None and (word == "go" or word is None and self.moved):
-            word, rule, told = "slow", "slow", True
+            word = rule = "creep" if self.m.creeping else "slow"
+            told = True
         return {"command": word, "by": by, "rule": why if by else (rule if told else None), "moved": bool(self.moved)}
 
     def _restrict(self, rule):

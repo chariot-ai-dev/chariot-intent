@@ -9,19 +9,20 @@ from collections import namedtuple
 
 WEAK = 0.5                             # of the braking stated, forward and turning, the chair may have
 MOST = 60.0                            # s: no movement takes longer
+BEHIND = 2.6                           # rad off its way: that far round both ways are as good
 STOP = {"speed": 0.0, "path": None}
 
 State = namedtuple("State", "x y turned v w")          # of the axle's middle; TURNED: its heading, not brought into ±π
 
 
-def follow(path, v, back=False):
-    """What a drive is told: along PATH [(x, y)] for the outline's centre at V m/s; BACK: in reverse."""
-    return {"speed": v, "path": [tuple(p) for p in path], "back": back} if v > 0.0 and len(path) > 1 else STOP
+def follow(path, v, back=False, rate=math.inf):
+    """What a drive is told: along PATH [(x, y)] for the outline's centre at V m/s; BACK: in reverse; RATE: rad/s, no faster round."""
+    return {"speed": v, "path": [tuple(p) for p in path], "back": back, "rate": rate} if v > 0.0 and len(path) > 1 else STOP
 
 
-def turn(to):
+def turn(to, rate=math.inf):
     """… or on the spot until `turned` is TO; which says which way round."""
-    return {"speed": 0.0, "path": None, "turn": to}
+    return {"speed": 0.0, "path": None, "turn": to, "rate": rate}
 
 
 class Drive:
@@ -42,17 +43,20 @@ class Drive:
 
     def step(self, s, told, share=1.0):
         """One step under what it is TOLD."""
+        rate = min(self.rate, told.get("rate", math.inf))
         decel, turned_by, w_goal, speed, back = self.decel * share, self.turn * share, 0.0, told["speed"], told.get("back", False)
         if told.get("turn") is not None:
             speed, off = 0.0, told["turn"] - s.turned
-            w_goal = max(-self.rate, min(self.rate, self.gain * off)) if abs(off) > 0.01 else 0.0
+            w_goal = max(-rate, min(rate, self.gain * off)) if abs(off) > 0.01 else 0.0
         elif told["path"] and speed > 0.0:
             c = self.centre(s)
             at, left = ahead(told["path"], c[0], c[1], self.look)
             speed = min(speed, math.sqrt(2 * decel * left))
             if left > 1e-3:
                 off = wrap(math.atan2(at[1] - c[1], at[0] - c[0]) + (math.pi if back else 0.0) - s.turned)
-                w_goal = max(-self.rate, min(self.rate, self.gain * off))
+                if abs(off) > BEHIND and s.w * off < 0.0:              # its way lies behind it: round the way it turns already, or it never gets there
+                    off += math.copysign(2 * math.pi, s.w)
+                w_goal = max(-rate, min(rate, self.gain * off))
                 if abs(off) > self.first:
                     speed = 0.0
         goal = -speed if back else speed

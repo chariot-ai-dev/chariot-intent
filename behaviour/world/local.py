@@ -26,6 +26,7 @@ HALF_WIDTH = 0.35                      # m: the footprint across the path …
 FRONT = 0.45                           # … and ahead of its centre
 RISK_STEP = 4                          # distance bins a risk is sampled at
 W_RISK, W_TIME, W_ACCEL, W_OFFSET, W_SWITCH = 4.0, 0.15, 0.05, 0.3, 0.1
+W_NEAR = 1.0                           # a metre of way at the price 1 (world/margin.py price)
 
 
 class Person:
@@ -88,11 +89,12 @@ def _point(line, ss, q):
     return b[0], b[1], (b[0] - a[0]) / L, (b[1] - a[1]) / L
 
 
-def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=ACCEL, room=None, need=0.0, offsets=OFFSETS):
+def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=ACCEL, room=None, snug=None, offsets=OFFSETS):
     """The best plan from (x, y) at V along LINE, or None when no plan is feasible. ALLOWED(x, y): the cell there may be used; CAP,
     SPEED: m/s, the command's cap and the chair's; PEOPLE: [Person]; PREFER: the preferred lateral. ACCEL: of
-    the chair's speed, a tick; a base's braking is the plant's (MOTION §7.6). ROOM(x, y, heading): metres from the whole outline to
-    other ground, negative on it (world/ground.py); it keeps NEED, or where it has less, moves off. OFFSETS: the laterals tried."""
+    the chair's speed, a tick; a base's braking is the plant's (MOTION §7.6). ROOM(x, y, heading): None, the whole outline cannot be there, or
+    (metres it has over the least it may have, what a metre of way costs there); where it has less, it moves off. SNUG: metres of
+    that it has had; it takes no way that leaves less, and less than another as long. OFFSETS: the laterals tried."""
     if len(line) < 2:
         return None
     top = min(cap, speed)
@@ -109,9 +111,9 @@ def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=
     nb = min(nb, 2 * HORIZON * (len(levels) - 1) + stop_bins[-1] + 1)      # the horizon's reach and a stop past it: no plan is cut by this
     base = [_point(line, ss, s0 + b * ds) for b in range(nb)]
     first_v = min(range(len(levels)), key=lambda i: abs(levels[i] - v))
-    best = None
+    best, ways = None, []
     for off in offsets:
-        rows, limit, last = [], nb - 1, None
+        rows, limit, last, least, paid = [], nb - 1, None, math.inf, [0.0]
         for b, (bx, by, tx, ty) in enumerate(base):
             done = b * ds >= BLEND
             lat = off if done else d0 + (off - d0) * (b * ds / BLEND)
@@ -123,9 +125,16 @@ def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=
                 fit = fit and allowed(px + tx * FRONT, py + ty * FRONT)
                 if fit and room:                                       # the first place is after a turn to the path: whether it can turn, the base's own prediction says
                     r = room(px, py, math.atan2(py - rows[b - 1][1], px - rows[b - 1][0]))
-                    fit, last = r >= 0.0 and (r >= need or last is None or r >= last - 1e-6), r
+                    fit = r is not None and (r[0] >= 0.0 or last is None or r[0] >= last - 1e-6)
+                    if fit:
+                        last, least = r[0], min(least, r[0])
+                        paid.append(paid[-1] + W_NEAR * r[1] * ds)
                 if not fit or any(q.seen and q.standing() and math.hypot(q.x - px, q.y - py) < q.radius for q in people):
                     limit = b - 1
+        ways.append((off, rows, limit, least, paid))
+    for off, rows, limit, least, paid in ways:
+        if snug is not None and any(o[2] >= limit and least < min(o[3], snug) - 0.01 for o in ways):
+            continue
         risk = _risk(rows, people, limit)
         moving = [(tau, q.at(tau, dt), q.radius) for q in people if q.seen and not q.standing() for tau in range(1, RHO + 1)]
         cur = {(0, first_v): (0.0, None)}
@@ -151,7 +160,7 @@ def search(x, y, v, line, allowed, cap, speed, dt, people=(), prefer=0.0, accel=
         for (b, vi), (cost, _) in sorted(cur.items()):
             if b + stop_bins[vi] > limit:
                 continue
-            tot = cost + W_OFFSET * (off - prefer) ** 2 + W_SWITCH * abs(off - d0)
+            tot = cost + W_OFFSET * (off - prefer) ** 2 + W_SWITCH * abs(off - d0) + (paid[b] if room else 0.0)
             if best is None or tot < best[0] - 1e-9:
                 seq, k = [], (b, vi)
                 for lay in reversed(layers):

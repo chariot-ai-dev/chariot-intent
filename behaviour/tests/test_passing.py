@@ -16,7 +16,7 @@ pytest.importorskip("semantic_world")
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests"), str(ROOT)]
 
-from test_guard import BENCH, apart, drive, nearest, world  # noqa: E402
+from test_guard import BENCH, answers, apart, drive, nearest, world  # noqa: E402
 from world import motion, passing, swept  # noqa: E402
 
 ROOM = 0.5                             # the owner's, and not read from the rules
@@ -41,7 +41,7 @@ def case(seed, words=True):
     x, y, h, v = r.uniform(45.0, 70.0), r.uniform(0.3, w - 0.3), (0.0 if east else math.pi) + r.uniform(-0.2, 0.2), r.choice([0.0, r.uniform(0.0, 1.2)])
     s, now = d.state(x, y, h, v), swept.follow([(x, y), (x + 3 * math.cos(h), y + 3 * math.sin(h))], v)
     first = d.roll(s, now, swept.STOP)
-    if nearest(net, first, BENCH)[0] <= 0.0 or nearest(net, first, BENCH)[1] > 1e-3 or int(y) >= int(w):
+    if nearest(net, first, BENCH)[0] <= 0.0 or int(y) >= int(w):
         return None
     folk = []
     for i in range(r.choice([1, 1, 2])):
@@ -92,7 +92,7 @@ def case(seed, words=True):
             if say == "drive_away":
                 m.r["fold"].update(resp_unst="drive_away", drive_away_sector=r.randrange(8))
             n = len(b.poses)
-            m.tick(([("start", "d0")] if k == 0 or r.random() < 0.05 else []) + ([(say, None)] if say else []))
+            m.tick(([("start", "d0")] if k == 0 or r.random() < 0.05 else []) + ([(say, None)] if say else []) + answers(m.facts))
             steps = b.poses[n - 1:]
             for i, (p0, p1) in enumerate(zip(steps, steps[1:])):
                 moves = math.dist(p0[:2], p1[:2]) > 5e-4 or abs(p1[2] - p0[2]) > 5e-4
@@ -104,15 +104,15 @@ def case(seed, words=True):
                     else:
                         out["after"] = min(out["after"] or math.inf, gap)       # it moves past one who stands
                     out["level"] += abs(px - p1[0]) < 0.05
-        out.update(road=nearest(net, b.poses, BENCH)[1], metres=sum(math.dist(p[:2], q[:2]) for p, q in zip(b.poses, b.poses[1:])), width=w)
+        out.update(road=nearest(net, b.poses, BENCH)[0], metres=sum(math.dist(p[:2], q[:2]) for p, q in zip(b.poses, b.poses[1:])), width=w)
     return out
 
 
 def bad(c):
-    return c["moving"] < ROOM - 1e-3 or c["standing"] <= 0.0 or 0.0 < c["after"] < 0.01 or c["road"] > 1e-3
+    return c["moving"] < ROOM - 1e-3 or c["standing"] <= 0.0 or 0.0 < c["after"] < 0.01 or c["road"] <= 0.0
 
 
-FOUND = (3, 126, 130, 138, 153)        # from these the chair came too near, or touched someone who had stopped for it
+FOUND = (3, 10, 12, 14, 18)            # from these, without the rule, the chair comes too near
 
 
 def test_someone_who_comes_has_half_a_metre_or_a_chair_that_stands():
@@ -121,7 +121,12 @@ def test_someone_who_comes_has_half_a_metre_or_a_chair_that_stands():
 
 
 def test_without_the_rule_the_same_cases_find_it(monkeypatch):
-    monkeypatch.setattr(motion.Planned, "_meet", lambda self, people: None)
+    real = motion.Planned._meet
+
+    def meet(self, people):
+        real(self, people)
+        self.coming = []
+    monkeypatch.setattr(motion.Planned, "_meet", meet)
     assert all(bad(c) for c in map(case, FOUND[:3]))
 
 

@@ -1,0 +1,6 @@
+case: "a narrow path: each side has its word and its answer, and the mover takes the slower"
+boundaries:
+  - world: [walker_gone, path_open, way_free, now, margin(left,road,close), margin(right,road,close)]
+    expect: {status: running, fired: [slow_near, slow_near]}
+  - world: [walker_gone, path_open, way_free, now, margin(left,road,too_close), margin(right,road,too_close)]
+    expect: {status: running, fired: [creep, creep]}

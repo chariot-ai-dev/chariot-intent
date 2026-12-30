@@ -12,6 +12,7 @@ first speed, a cut path and a cancel hold, the collision monitor's stop is `floo
     hold()                  stop now
     away(sector, length)    one short move into SECTOR, then hold
     turn(by)                on the spot by BY rad, left if positive, then hold
+    limit(rate)             no turn faster than RATE rad/s from now on, None: its own; the pace of a corner that swings out is the chair's pace too
     foresee(what, *args)    → (stated, weak), each [[(x, y, heading)]]: every pose of the outline's centre if it is told that now, until it stands again: once
                             with a stop one tick later and once to the command's own end; STATED with the braking the chair is said to
                             have, WEAK with less (empty: no such doubt). It moves nothing.
@@ -100,6 +101,9 @@ class FakeBase:
     def turn(self, by):
         self.heading += max(-TURN, min(TURN, by))
         self.v = 0.0
+
+    def limit(self, rate):
+        """It turns in no time."""
 
     def foresee(self, what, *args):
         h = self.heading or 0.0
@@ -195,8 +199,11 @@ class DriveBase(FakeBase):
         super().__init__(x, y, dt)
         self.drive, self.share, self.axle = drive, share, drive.axle
         self.s, self.now, self.told = drive.state(x, y, heading), swept.STOP, swept.STOP
-        self.poses = [(x, y, heading)]
+        self.poses, self.rate = [(x, y, heading)], math.inf
         self._read()
+
+    def limit(self, rate):
+        self.rate = rate or math.inf
 
     def _read(self):
         (self.x, self.y), self.heading, self.v, self.w = self.drive.centre(self.s), swept.wrap(self.s.turned), abs(self.s.v), self.s.w
@@ -206,13 +213,13 @@ class DriveBase(FakeBase):
 
     def _as(self, what, *args):
         if what == "follow":
-            return swept.follow(args[0], args[1])
+            return swept.follow(args[0], args[1], rate=self.rate)
         if what == "turn":
-            return swept.turn(self.s.turned + args[0])
+            return swept.turn(self.s.turned + args[0], self.rate)
         if what == "away":
             h = args[0] * 2 * math.pi / SECTORS
             way = [(self.x, self.y), (self.x + args[1] * math.cos(h), self.y + args[1] * math.sin(h))]
-            return swept.follow(way, args[1] / self.dt, abs(swept.wrap(h - self.heading)) > math.pi / 2)
+            return swept.follow(way, args[1] / self.dt, abs(swept.wrap(h - self.heading)) > math.pi / 2, self.rate)
         return swept.STOP
 
     def follow(self, path, v, along):
@@ -286,6 +293,9 @@ class ReplayBase:
         pass
 
     def turn(self, by):
+        pass
+
+    def limit(self, rate):
         pass
 
     def foresee(self, what, *args):

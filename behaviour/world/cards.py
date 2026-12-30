@@ -63,7 +63,7 @@ def violations(ticks):
     for t in ticks:
         f = t["fold"]
         asked = f["resp_lon"] != "none" or f.get("resp_unst") in ("brake", "drive_away")
-        if asked and t["command"] in ("go", "keep", "slow") and t["moved"]:
+        if asked and t["command"] in ("go", "keep", "slow", "creep") and t["moved"]:
             out.append(t["tick"])
     return out
 

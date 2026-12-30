@@ -128,7 +128,7 @@ def test_a_world_reading_no_member_reads_is_a_reading_for_the_cards():
 def test_the_chair_talks_to_the_mover_through_one_function():
     text = (ROOT / "world" / "motion.py").read_text()
     calls = set(re.findall(r"self\.m\.(\w+)\(", text))
-    assert calls <= {"interpret", "advance", "by_person", "room_away", "causes", "route", "band", "pose", "cell", "stands", "_toward"}, calls   # MOTION §2
+    assert calls <= {"interpret", "advance", "by_person", "room_away", "causes", "route", "band", "pose", "cell", "stands", "there", "look", "points"}, calls   # MOTION §2
 
 
 def test_the_behaviour_side_reaches_the_motion_side_through_its_one_way_in():
@@ -143,3 +143,27 @@ def test_the_plans_motion_list_is_the_worlds_ports_that_cross():
     plan = manifest(DOMAINS / "plans" / "chair.yaml")                    # a port left out never crosses, and no error says so
     hosted = {"asked_go", "goal_reach", "place", "go_on", "stop_now"}               # the person's: nothing of them crosses (MOTION §7.2)
     assert sorted(plan["processes"]["motion"]["world"]) == sorted(comp["world"]["in"] + [p for p in comp["world"]["out"] if p not in hosted])
+
+
+BANDS = ("slow_near", "creep", "wait_near", "hand_over_road", "hand_over_object")
+
+
+@needs_metisc
+@pytest.mark.parametrize("name", BANDS)
+def test_a_band_with_no_rule_is_found_by_the_cases(name, monkeypatch, tmp_path):
+    """The mutation: the rule for one band is gone, and a case of the member's own must fail."""
+    import shutil
+    stub = pytest.importorskip("metis.catalog.stub")
+    manifests = pytest.importorskip("metis.catalog.manifests")
+    root = tmp_path / "behaviour"
+    shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns("scenes", "tests", "docs", ".deps", "__pycache__"))
+    for k, v in env().items():
+        monkeypatch.setenv(k, v.replace(str(ROOT), str(root)) if isinstance(v, str) else v)
+    member = "wc" if name.startswith("hand") else "nav"
+    f = root / "domains" / ("%s_domain.llp" % member)
+    text, n = re.subn(r"^  %%%% .*\n  %s \[dyn\].*\n" % name, "", f.read_text(), flags=re.M)
+    assert n == 1
+    d = next(d for d in manifests.domains(root) if d.name == member)
+    assert all(r.passed for r in stub.run_package(d))
+    f.write_text(text)
+    assert not all(r.passed for r in stub.run_package(d))

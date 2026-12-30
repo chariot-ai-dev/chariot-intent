@@ -20,7 +20,7 @@ from semantic_world.lane import dynamics_for  # noqa: E402
 from test_tickets import Script  # noqa: E402
 from world import live, motion, reader  # noqa: E402
 
-ATOMS = ROOT / "scenes" / "S8" / "S8.atoms"                 # a sidewalk, and the most ticks of one
+ATOMS = ROOT / "scenes" / "S8" / "S8.atoms"                 # a sidewalk, played with nobody on it, from its far end and as long as the rows take
 NONE = {"zone_at(nextzone,none)"}
 SETTLED = NONE | {"cross_settled(nextzone)"}
 TARGET = {"below_target", "at_target", "above_target"}
@@ -46,6 +46,9 @@ CHAIR = {
     "nothing": (set(), set()),
     "slow, a person": ({"slow_for(person)"}, set()),
     "slow, a narrow way": ({"slow_for(narrow)"}, set()),
+    "slow_near": ({"margin(left,road,close)"}, {"margin(left,road,ok)"}),
+    "creep": ({"margin(right,road,too_close)"}, {"margin(right,road,ok)"}),
+    "wait_near": ({"margin(left,person,critical)"}, {"margin(left,person,ok)"}),
     "yield_walker": ({"walker_close", "slow_for(person)", "way_held"}, WALK | {"way_free"}),
     "wait_group": ({"group_ahead", "way_held"}, GROUP),
     "blocked_by": ({"blocked_by(vru1)", "way_held"}, {"way_free"}),
@@ -53,9 +56,13 @@ CHAIR = {
     "refuse_go": ({"asked_go(n)", "curb_dir(n)"}, {"open_dir(n)"}),
     "hand_over": ({"leg_end(crossing)", "no_start(crossing)"}, {"may_start"}),
     "start": ({"go_on", "place(d0)"}, set()),
+    "hand_over_road": ({"margin(left,road,critical)", "no_start(near)"}, {"may_start", "margin(left,road,ok)"}),
+    "start again": ({"go_on", "place(d0)"}, set()),
+    "hand_over_object": ({"margin(right,object,critical)", "no_start(near)"}, {"may_start", "margin(right,object,ok)"}),
+    "start once more": ({"go_on", "place(d0)"}, set()),
     "detour": ({"group_ahead", "way_held", "waited", "group_in(here)"}, GROUP),
 }
-ON, BETWEEN = 4, 4                     # ticks a pair stands, and the free ticks before it in which the chair drives
+ON, BETWEEN = 3, 4                     # ticks a pair stands, and the free ticks before it in which the chair drives
 
 
 def wanted(rule, v):
@@ -67,12 +74,14 @@ def wanted(rule, v):
 def played(tmp_path, road, driving):
     """→ {what the chair adds: [(the rules fired, the speed before the tick's move, the speed after it, the readings stood before)]}: the
     image's words on the real motion side. DRIVING: the road's hold comes and goes with each; else it stands all the time."""
+    from test_road import made
     more, less = ROAD[road]
     spans = []
     for mine, (add, drop) in CHAIR.items():
         spans += [(None, set(), set())] * (BETWEEN if driving else 0) + [(mine, more | add, (less | drop) - more - add)] * ON
-    world, _, _ = live.play(ATOMS, remote=lambda sc: Script(sc, [s[1:] for s in spans]))
-    w, out = motion.Motion(reader.read(ATOMS), str(tmp_path)), {m: [] for m in [None, *CHAIR]}
+    atoms = made(tmp_path, ATOMS.parent.name, lambda s: s.update(ticks=len(spans) + 2, actors=[], groups=[], chair={**s["chair"], "at": [42.5, 1.5]}))
+    world, _, _ = live.play(atoms, remote=lambda sc: Script(sc, [s[1:] for s in spans]))
+    w, out = motion.Motion(reader.read(atoms), str(tmp_path)), {m: [] for m in [None, *CHAIR]}
     for t, sent, (mine, _, _) in zip(world.rec, world.world.sent, spans):
         w.read()
         w.r["fold"].update(resp_lon="none", resp_unst="none", stay=False)    # the restrictor says nothing here: the rules alone
@@ -98,7 +107,7 @@ def test_no_rule_of_the_chairs_moves_a_chair_the_road_holds(tmp_path, road, driv
     free = out.pop(None)
     if driving:
         still = [m for i, m in enumerate(CHAIR) if free[BETWEEN * (i + 1) - 1][2] == 0.0]
-        assert still == ["start"], "it drives before each pair comes, but for the start after the hand-over"
+        assert still == ["start", "start again", "start once more"], "it drives before each pair comes, but for the starts after a hand-over"
     ticket = 2 if road == "brake_lon" else 0                                 # the responder's; the restrictor has those two ticks (test_road_table.py)
     for mine, rows in out.items():
         for f, was, now in rows[ticket:]:
@@ -106,7 +115,7 @@ def test_no_rule_of_the_chairs_moves_a_chair_the_road_holds(tmp_path, road, driv
                 assert now == 0.0, (road, mine, f)
             assert now <= was + 1e-9, (road, mine, f)                        # a keep too: never faster, never from a stand
     if driving and road == "keep_limit":                                     # every rule of the chair's that says something to the mover has spoken
-        ports = {"slow", "yield", "wait", "detour", "start", "reach", "hand"}
+        ports = {"slow", "creep", "yield", "wait", "detour", "start", "reach", "hand"}
         says = {r for u in ("nav", "wc") for r in re.findall(r"^  (\w+) \[dyn\]", (ROOT / "domains" / ("%s_domain.llp" % u)).read_text(), flags=re.M)
                 if r.split("_")[0] in ports} - {"yield_to_blocked", "yield_done", "reach_none"}
         assert says and says <= {r for rows in out.values() for f, _, _ in rows for r in f}

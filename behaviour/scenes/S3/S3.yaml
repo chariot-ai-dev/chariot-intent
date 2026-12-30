@@ -4,12 +4,12 @@ exercises: a cyclist on a sidewalk, a mover in the other half (DESIGN amendment 
 net: street
 dt: 0.5
 ticks: 84                              # the reached bound (74) and a margin; step 1 had 36, too short at any pace
-chair: {at: [42.5, 0.75], width: 0.7, length: 1.1, speed: 1.2}       # in sw_s's south half (keep right), facing east
+chair: {at: [42.5, 0.80], width: 0.7, length: 1.1, speed: 1.2}       # in sw_s's south half (keep right), facing east
 person:
   - {t: 0, atom: "goal_reach(c80_0)"}
 actors:
   # rides west on the far half's centre line (DESIGN §14.1: sw_s is 3 m wide, two halves, y 2.25): the bodies pass
-  # 0.85 m apart: over the limit of 0.5 m, under the comfortable 1 m, which the chair cannot leave them on 3 m: it keeps 0.30 m to the map's edge. An oncoming cyclist in the other half is laterally safe, as two cars in adjacent lanes.
+  # 0.80 m apart: over the limit of 0.5 m, under the comfortable 1 m, which the chair cannot leave them on 3 m: it keeps 0.40 m to the map's edge. An oncoming cyclist in the other half is laterally safe, as two cars in adjacent lanes.
   - id: cy1
     kind: cyclist
     vclass: bicycle
@@ -26,4 +26,4 @@ expect:
   # chair's speed (1.2 m/s, 0.6 m a tick) that is ceil(37.5 / 0.6) = 63 ticks of travel, plus the slow band [10, 20]
   # held at worst whole (11 ticks: the stand-in braked there on the disc, wc-member's slow loses less): by tick 74.
   reached: {cell: c80_0, by_tick: 74, travel_m: 37.5, band: [10, 20]}
-  # under the planner the same: both now drive along at y 0.75, and at 0.85 m apart a cyclist asks for `slow` (under 1 m, DESIGN amendment 4)
+  # under the planner the same: both now drive along at y 0.80, and at 0.80 m apart a cyclist asks for `slow` (under 1 m, DESIGN amendment 4)

@@ -18,6 +18,8 @@ BANDS = ("ok", "close", "too_close", "critical")       # from good to bad
 TABLE = {"road": (0.30, 0.20, 0.10), "object": (0.20, 0.10, 1e-3), "person": (0.50, 0.40, 0.20)}
 CELL = 0.10                            # m, the grid's
 UNSURE = CELL / 2                      # m an edge may be off when nothing says how much
+HEAD = None                            # m: how high the seated person's head is. Nobody has said yet: until then what hangs over the way (OVERHANG, from 1.20 m)
+                                       # counts for the whole outline, whatever its height
 EYE = 0.75                             # m: the lowest camera (terrain.Rig); sigma is of the height, and a camera that low sees it as SIGMA * range / EYE along the ground
 STEP = 10                              # cm between two cells that make an edge, whether or not the map is sure enough to call it a kerb
 HOLD = 0.03                            # m
@@ -25,6 +27,7 @@ FAR = 1.0                              # m: farther is ok for every kind, and no
 EPS = 1e-6                             # m: exactly on a bound is the better word
 UNKNOWN, KERB, DROP, PERSON = 255, 2, 3, 9             # semantic_world.terrain: `observed`, and the classes
 LOW, BODY, OVERHANG = 2, 4, 8          # … and the height bands
+WALKED = ("sidewalk",)                 # the ground-use classes that are for walking, by the names perception is to give: road, sidewalk, crossing, terrain
 
 
 def band(kind, gap):
@@ -56,13 +59,26 @@ class Margins:
         return {"margin(%s,%s,%s)" % (s, k, b): 1 for (s, k), b in self.words.items()}
 
 
+def floor(kind):
+    """Metres no plan goes under: the last word before critical, on an edge drawn or seen as well as can be."""
+    return TABLE[kind][2] + UNSURE + 0.002
+
+
+def price(kind, gap):
+    """What a metre of way costs with GAP metres to KIND, in parts of the worst: nothing while the word is ok."""
+    return (0.0, 0.25, 1.0, 1.0)[BANDS.index(band(kind, gap - UNSURE))]
+
+
 def drawn(boxes, unsure=UNSURE):
     """Rectangles (x0, y0, x1, y1) of a drawn map as neighbours."""
     return [(box(*b), unsure) for b in boxes]
 
 
-def from_terrain(grid, res=CELL):
-    """{kind: [(shape, metres its edge may be off)]} from what TerrainMemory.publish gives, in base_link: the chair at (0, 0), facing +x."""
+def from_terrain(grid, res=CELL, walk=None):
+    """{kind: [(shape, metres its edge may be off)]} from what TerrainMemory.publish gives, in base_link: the chair at (0, 0), facing +x.
+    The grid says floor and never pavement: a road level with it looks the same. So WALK(x, y), the drawn map's word that a place is for walking,
+    or the grid's own ground-use class once it has one, must say so; a place neither vouches for is unknown, and unknown is road."""
+    use = grid.get("use")
     seen, cls, bands, high, sigma = (grid[k] for k in ("observed", "class", "height_band", "elevation", "sigma"))
     n = len(seen)
     o = -0.5 * n * res
@@ -75,7 +91,11 @@ def from_terrain(grid, res=CELL):
     def kind(ix, iy):
         if seen[iy][ix] == UNKNOWN or cls[iy][ix] == DROP:
             return "road"
-        if bands[iy][ix] & (LOW | BODY | OVERHANG):            # the overhang counts for the outline too, until the person's height is known
+        if use is None and (walk is None or not walk(o + (ix + 0.5) * res, o + (iy + 0.5) * res)):
+            return "road"
+        if use is not None and use[iy][ix] not in WALKED:      # the slot for perception's ground-use class: nothing fills it yet
+            return "road"
+        if bands[iy][ix] & (LOW | BODY | OVERHANG):            # the overhang too: HEAD
             return "person" if cls[iy][ix] == PERSON else "object"
         return None
     out = {k: [] for k in TABLE}

@@ -7,17 +7,17 @@
      [
       "planner",
       1,
-      26
+      30
      ],
      [
       "nav",
-      27,
-      34
+      31,
+      38
      ],
      [
       "planner",
-      35,
-      97
+      39,
+      123
      ]
     ],
     "rows": [
@@ -31,12 +31,12 @@
        [
         "planner",
         1,
-        26
+        30
        ],
        [
         "planner",
-        35,
-        97
+        39,
+        123
        ]
       ]
      },
@@ -48,8 +48,8 @@
        "why": "group_at(g1) on a path narrower than the chair's need: nav takes the controls and waits (DESIGN amendment 7)"
       },
       "ticks": [
-       26,
-       33
+       30,
+       37
       ]
      },
      {
@@ -63,12 +63,12 @@
        [
         "planner",
         1,
-        26
+        30
        ],
        [
         "planner",
-        35,
-        97
+        39,
+        123
        ]
       ]
      }
@@ -121,7 +121,7 @@
   },
   {
    "actual": {
-    "tick": 97
+    "tick": 123
    },
    "card": "reached",
    "expect": {
@@ -133,6 +133,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "57b64b58cc01",
+ "image": "081ac2a83bd5",
  "scene": "S4"
 }

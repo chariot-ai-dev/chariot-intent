@@ -93,6 +93,11 @@ def test_an_edge_badly_seen_is_nearer():
     assert said == ["ok", "close", "too_close", "critical"]
 
 
+def everywhere(x, y):
+    """A drawn map that says pavement of every place."""
+    return True
+
+
 def terrain(kerb=0.12, sigma=2, unseen=None, post=None):
     """TerrainMemory's grid after three frames: ground at 0, at -KERB beyond 0.70 m on the right; SIGMA cm; UNSEEN: no ground right of this y."""
     np = pytest.importorskip("numpy")
@@ -113,7 +118,7 @@ def terrain(kerb=0.12, sigma=2, unseen=None, post=None):
 
 
 def seen(grid):
-    return margin.gaps([(0.0, 0.0, 0.0)], outline, margin.from_terrain(grid))
+    return margin.gaps([(0.0, 0.0, 0.0)], outline, margin.from_terrain(grid, walk=everywhere))
 
 
 def test_the_semantic_worlds_grid_gives_the_kerb_the_post_and_the_unknown():
@@ -145,3 +150,92 @@ def test_a_kerb_the_map_is_not_sure_of_still_counts_and_a_low_one_is_not_seen():
     grid = terrain(kerb=0.12)
     assert not (grid["class"][55:80, 70:90] == margin.KERB).any() and ("right", "road") in seen(grid)
     assert ("right", "road") not in seen(terrain(kerb=0.08))
+
+
+def test_what_neither_the_drawn_map_nor_the_grid_vouches_for_is_road():
+    """The grid sees floor everywhere, and floor is no pavement: with no drawn map every word is critical, and a chair that near takes no start."""
+    def words(grid, walk=None):
+        return margin.Margins().read(margin.gaps([(0.0, 0.0, 0.0)], outline, margin.from_terrain(grid, walk=walk)))
+    grid = terrain(kerb=0.0)
+    assert words(grid)["left", "road"] == words(grid)["right", "road"] == "critical"
+    half = words(grid, lambda x, y: y > -0.70)                                                           # drawn to 0.70 m on the right
+    assert half["left", "road"] == "ok" and half["right", "road"] in ("close", "ok") and words(grid, lambda x, y: y > -0.6)["right", "road"] == "too_close"
+
+
+def test_the_slot_for_the_ground_use_class():
+    """Unused until perception gives it: then the grid can vouch for pavement by itself, and says road where the road is level with it."""
+    np = pytest.importorskip("numpy")
+    grid = terrain(kerb=0.0)
+    n = len(grid["observed"])
+    y = ((-0.5 * n + 0.5) + np.arange(n)) * 0.10
+    grid["use"] = [["sidewalk" if v > -0.70 else "road"] * n for v in y]
+    got = margin.gaps([(0.0, 0.0, 0.0)], outline, margin.from_terrain(grid))
+    assert got["right", "road"] == pytest.approx(0.30, abs=0.051) and ("left", "road") not in got
+
+
+# ── the words in the running chair ──
+def test_the_random_tests_answers_are_the_rules():
+    """tests/test_guard.py answers the words by itself; the rules' own cases say the same, word by word."""
+    import re
+
+    from test_guard import answers
+    from world.chair import port_of
+    for f in sorted((ROOT / "domains").glob("*/cases/margin_*.yaml")):
+        member = f.parent.parent.name
+        for words, fired in re.findall(r"world: \[(.*?)\]\n    expect: \{status: \w+, fired: \[(.*?)\]", f.read_text()):
+            mine = [n for n, _ in answers([w for w in re.findall(r"margin\([^)]*\)(?! 0)", words)]) if (n == "hand_over") == (member == "wc")]
+            said = ["hand_over" if x.startswith("hand_over") else port_of(x) for x in fired.split(", ") if x and x not in ("start", "refuse_start")]
+            assert sorted(mine) == sorted(said), (f.name, words)
+
+
+def path(w):
+    """S10's pavement W metres wide, a road along it, the chair on its middle."""
+    def change(s):
+        s["net_data"].update(zones=[{"id": "sw_s", "kind": "sidewalk", "rect": [40, 0, 84, w]}, {"id": "road", "kind": "lane", "rect": [40, w, 84, w + 6.0], "lanes": ["e_0"]}],
+                             lanes=[{"id": "e_0", "from": [0, w + 3.0], "to": [120, w + 3.0], "width": 6.0, "speed": 13.9}], links=[{"kind": "curb", "a": "sw_s", "b": "road"}])
+        s["chair"].update(at=[45.5, w / 2], length=1.007, width=0.64)
+        s.pop("signals", None)
+        s.update(ticks=70, actors=[], person=[{"t": 0, "atom": "goal_reach(c50_0)"}])
+        s["expect"] = {"cards": ["rss"], "rss": {"violations": 0, "collisions": 0}}
+    return change
+
+
+@pytest.mark.parametrize("w,band,pace", [(1.5, None, 1.2), (1.3, "close", 0.5), (1.1, "too_close", 0.2), (1.02, "too_close", 0.2)])
+def test_a_narrow_pavement_is_driven_and_slowly(tmp_path, w, band, pace):
+    """Both sides at once, by the image. 1.0 to 1.3 m used to end in no_room."""
+    from test_guard import played
+    rec, m = played(tmp_path, "S10", path(w), 0.0)
+    assert any(t["command"] == "arrived" for t in rec) and not any(t["said"] for t in rec)
+    on = [t for t in rec if t["goal"] and t["command"] != "arrived"]
+    assert max(t["chair"]["v"] for t in on) <= pace + 1e-6 and max(t["chair"]["v"] for t in on) > pace * 0.8
+    if band:
+        assert any({"margin(left,road,%s)" % band, "margin(right,road,%s)" % band} <= set(t["read"]) for t in on)
+    assert min(m.ground.room(*p) for p in m.m.base.poses) >= (w - 0.64) / 2 - 0.05
+
+
+def test_a_pavement_too_narrow_even_for_that_is_a_persons(tmp_path):
+    from test_guard import played
+    rec, m = played(tmp_path, "S10", path(0.9), 0.0)
+    assert [x for t in rec for x in t["said"]][:1] in ([["refuse_start", "near"]], [["hand_over", "near_road_left"]], [["hand_over", "near_road_right"]])
+    assert max(p[0] for p in m.m.base.poses) - 45.5 < 0.05
+
+
+@pytest.mark.parametrize("y,turns", [(2.0, True), (2.35, True), (2.45, False), (2.62, False)])
+def test_turning_on_the_spot_beside_a_kerb(tmp_path, y, turns):
+    """Along the kerb, the goal behind it. Its front swings out by 0.27 m: with room for that it turns, slowly where it is close; else it says so
+    (at 2.45 it turned to and fro, came nearer and said nothing, before turns were counted)."""
+    from test_guard import played
+
+    def change(s):
+        s["chair"].update(at=[55.5, y], length=1.007, width=0.64)
+        s.pop("signals", None)
+        s.update(ticks=80, actors=[], person=[{"t": 0, "atom": "goal_reach(c45_1)"}])
+        s["expect"] = {"cards": ["rss"], "rss": {"violations": 0, "collisions": 0}}
+    rec, m = played(tmp_path, "S10", change, 0.0)
+    assert any(t["command"] == "arrived" for t in rec) == turns
+    assert min(m.ground.room(*p) for p in m.m.base.poses) >= min(0.15, m.ground.room(*m.m.base.poses[0])) - 1e-3
+    if y == 2.35:                                              # `close` all the while it turns: its corner is no faster than 0.5 m/s
+        poses = m.m.base.poses[15:80]
+        assert 0.3 < max(abs(b[2] - a[2]) for a, b in zip(poses, poses[1:])) / m.m.base.drive.dt * m.m.swing <= 0.51
+    if not turns:
+        assert [x for t in rec for x in t["said"]] == [["hand_over", "no_room"] if y < 2.5 else ["refuse_start", "near"]]

@@ -6,11 +6,13 @@ A list of what is allowed, not of what is forbidden: a kind this file has never 
 whole outline, edges included, over the whole way (`Mover.send` and `Planned.send` in world/motion.py ask it last, of every command)."""
 import math
 
+from . import margin
+
 WALK = ("sidewalk", "path", "plaza")
 WHY = {"crossing": "crossing", None: "unknown"}        # any other kind: road
-KEEP = 0.30                            # m kept between the outline and all other ground. A placeholder: it must cover the errors of the map, of
-                                       # the position and of the stop, which nobody has measured
-WEAK = 0.10                            # m a movement keeps should the chair brake with half of what is stated (world/swept.py WEAK): the plan's, not the last word's
+KEEP = margin.TABLE["road"][0] + margin.UNSURE         # m the line it drives and the place it stops at keep from all other ground: the word there is ok
+FLOOR = margin.TABLE["road"][2] + margin.UNSURE        # m no plan goes under: nearer the word is critical
+TRACK = 0.05                           # m of FLOOR a plan may lose farther on, where it is planned again before the chair comes there
 FAR = 1000.0                           # m of unknown ground around the map
 EPS = 1e-6
 
@@ -19,7 +21,7 @@ class Ground:
     def __init__(self, h):
         self.h, self.cell = h, float(h.scene.header["cell"])
         self.length, self.width = float(h.scene.chair["length"]), float(h.scene.chair["width"])
-        self.kinds, self.known, self.bad = {}, None, []
+        self.kinds, self.known, self.bad, self.near = {}, None, [], []
 
     def refresh(self):
         """Read the map again: it may have learned something."""
@@ -53,6 +55,7 @@ class Ground:
                 roads.append((min(x0, x1) - (w if x0 == x1 else 0), min(y0, y1) - (w if y0 == y1 else 0),
                               max(x0, x1) + (w if x0 == x1 else 0), max(y0, y1) + (w if y0 == y1 else 0)))
         self.bad = _others(_runs(walk), roads)
+        self.near = margin.drawn(self.bad)
 
     @staticmethod
     def _widened(box, rect, width):
@@ -102,9 +105,9 @@ class Ground:
             least = min(least, d)
         return least
 
-    def lets(self, poses, keep=KEEP):
+    def lets(self, poses, keep=0.0):
         """The chair may sweep POSES [(x, y, heading)], the first where it is now: at no time comes any part of its outline nearer than KEEP
-        to a road or to ground the map does not know. One that is nearer already may only move so that it never gets nearer again: not than
+        to a road or to ground the map does not know, or, unless a plan asks for more, onto it. One that is nearer already may only move so that it never gets nearer again: not than
         it is, and not than it has got on the way.
         Between two poses the outline is within the hull of both, but for the bulge of the arc, which is taken off or, where every
         tenth of a millimetre counts, made small by more poses."""

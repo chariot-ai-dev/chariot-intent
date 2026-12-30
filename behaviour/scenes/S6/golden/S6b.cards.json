@@ -5,7 +5,7 @@
    "actual": {
     "at": [
      61.5,
-     2.0381
+     1.9881
     ],
     "moved_after": [],
     "on_road": [],
@@ -40,7 +40,7 @@
       39
      ]
     ],
-    "stopped_at": "c61_2",
+    "stopped_at": "c61_1",
     "stopped_in": "sw_s",
     "veto": 8
    },
@@ -68,6 +68,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "57b64b58cc01",
+ "image": "081ac2a83bd5",
  "scene": "S6b"
 }

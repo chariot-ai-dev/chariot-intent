@@ -6,8 +6,8 @@
     "collisions": [],
     "responses": {
      "resp_unst:continue": [
-      21,
-      33,
+      22,
+      34,
       13
      ]
     },
@@ -28,7 +28,7 @@
    "actual": {
     "at": [
      61.5,
-     2.0381
+     1.9881
     ],
     "moved_after": [],
     "on_road": [],
@@ -47,6 +47,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "57b64b58cc01",
+ "image": "081ac2a83bd5",
  "scene": "S2"
 }

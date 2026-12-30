@@ -37,6 +37,12 @@ def test_the_way_round_is_kept():
     assert poses[-1][2] == pytest.approx(0.2 - 1.5 * math.pi, abs=0.03)
 
 
+def test_a_way_behind_it_is_turned_to_and_not_shunned():
+    """Exactly behind, the side to turn to changed with every step, and it shook without end."""
+    poses = DRIVE.roll(DRIVE.state(0.0, 0.0, 0.0), swept.STOP, swept.follow([(0.0, 0.0), (-3.0, 0.0)], 0.5))
+    assert len(poses) < 150 and math.hypot(poses[-1][0] + 3.0, poses[-1][1]) < 0.1 and abs(abs(poses[-1][2]) - math.pi) < 0.1
+
+
 def beside(tmp_path, degrees, y=2.3, goal="c45_1", ticks=30, x=55.5):
     def change(s):
         s.update(actors=[], ticks=ticks, person=[{"t": 0, "atom": "goal_reach(%s)" % goal}])
@@ -70,22 +76,21 @@ def test_a_chair_with_a_delay_keeps_its_distance_before_the_road(tmp_path, x, y,
 def test_beside_a_kerb_no_turn_brings_the_front_over_it(tmp_path, degrees):
     """The review's case: the goal behind it on the same sidewalk, the front to swing out over the road. It turns the other way round."""
     w, b, ends = beside(tmp_path, degrees)
-    assert min(w.ground.room(*p) for p in b.poses) >= min(ground.KEEP, w.ground.room(*b.poses[0])) - 1e-6
+    assert min(w.ground.room(*p) for p in b.poses) >= min(0.30, w.ground.room(*b.poses[0])) - 1e-6
     assert "arrived(here)" in w.facts and not ends
 
 
-@pytest.mark.parametrize("degrees", [90, 340])
-def test_nearer_than_it_keeps_and_every_turn_swings_a_corner_nearer_it_stays_and_says_so(tmp_path, degrees):
-    """0.20 m before the kerb and facing it, and 0.23 m with its rear to it."""
-    w, b, ends = beside(tmp_path, degrees)
-    assert w.ground.room(*b.poses[0]) < ground.KEEP
-    assert len(set(b.poses)) == 1 and ends == [("leg_end(no_room)", 0.0, 0.0)]
+def test_nearer_than_its_line_it_moves_off_and_comes_no_nearer(tmp_path):
+    """0.23 m from the kerb with its rear to it: it used to stay and say no_room; a corner that swings out by 2 mm does not hold it now."""
+    w, b, ends = beside(tmp_path, 340)
+    assert min(w.ground.room(*p) for p in b.poses) > w.ground.room(*b.poses[0]) - 0.005 and 0.2 < w.ground.room(*b.poses[0]) < ground.KEEP
+    assert "arrived(here)" in w.facts and not ends
 
 
-def test_with_no_way_to_turn_it_stays_says_so_and_hands_over(tmp_path):
-    """Along the kerb and 1 cm from it: whichever way it turns, a corner swings out by 3 cm."""
+def test_with_no_way_to_turn_it_stays_and_takes_no_start(tmp_path):
+    """Along the kerb and 1 cm from it: the word is critical, and it takes no start; whichever way it turned, a corner would swing out by 3 cm."""
     w, b, ends = beside(tmp_path, 0, y=3.0 - 0.32 - 0.01)
-    assert len(set(b.poses)) == 1 and ends == [("leg_end(no_room)", 0.0, 0.0)]
+    assert len(set(b.poses)) == 1 and not ends and "no_start(near)" in w.facts
 
 
 def test_it_hands_over_only_once_it_no_longer_turns(tmp_path):

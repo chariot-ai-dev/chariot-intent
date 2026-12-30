@@ -62,7 +62,7 @@ class Skeleton:
             elif port in ("wait", "hold", "stop"):
                 self.dest, self.path, self.idle = None, None, 0
                 self.base.hold()
-            elif port == "slow":
+            elif port in ("slow", "creep"):
                 self.speed = SLOW
             elif port == "go":
                 self.speed = FAST

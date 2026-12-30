@@ -1,0 +1,16 @@
+case: "close, on each side and to each kind: no faster than slowly, and the word is used up"
+boundaries:
+  - world: [walker_gone, path_open, way_free, now, margin(left,road,close)]
+    expect: {status: running, fired: [slow_near]}
+  - world: [walker_gone, path_open, way_free, now, margin(left,object,close)]
+    expect: {status: running, fired: [slow_near]}
+  - world: [walker_gone, path_open, way_free, now, margin(left,person,close)]
+    expect: {status: running, fired: [slow_near]}
+  - world: [walker_gone, path_open, way_free, now, margin(right,road,close)]
+    expect: {status: running, fired: [slow_near]}
+  - world: [walker_gone, path_open, way_free, now, margin(right,object,close)]
+    expect: {status: running, fired: [slow_near]}
+  - world: [walker_gone, path_open, way_free, now, margin(right,person,close)]
+    expect: {status: running, fired: [slow_near]}
+  - world: [walker_gone, path_open, way_free, now]
+    expect: {status: idle, fired: []}

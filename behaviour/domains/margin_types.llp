@@ -1,0 +1,7 @@
+% margin_types — the room beside a vehicle as closed words, in the manner of road_types (metis-catalog domains/road), whose `side` it goes with.
+% margin(Side, Kind, Band): one for each side and kind, every tick. A car takes the same words with a table of its own: the numbers are the
+% host's (world/margin.py), never a rule's. What stands across the front is on both sides; ground nobody knows is road.
+catalog margin_types 1.
+provenance text "the room beside a vehicle: what is there, and how near" "2026-12-30".
+type mkind {road object person}.
+type band {ok close too_close critical}.         % critical: nearer than it may be, or the stop from this speed leads there

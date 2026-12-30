@@ -6,6 +6,8 @@
 %   one word a tick             In the tick of a stop, a takeover or a leg's end `no_start` stands, not `may_start`: the end wins over a start.
 %   the road                    Driving itself the chair never enters a road, with or without a crossing, a light or walk. The motion side
 %                               stops it before the kerb line; here the leg ends, with the reason, and a person goes on.
+%   the room beside it         Nearer to a road or a thing than it may be, or unable to stop before: the driving ends, and a person goes on. While
+%                               it is that near, no start is taken.
 %   the curb (§3.5)             the gate: a `go` asked into a curb or a road is refused, even with the controls held.
 % The member never asks for road's controls: what it says goes to the mover past them (`reach`, `hand_over`), as the person's stop does.
 % People in free space are nav's.
@@ -13,7 +15,7 @@ catalog wc_domain 1.
 provenance text "the wheelchair's own rules: the person's start and stop, the road, the curb" "2026-12-29".
 layers (dyn).
 stages (act).
-types (dir end dest).   % completed by the instance (capacity.llp)
+types (dir end dest side mkind band).   % completed by the instance (capacity.llp)
 include "iface/protocol_domain.llp".
 
 namespace wc produce (dyn).
@@ -26,6 +28,7 @@ pred person_drives : wc.               % the vehicle controller's: a person has 
 pred leg_end(end) : wc.                % the motion side's: the chair stands, and its way on is no ground for walking
 pred may_start : wc.                   % … the whole outline is on ground for walking, and nobody drives
 pred no_start(end) : wc.               % … it is not, or the self-driving ends in this tick: exactly one of the two stands
+pred margin(side, mkind, band) : wc.   % how much room there is on that side, one word a tick
 pred asked_go(dir) : wc.               % a `go` asked of the chair (a fault of the harness; one tick)
 pred curb_dir(dir) : wc.               % the step in that direction crosses a curb or enters a road
 pred open_dir(dir) : wc.               % … it does not
@@ -50,6 +53,10 @@ stage act {
   ignore_stop [dyn] : stop_now * $off -o ().
   %% My way ends here ({C}). I have stopped: please take over.
   hand_over [dyn] : on * $leg_end(C) -o off.
+  %% The road is too near on my {S}. I stop: please take over.
+  hand_over_road [dyn] : on * $margin(S, road, critical) -o off.
+  %% Something is too near on my {S}. I stop: please take over.
+  hand_over_object [dyn] : on * $margin(S, object, critical) -o off.
   %% A person drives: I am out of it until I am started again.
   taken_over [dyn] : on * $person_drives -o off.
   %% The gate: going {D} from here crosses a curb or enters a road. I refuse.

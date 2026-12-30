@@ -6,13 +6,15 @@
 %   people (§3.3, §3.6)       slow while a person is in the near band or the path is narrow; yield to a walker at high.
 %   the blocked lane (§14.1)  a group ahead on a narrow path, or a way the mover says is blocked: wait a bounded time, then ask
 %                             the host for a detour.
+%   the room beside it (§18)  each word is answered once, and used up: close is slow, too close is creeping, and a person nearer than that is
+%                             a wait until they have gone. Road or a thing that near ends the driving, which is wc's.
 % wc outranks nav (the composition's priority): its want takes the controls with a revoke, which takes the body and keeps the
 % goal, so nav stays in its state with its new ticket and goes on when the controls come back. A stop is the cancel.
 catalog nav_domain 1.
 provenance text "the chair's people member: slowing, yielding, waiting and the detour, over the road's vocabulary" "2026-10-31".
 layers (dyn).
 stages (act fallback).
-types (zrole cause obj).   % completed by the instance (capacity.llp)
+types (zrole cause obj side mkind band).   % completed by the instance (capacity.llp)
 include "iface/protocol_domain.llp".
 
 namespace nav produce (dyn).
@@ -28,6 +30,7 @@ pred blocked(zrole) : nav.             % the mover's: it cannot get on in this z
 pred blocked_by(obj) : nav.            % the local planner's: it cannot get on for this track
 pred way_free : nav.                   % … it gives way to no track and none blocks it
 pred now : nav.                        % the host's beat: one command a beat
+pred margin(side, mkind, band) : nav.  % how much room there is on that side, one word a tick
 % the member's own
 pred idle : nav.
 pred yielding : nav.
@@ -64,6 +67,12 @@ stage act {
   detour [dyn] : holding * $tick__grant(nav, controls) * $waited * $group_in(Z) * now -o detouring * tick__done(nav) * tick__release(nav, controls).
   %% The way has opened by itself: the plan has the controls again.
   hold_done [dyn] : holding * $way_free * $path_open -o idle * tick__done(nav) * tick__release(nav, controls).
+  %% {K} is close on my {S}: no faster than slowly.
+  slow_near [dyn] : margin(S, K, close) -o ().
+  %% {K} is too close on my {S}: I creep, and come no nearer.
+  creep [dyn] : margin(S, K, too_close) -o ().
+  %% Someone is right beside me on my {S}: I wait until they have gone.
+  wait_near [dyn] : margin(S, person, critical) -o ().
   %% The route has left the group: read on the tick after the detour's, whose readings are old.
   detoured [dyn] : detouring * $path_open * $now -o idle.
 }

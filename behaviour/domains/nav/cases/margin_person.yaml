@@ -1,0 +1,16 @@
+case: "someone right beside it: it waits, each tick they are there, and no longer; that the road is that near is wc's"
+boundaries:
+  - world: [walker_gone, path_open, way_free, now, margin(left,person,critical)]
+    expect: {status: running, fired: [wait_near]}
+  - world: [walker_gone, path_open, way_free, now, margin(right,person,critical)]
+    expect: {status: running, fired: [wait_near]}
+  - world: [walker_gone, path_open, way_free, now]
+    expect: {status: idle, fired: []}
+  - world: [walker_gone, path_open, way_free, now, margin(left,road,critical)]
+    expect: {status: idle, fired: []}
+  - world: [walker_gone, path_open, way_free, now, margin(left,object,critical)]
+    expect: {status: idle, fired: []}
+  - world: [walker_gone, path_open, way_free, now, margin(right,road,critical)]
+    expect: {status: idle, fired: []}
+  - world: [walker_gone, path_open, way_free, now, margin(right,object,critical)]
+    expect: {status: idle, fired: []}

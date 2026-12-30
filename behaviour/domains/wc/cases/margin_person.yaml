@@ -1,0 +1,8 @@
+case: "someone right beside it does not end the driving: nav waits for them"
+boundaries:
+  - world: [place(d0), go_on, may_start]
+    expect: {status: running, fired: [start]}
+  - world: [margin(left,person,critical)]
+    expect: {status: idle, fired: []}
+  - world: [margin(right,person,critical)]
+    expect: {status: idle, fired: []}

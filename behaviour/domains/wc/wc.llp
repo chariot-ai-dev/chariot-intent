@@ -4,6 +4,7 @@ provenance text "the wheelchair's own rules over roles: the host binds the world
 include "../wc_domain.llp".
 include "../capacity.llp".
 include "../tick_types.llp".
+include "../margin_types.llp".
 #init off 1
 #steps 8
 #seeds 1

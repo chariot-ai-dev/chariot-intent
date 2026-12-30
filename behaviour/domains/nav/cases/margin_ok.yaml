@@ -1,0 +1,4 @@
+case: "there is room on both sides: the words ask for nothing"
+boundaries:
+  - world: [walker_gone, path_open, way_free, now, margin(left,road,ok), margin(left,object,ok), margin(left,person,ok), margin(right,road,ok), margin(right,object,ok), margin(right,person,ok)]
+    expect: {status: idle, fired: []}

@@ -182,9 +182,10 @@ def test_the_scene_nets_raster_at_a_metric_grids_factor(v):
     d = h.m.load()
     r = occupancy.rasterise(h.m, 20)
     assert r.res == pytest.approx(0.05)
-    assert r.origin == (0.0, 0.0)
+    assert r.origin == ((0.0, 0.0) if v == "S1" else (0.0, -1.0))        # S4's plaza was widened to the south, so that a chair can turn there
     for c, (x, y, z) in d["cells"].items():
         i, j = mixed.cell_ij(c)
+        j -= int(r.origin[1])
         assert r.cell_at(i * 20, j * 20) == c and r.cell_at(i * 20 + 19, j * 20 + 19) == c
         assert r.zone_at(x, y) == z and r.zone_at(x - 0.49, y - 0.49) == z and r.zone_at(x + 0.49, y + 0.49) == z
     every = r.mask(set(d["zones"]))

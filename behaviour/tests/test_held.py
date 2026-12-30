@@ -47,7 +47,7 @@ def test_a_walker_held_makes_a_blocker_by_role_after_the_bounded_wait_and_the_de
     assert n == last - first + 1                              # no chatter
     done = span(facts, "waited")[0]
     assert done - first == motion.WAIT
-    assert {"blocked_by(vru1)", "group_in(here)", "way_held"} <= set(facts[done])
+    assert {"blocked_by(vru1)", "group_in(ahead)", "way_held"} <= set(facts[done])        # the plaza is wider now: it waits there, and the walker is on the path ahead
     assert m.detours and m.detours[0]["tick"] == done and m.detours[0]["zone"] == "path_a"
     assert not [f for f in facts[done + 1:] if "walker_close" in f or "way_held" in f]    # it is not yielded to again
     assert m.m.cell() == m.goal
@@ -60,7 +60,7 @@ def test_no_detour_is_offered_where_it_leaves_no_way_and_the_chair_goes_on_when_
     assert all("blocked_by(vru1)" in f and "way_held" in f and not any(a.startswith("group_in") for a in f)
                for f in facts if "waited" in f)
     assert not m.detours
-    assert "way_free" in facts[-1] and m.m.cell() == m.goal
+    assert "way_free" in facts[-1] and m.m.there(m.goal)
 
 
 class Stuck(base.FakeBase):

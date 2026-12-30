@@ -71,5 +71,5 @@ def test_s3_passes_the_cyclist_as_a_mover_without_a_brake():
     assert "brake" not in {t["command"] for t in ticks}
     bound = [t for t in ticks if t["pairs"] and t["binding"].get("vru1")]
     assert all("cyclist_half(vru1,other)" in t["facts"] for t in bound)
-    passing = [t for t in ticks if 5 <= t["tick"] <= 20]                  # on its half's centre line: 0.85 m, near
-    assert all(t["chair"]["y"] == 0.75 and "cyclist_gap(vru1,near)" in t["facts"] for t in passing)
+    passing = [t for t in ticks if 5 <= t["tick"] <= 20]                  # on its line: 0.80 m, near
+    assert all(t["chair"]["y"] == 0.8 and "cyclist_gap(vru1,near)" in t["facts"] for t in passing)

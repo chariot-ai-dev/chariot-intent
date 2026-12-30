@@ -138,7 +138,7 @@ def test_a_replay_catches_a_changed_plan():
     assert replay.replay("S4", log) == [(6, "plan")]
 
 
-@pytest.mark.parametrize("v,to_goal", [("S4", 140)])
+@pytest.mark.parametrize("v,to_goal", [("S4", 115)])       # 140 before: the wider plaza lets it turn on its way, and it no longer waits for room
 def test_the_cards_of_a_planned_run(v, to_goal):
     c = json.loads((ROOT / "scenes" / v.rstrip("abc") / "golden" / "planned" / ("%s.cards.json" % v)).read_text())["motion"]
     assert c["collisions"] == 0 and c["freezes"] == [] and c["floor_stops"] == 0 and c["time_to_goal"] == to_goal
@@ -166,12 +166,13 @@ def test_the_scenes_cards_hold_under_the_planner(v):
 
 
 @needs_image
-def test_s3_asks_no_slow_because_the_bodies_pass_over_a_metre_apart():
+def test_s3_the_bodies_pass_nearly_a_metre_apart():
+    """1.1 m before: the chair now keeps 0.40 m to the map's edge, and that is what the cyclist loses. The limit is 0.5 m."""
     pytest.importorskip("metis_agent.service")
     from world import live
     w, _, _ = live.play(ROOT / "scenes" / "S3" / "S3.atoms", planned=True)
-    apart = [abs(b["y"] - t["pose"]["y"]) - 0.35 - 0.3 for t in w.world.log for b in t["people"] if b["class"] == "bicycle"]
-    assert min(apart) > 1.0
+    apart = [abs(b["y"] - t["pose"]["y"]) - 0.35 - 0.3 for t in w.world.log for b in t["people"] if b["class"] == "bicycle" and abs(b["x"] - t["pose"]["x"]) < 3.0]
+    assert min(apart) == pytest.approx(0.80, abs=0.03)
 
 
 def _ports():
@@ -266,7 +267,7 @@ def test_a_stay_in_the_fold_holds_the_chair_from_starting():
     m.r = {"fold": row}
     m.goal, m.route, m.person, m._over = "b", ["a"], False, lambda: None
     m.begun, m.ended = 0, -1                                 # a person has started it
-    m.m = type("M", (), {"cell": lambda self: "a"})()
+    m.m = type("M", (), {"there": lambda self, goal: False})()
     assert m._restrict("drive") == ("wait", "restrictor", "stay")
     rule = next(iter(wmotion.GO))
     assert m._restrict(rule) == ("wait", "restrictor", "stay")

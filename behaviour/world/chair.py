@@ -9,7 +9,7 @@ from .reader import parse
 
 # The scene's words of the person → the ports they enter by: goal_reach(X) → goal_reach(D) and place(D); start → go_on; veto(K) → stop_now.
 # go_on and stop_now are the names the road's page takes them by (metis-worlds road/domains/task).
-PORTS = tuple(motion.GO) + tuple(motion.HOLD) + ("drive_away", "slow")
+PORTS = tuple(motion.GO) + tuple(motion.HOLD) + ("drive_away", "slow", "creep")
 
 
 def port_of(rule):
@@ -109,6 +109,11 @@ class Chair:
         if name == "reach_none":
             self.sequence.append(("reach", "none"))
             return
+        if name in ("hand_over_road", "hand_over_object"):
+            why = "near_%s_%s" % (name[len("hand_over_"):], bound["S"].lower())
+            self.sequence.append(("hand_over", why))
+            self.said.append(["hand_over", why])
+            return
         if name == "hand_over":
             self.sequence.append(("hand_over", bound["C"].lower()))
         if name in ("hand_over", "refuse_start"):
@@ -125,9 +130,10 @@ class Chair:
             self.refused.append({"tick": self.k, "command": "go(%s)" % d, "to": met["to"], "zone": met["zone"], "refused": True,
                                  "reading": met["reading"], "by": member})
             return
-        if port_of(name) == "slow":                         # nav's limit on what the controls' holder says: it is no command to move
-            self.sequence.append(("slow", None))
-            self.capped = (name, member)
+        if port_of(name) in ("slow", "creep"):              # nav's limits on what the controls' holder says: no command to move, and the lower one counts
+            self.sequence.append((port_of(name), None))
+            if self.capped is None or port_of(name) == "creep":
+                self.capped = (name, member)
             return
         if port_of(name):
             self.commands[member] = (name, 1)
@@ -147,8 +153,8 @@ class Chair:
         pose, route, r, zones = w.pose, w.route, w.r, w.zones
         v = w.tick(self.sequence + ([(port_of(rule), None)] if rule else []))
         self.sequence = []
-        if v["rule"] == "slow" and self.capped:
-            rule, member = "slow", self.capped[1]
+        if v["rule"] in ("slow", "creep") and self.capped:
+            rule, member = self.capped
         for m in list(self.commands):
             name, life = self.commands[m]
             if life <= 1:

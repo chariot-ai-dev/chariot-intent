@@ -6,24 +6,19 @@
     "collisions": [],
     "responses": {
      "resp_lon:brake_min": [
-      36,
-      39,
-      2
+      40,
+      70,
+      11
      ],
      "resp_unst:brake": [
-      36,
-      39,
-      2
-     ],
-     "resp_unst:continue": [
-      64,
+      40,
       70,
-      7
+      11
      ],
      "resp_unst:drive_away": [
-      37,
-      38,
-      2
+      41,
+      60,
+      20
      ]
     },
     "situations": [
@@ -41,7 +36,7 @@
   },
   {
    "actual": {
-    "tick": 100
+    "tick": 105
    },
    "card": "reached",
    "expect": {
@@ -53,6 +48,6 @@
   }
  ],
  "driver": "wc-member",
- "image": "57b64b58cc01",
+ "image": "081ac2a83bd5",
  "scene": "S8"
 }

@@ -132,11 +132,11 @@ def test_a_kind_of_ground_nobody_has_named_is_a_road():
 
 @pytest.mark.parametrize("degrees,ok", [(0, True), (-10, False), (-25, False), (10, False)])
 def test_beside_the_kerb_it_can_go_on_along_it_and_not_turn(tmp_path, degrees, ok):
-    """Its side 0.15 m from the road, less than it keeps: turned, one corner or the other swings nearer."""
+    """Its side 0.15 m from the road, less than its line keeps (the word is too_close, and a creeping chair comes no nearer): turned, one corner or the other swings nearer."""
     w = motion.Motion(reader.read(ROOT / "scenes" / "S1" / "S1.atoms"), tmp_path)
     w.read()
     h = math.radians(degrees)
-    assert w.m.ground.lets(swept.between([(55.0, 2.5, 0.0), (55.0 + math.cos(h), 2.5 + math.sin(h), h)])) == ok
+    assert w.m.ground.lets(swept.between([(55.0, 2.5, 0.0), (55.0 + math.cos(h), 2.5 + math.sin(h), h)]), ground.KEEP) == ok
 
 
 def test_no_detour_around_a_person_leads_over_a_road(tmp_path):
@@ -189,7 +189,7 @@ def test_a_crossing_found_late_stops_the_chair_and_it_does_not_go_on(tmp_path, a
     assert end - y <= v * v / (2 * Plant.ACCEL) + v * sc.dt + 0.05                      # its braking distance and one decision, no more
     assert len({t["chair"]["y"] for t in rows[k + 6:]}) == 1
     late = a_base is Plant                                   # it slides over the line; the other one stops at once, before it
-    assert ("leg_end(over_edge)" in w.facts and "no_start(over_edge)" in w.facts) if late else "leg_end(crossing)" in w.facts
+    assert ("margin(left,road,critical)" in w.facts and "no_start(over_edge)" in w.facts) if late else "no_start(near)" in w.facts     # the crossing's edge is critical there: it hands over by that word
 
 
 # ── start, stop and take over ──

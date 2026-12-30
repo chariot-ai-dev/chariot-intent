@@ -8,23 +8,61 @@ a road rule is overridden, or when these pins fall behind the road's (`tests/tes
 - **added**: the chair's own: people, the kerb, the road's edge, the goal, who drives. **left out**: the road has it, the chair does not.
 - **deviates**: the chair says something else than the road under the same name. Each one needs a reason, or it is a fault.
 
-98 same, 34 parameter, 69 added, 77 left out, 0 deviates.
+98 same, 35 parameter, 76 added, 77 left out, 0 deviates.
 
 The chair's own rules can take a move away and never give one: `slow` limits what the road's planner does, which keeps the controls, and all
 else nav says is a hold. `tests/test_arbitration.py` plays each road rule that holds or keeps the speed against each rule the chair adds.
 
+## The room beside the chair
+
+The host says in words how much room there is on each side, `margin(side, kind, band)`; the rules answer the words; no rule holds a number. It
+measures from the chair's outline, over the way it is about to go and not only where it stands. All numbers stand in one table, `world/margin.py`.
+
+| | `ok` | `close` | `too_close` | `critical` |
+|---|---|---|---|---|
+| **road**, or ground nobody can say is pavement | from 0.30 m | from 0.20 m | from 0.10 m | less |
+| **object** | from 0.20 m | from 0.10 m | less, no contact | contact in the stopping way |
+| **person** | from 0.50 m | from 0.40 m | from 0.20 m | less |
+| the chair | its pace | `slow`: 0.5 m/s | `creep`: 0.2 m/s, and no way that comes nearer | road, object: stops, says `near_road_left` and the like, a person takes over. person: stands and waits; the bounded wait goes on from there |
+
+- **A badly known edge counts as nearer.** 0.05 m, half a cell of the grid, is taken off for every edge. So 0.35 m on the drawing are the 0.30 m of the table.
+- **A word gets worse at once and better only after 0.03 m more**, so that it does not flicker.
+- **The planner prefers `ok`** and pays for less, so it uses it only where the way is narrow. Its line keeps 0.10 m more than `ok`.
+- **A chair that stands `critical`** takes no start, `no_start(near)`. A person drives it away; for somebody who came close it goes on by itself once they have gone.
+- **People who come along the way** have their own rule besides: no move sideways towards them, stop early and wait (`world/passing.py`).
+- **What reaches over the wheels** (a sign, a branch, a table) counts for the whole outline. For head and shoulders alone the height of the seated passenger is needed: `HEAD` in the
+  same table, **not known yet**.
+
+What that means for a straight pavement, with the workbench's chair, 0.64 m wide: its pace from 1.34 m on, slowly from 1.14 m, creeping from 0.94 m, below that a person drives. The
+scenes' chair is 0.70 m wide and needs 6 cm more.
+
+### Where the ground comes from
+
+The drawn map says what is pavement, and **it carries the low kerbs**. The semantic world's height grid adds what it sees (`margin.from_terrain`, no second map): steps, things, holes. Where neither the
+drawn map nor the grid can say that it is pavement, it is unknown, and unknown counts as road. So **without a drawn map the live chair does not start by itself**.
+
+Two findings, for the semantic world and for perception:
+
+1. **A step under 0.10 m is not seen.** The grid has no line there, so a lowered kerb is only in the drawn map. A kerb of 0.12 m is seen as a step, but with single frames
+   the grid does not name it `KERB`: its 2-sigma bound is too wide.
+2. **The grid has no road class.** Level ground is `floor`, asphalt too. A class for the use of the ground (road, sidewalk, crossing, terrain) is to close this. Its place is
+   there and unused: `use` in the grid, read by `from_terrain`.
+
 ## The last check before every command
 
 Whatever a rule, a plan, a yield or a keep asks for, one check comes after it, and nothing after the check (`send` in `world/motion.py`, `lets` in
-`world/ground.py`). It takes the chair's real pose and speed, the command still on its way, then the new command for one tick, then a stop, and
+`world/ground.py`). It does not know the bands. It takes the chair's real pose and speed, the command still on its way, then the new command for one tick, then a stop, and
 rolls that forward with the same function that moves the simulated chair (`world/swept.py` `Drive`; chariot-workbench uses it too). It sweeps the
 whole outline, edges included, against the ground as it is drawn in metres, not in cells.
 
-- No part of the outline may come nearer than 0.30 m to a road or to ground the map does not know. If it would, the chair holds.
-- A chair that is nearer already may move only if its outline as a whole at no time gets nearer again, neither than it is nor than it has got on the way:
-  it may turn away and move off.
-- It reckons with the braking the chair states. A plan must also stay 0.10 m off should the chair brake with half of that; the last check does not ask this.
+- With the present speed and the braking and delay assumed, no part of the outline crosses a road's edge, comes on ground the map does not know, or touches a thing or a person. If it would, the chair holds.
+- A chair with a part over the edge does not move by itself.
+- A plan keeps more: 0.15 m to the road, and it stays off the road should the chair brake with half of what is assumed. The last check does not ask this.
 - It does not check what a person drives.
+
+### The assumed braking
+
+@BRAKING@
 
 ## Why the chair hands over
 
@@ -32,18 +70,18 @@ whole outline, edges included, against the ground as it is drawn in metres, not 
 |---|---|
 | `crossing`, `road`, `unknown` | it stands at the end of its way, before a crossing, another road or ground the map does not know |
 | `crossing`, also farther off | it stands because of traffic at the crossing on its way. A person decides; that the traffic goes starts nothing |
-| `no_room` | it is told to go and no movement passes the check: too narrow, or too near the edge to turn |
-| `over_edge` | a part of it is on a road already |
+| `near_road_left`, `near_road_right`, `near_object_left`, `near_object_right` | the word on that side is `critical`; also where a part of it is on a road already |
+| `no_room` | it is told to go, no word is `critical`, and yet no movement passes the check |
 
 It hands over only when it stands, and only a person starts it again. A start in the same tick is refused, `no_start` with the same word; a later one is
-taken, and if the reason is still there the chair says it again and stays. With a part on a road every start is refused.
+taken, and if the reason is still there the chair says it again and stays. While it stands `critical` or with a part on a road every start is refused.
 
 ## Known limitation: it creeps towards a busy crossing
 
 A chair that stands farther than 4.2 m from a busy crossing sets off. From the next decision on it counts the traffic as the road does, up to 30 m
 before the crossing, and the road's `yield_zone` and `keep_cross` mean "no faster than now". Now is the speed after one decision, about 0.4 m/s at the assumed 1.0 m/s², so
 it goes on at that speed until the traffic is gone: from 25 m, about a minute in place of 21 s. It is slow, not unsafe: the last check
-holds as always. A car does not show it, for it comes to the crossing at speed.
+holds as always. Where it was creeping for want of room, "now" is 0.2 m/s. A car does not show it, for it comes to the crossing at speed.
 
 What would repair it: let "no faster than now" be "no faster than the speed from which it still stops before the line", with the pace as its upper
 bound. That is one number in how the chair carries out the two commands, not a change of a road rule. It is not built, because it gives a yielding
@@ -51,32 +89,22 @@ chair leave to speed up, which the road's host does not do: the owner decides, a
 
 ## What is tested, and what is not
 
-`tests/test_guard.py` plays the cases of a review, then streets, starts, speeds, delays of 0 to 0.3 s, cars and commands at random, 40 decisions each,
-and measures on the street as drawn, not by the rules' own ground. `python tests/test_guard.py N [SHARE [KEEP [FIRST]]]` plays more.
+`tests/test_guard.py` plays the cases of a review, then streets, starts, speeds, delays of 0 to 0.3 s, cars and commands at random, 40 decisions each, one street in three
+only 1.0 to 1.6 m wide. The words are answered as the rules answer them. It measures on the street as drawn, not by the rules' own ground: never over the edge, and never
+faster than the band there allows. `python tests/test_guard.py N [SHARE [FIRST [ERR [NOISE]]]]` plays more. `tests/test_margin.py` has the bands, and in `tests/test_domains.py`
+each band's rule is taken away once, and a case must fail.
 
-| random cases, 2026-12-30 | valid | nearer than allowed |
-|---|---|---|
-| the braking as stated, 0.30 m | 1,379 of 2,200 | **0**; the least distance 0.3009 m |
-| the same, the check told 0.25 m: can the test fail? | 185 of 300 | 21, by up to 0.05 m: yes |
-| the chair brakes with half of what is stated | 962 of 1,500 | 165 (17 %), 6 of them up to the road |
-| a planner that knows nothing of roads, with the last check | 185 of 300 | **0**; 0.3014 m |
-| the same planner without the last check | 185 of 300 | 74, many onto the road |
-
-Of the 1,379 cases 276 start nearer than 0.30 m. None came nearer again: 211 got away to 0.30 m or more, 21 moved off a little, 44 stayed where they were.
-The planner's own checks already hold all of these: without the last check, and nothing else changed, no case fails (185 valid). What the last check does
-alone the last two lines show.
+@TESTED@
 
 Not tested:
 
-- **The real chair:** its braking, delay, slip, casters, slopes. The check and the simulated chair move by one function, so an error in that function shows in
-  neither. Nor is there any error of the map or of the position.
-- **Other streets than straight ones** along the axes: no bends, no slanting kerbs, no corners of blocks, no narrow paths, no holes in the map (one review case has a hole).
-- **People and cyclists:** there are none in the random cases, and cars only drive by. The scenes have them, and there the 0.30 m has made things worse:
-  under the planner S3 comes within 0.12 m of a cyclist, S6c and S8 stop beside their goal, S7 never asks for its detour. **Open, not repaired.**
-- **Other chairs:** it is the workbench's, 1.007 m by 0.64 m, and no other.
-- **The rules' own words:** the commands are drawn at random, not decided by the image. The scenes and SUMO play the image, on few streets.
+- **The real chair:** its braking, delay, slip, casters, slopes. The check and the simulated chair move by one function, so an error in that function shows in neither.
+- **Other streets than straight ones** along the axes: no bends, no slanting kerbs, no holes in the map (one review case has a hole).
+- **Real sensors.** The grid is a made one, and the map's error is a shift of straight edges.
+- **Other chairs:** the random cases have the workbench's, 1.007 m by 0.64 m, and no other.
+- **The rules' own words at random:** the commands are drawn, not decided by the image. The scenes and SUMO play the image, on few streets.
 - **A map that changes** while the chair drives, a person who takes over and lets go, a decision that comes late or never.
-- **Starts from which even a stop comes nearer** are left out: no command can help there. So are starts in a cell that the scene gives to the road.
+- **Starts from which even a stop crosses the edge** are left out: no command can help there. So are starts in a cell that the scene gives to the road.
 
 Removed on 2026-12-30, all accidental: the older pins; the restrictor that knew only `brake_min`; `inch_hidden`, which would have stopped the
 program; `keep_*`, which made a standing chair start; `slow` as a move of its own, which won over the road's yield; the zone ahead, stated as none on
@@ -166,6 +194,9 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `yield_done` | nav | added | people |
 | `detour` | nav | added | people: round a group, over ground for walking only |
 | `hold_done` | nav | added | people |
+| `slow_near` | nav | added | people: `margin(…, close)`: 0.5 m/s |
+| `creep` | nav | added | people: `margin(…, too_close)`: 0.2 m/s, and no way that comes nearer |
+| `wait_near` | nav | added | people: `margin(…, person, critical)`: stand; the bounded wait goes on from there |
 | `detoured` | nav | added | people |
 | `decide` | nav | added | same name as the road's, for nav's own stages |
 | `decide_yield` | nav | added | nav's own stages |
@@ -182,6 +213,8 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `reach_none` | wc | added | the person's stop |
 | `ignore_stop` | wc | added | the person's start and stop |
 | `hand_over` | wc | added | before a road it stops and hands over |
+| `hand_over_road` | wc | added | `margin(…, road, critical)`: stop, say why, a person takes over |
+| `hand_over_object` | wc | added | the same for `object` |
 | `taken_over` | wc | added | a person drives |
 | `refuse_go` | wc | added | the kerb |
 | `ignore_go` | wc | added | the kerb |
@@ -207,9 +240,10 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `brake_follow` | parameter | stands while it is told; road: eases off |
 | `brake_target` | parameter | stands while it is told; road: eases off |
 | `yield_hidden` | parameter | stands at once; road: brakes to the line |
-| `inch_hidden` | parameter | at the slow pace, 0.6 m/s; road: 1 m/s |
+| `inch_hidden` | parameter | at the slow pace, 0.5 m/s; road: 1 m/s |
 | `brake_unseen` | parameter | stands while it is told; road: eases off |
-| `slow` | added | people: a limit only |
+| `slow` | added | people, narrow places and `close`: a limit only, 0.5 m/s |
+| `creep` | added | `too_close`: a lower limit, 0.2 m/s |
 | `wait` | added | people: a bounded wait |
 | `detour` | added | people: round them |
 | `start` | added | the person's |
@@ -322,6 +356,7 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | `leg_end` | added | the road |
 | `may_start` | added | the road |
 | `no_start` | added | the road |
+| `margin` | added | how much room is beside it, by side and kind: see the margins above |
 | `goal_reach` | added | the goal |
 | `place` | added | the goal |
 
@@ -392,8 +427,9 @@ only a person starts it; the limits of chariot-device hold over everything here.
 | how close to the zone a CAR counts for it | 40 m | 40 m | same | it is the other's way, at a car's speed: with the chair's 4.2 m a car 5 m from the crossing would not count |
 | zone is `at` | from 3 m | from 3 m | same |  |
 | priority | responder, signals, planner | responder, nav, planner | parameter | the responder first in both; nav's own words can only slow or hold, with the controls or without |
-| bound on every command | `restrict.bound`: any response that brakes, and `stay` | `Motion._restrict`: any response that brakes, and `stay` | parameter | the chair is told to stand, and brakes at what it can, **1.0 m/s²**: assumed, not measured (the workbench's `chair_assumptions.yaml`). Not the road's bound, 8 m/s² for a car: from 1.2 m/s it needs 0.72 m and the delay. The world model and the planner reckon with that number (`host.BRAKE`) |
-| kept between the outline and a road or unknown ground | none past the rules | **0.30 m**, on all sides: `ground.KEEP` | added | the owner's, 2026-12-30. The last check before every command holds it (above) |
-| what that costs |  | 1.3 m of pavement to pass, 1.9 m to turn on the spot | added | for the scenes' chair, 1.1 m by 0.7 m: 0.7 + 2 × 0.30, and its diagonal 1.30 + 2 × 0.31. Accepted by the owner; where it is tighter it stays, says `no_room` and hands over |
+| bound on every command | `restrict.bound`: any response that brakes, and `stay` | `Motion._restrict`: any response that brakes, and `stay` | parameter | the chair is told to stand, and brakes at what it can, **1.0 m/s²**: assumed, not measured (`world/assumed.py`). Not the road's bound, 8 m/s² for a car: from 1.2 m/s it needs 0.72 m and the delay. The world model and the planner reckon with that number (`host.BRAKE`) |
+| room kept beside the chair | none past the rules | four bands for each kind of neighbour, the table above: `world/margin.py` | added | the owner's, 2026-12-30; before that one hard limit of 0.30 m, which ended narrow pavements in `no_room` |
+| never, whatever the rules say | none past the rules | over a road's edge or into a thing, with the braking and the delay assumed | added | the last check before every command (above) |
+| braking and delay assumed of the chair | a car's | **1.0 m/s²** and **0.1 s**, `world/assumed.py` and nowhere else | parameter | not measured. What a wrong number does: above |
 | limits past the rules | none | `world/ground.py`, `world/swept.py` | added | the chair never enters a road by itself; a start needs a person |
 | compiler | metis-lang `ff9f8af` | the same | same | `world/toolchain.pin` |

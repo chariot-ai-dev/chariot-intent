@@ -103,7 +103,7 @@ def test_the_mover_does_with_each_command_what_the_roads_restrictor_does():
     for c, v, gap in [(c, v, gap) for c in sorted(road) for v in (0.0, 0.1, 0.8) for gap in ((0.0, 20.0) if c.startswith("yield") else (0.0,))]:
         a = restrict.wanted(restrict.command(c), dynamics_for("wheelchair", v=v, ego=True), v, yield_gap=gap)
         m = motion.Mover.__new__(motion.Mover)
-        m.v, m.w, m.mode, m.away, m.slowed, m.pace = v, 0.0, "go", None, False, None
+        m.v, m.w, m.mode, m.away, m.slowed, m.creeping, m.pace = v, 0.0, "go", None, False, False, None
         m.interpret(c, to_line=gap > 0.0)                               # raises for a command it does not know
         said = "hold" if a < 0 or v == 0.0 and a == 0 or c.startswith("stop_lat") else "keep" if a == 0 else "slow" if c == "inch_hidden" else "go"
         assert m.mode == said, (c, v, gap)
@@ -113,9 +113,12 @@ def test_the_mover_does_with_each_command_what_the_roads_restrictor_does():
 def test_slow_is_a_limit_and_never_a_word_to_go():
     for mode in ("hold", "keep", "go"):
         m = motion.Mover.__new__(motion.Mover)
-        m.mode, m.slowed, m.pace, m.speed = mode, False, 0.3, 1.2
+        m.mode, m.slowed, m.creeping, m.pace, m.speed = mode, False, False, 0.3, 1.2
         m.interpret("slow")
         assert m.mode == mode and m._cap(0.6) == {"hold": 0.6, "keep": 0.3, "go": 0.6}[mode]
+        m.interpret("creep")
+        m.interpret("slow")
+        assert m.mode == mode and m._cap(0.6) == pytest.approx(motion.CREEP)             # whatever the order, the lower one counts
 
 
 @pytest.mark.parametrize("speed", [0.05, 0.1, 0.3, 1.2])
