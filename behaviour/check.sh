@@ -78,7 +78,11 @@ records() {
 }
 
 tests() {
-  "$PY" -m pytest -q -rs -p no:cacheprovider tests | tee "$DEPS/tests.log"
+  # one process per file, as many at a time as there are cores (JOBS): together they need more than half an hour one after the other
+  rm -rf "$DEPS/tests"; mkdir -p "$DEPS/tests"; export PY DEPS; local rc=0
+  ls tests/test_*.py | xargs -P "${JOBS:-$(nproc)}" -I{} bash -c '"$PY" -m pytest -q -rs -p no:cacheprovider "$1" > "$DEPS/tests/$(basename "$1").log" 2>&1' _ {} || rc=1
+  cat "$DEPS"/tests/*.log | tee "$DEPS/tests.log"
+  [ $rc = 0 ] || { echo "check.sh: a test file failed" >&2; exit 1; }
   if grep -q '^SKIPPED' "$DEPS/tests.log"; then echo "check.sh: a test was skipped" >&2; exit 1; fi
 }
 
