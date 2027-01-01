@@ -1,0 +1,4 @@
+case: "the person leaves it open, and only along the wall fits"
+boundaries:
+  - world: [park_at(right,any), clear, seen(right), fits(nose,none), fits(back,none), fits(side,tight)]
+    expect: {status: running, fired: [look, choose_side, offer_tight]}

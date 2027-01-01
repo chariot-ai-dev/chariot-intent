@@ -35,8 +35,10 @@ better(tight, none).
 bwd no_worse(room, room).
 no_worse(roomy, roomy).
 no_worse(tight, tight).
-no_worse(none, none).
 no_worse(X, Y) :- better(X, Y).
+bwd some(room).                        % there is a way
+some(roomy).
+some(tight).
 
 namespace park produce (dyn).
 % the world's readings
@@ -75,6 +77,10 @@ stage act {
   choose_first [dyn] : looks(S, any) * $seen(S) * other(W, V) * $fits(W, A) * $fits(V, B) * no_worse(A, B) -o looks(S, W).
   %% Only {V} fits well: I take that.
   choose_second [dyn] : looks(S, any) * $seen(S) * other(W, V) * $fits(W, A) * $fits(V, B) * better(B, A) -o looks(S, V).
+  %% Only along the wall fits: I take that.
+  choose_side [dyn] : looks(S, any) * $seen(S) * $fits(nose, none) * $fits(back, none) * $fits(side, A) * some(A) -o looks(S, side).
+  %% I do not fit in there, whichever way.
+  refuse_any [dyn] : looks(S, any) * $seen(S) * $fits(nose, none) * $fits(back, none) * $fits(side, none) -o idle.
   %% I can park there, {W}. Shall I?
   offer [dyn] : looks(S, W) * $seen(S) * $fits(W, roomy) -o offers(S, W).
   %% It is tight there, {W}. Shall I?
