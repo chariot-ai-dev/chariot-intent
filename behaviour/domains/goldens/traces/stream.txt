@@ -1,0 +1,5 @@
+case stream steps=8 seeds=1
+I alone 1
+I left(c2) 1
+T 1 -
+F 1 (done) alone:1 left(c2):1

@@ -1,0 +1,14 @@
+case: "our exit is near: it leaves, or does not join any more, and joins nobody"
+boundaries:
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [on_way 0, near_exit, gap(a)]
+    expect: {status: running, fired: [leave_near]}
+  - world: []
+    expect: {status: idle, fired: []}
+  - world: [near_exit 0, on_way, gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [on_way 0, near_exit]
+    expect: {status: running, fired: [give_up_near]}

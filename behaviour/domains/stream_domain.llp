@@ -1,0 +1,88 @@
+% stream_domain — moving with streams of people: in a hall the chair joins a stream that goes its way, follows it, leaves it, or changes to a better one.
+% World facts on the left, what the chair is in on the right; who belongs to a stream, the gaps and every speed stay in the host, which gives closed words.
+%   no word is a word of safety  They say with whom the chair moves, never that a movement is safe: the guard is above them and stops it in every state.
+%   a gap is a resource          Joining uses it up: one gap, one joining. It can close before the chair is in: then the chair is alone again.
+%   a change is a resource       Two in all, and one comes back for each long while in one stream: so it does not go to and fro. Leaving costs nothing.
+%   a person's word wins         Nothing is joined or changed without `on_way`, and the host never says that together with a stop, a person who drives, or the
+%                                exit near: so each of these ends in `alone`, on the same tick, whatever else holds.
+% `alone` is how the chair drives without these rules: its own planner among people, which also takes it out of the stream. Slowing, yielding and waiting are nav's.
+catalog stream_domain 1.
+provenance text "streams of people in a hall: joined, followed, left and changed" "2027-01-01".
+layers (dyn).
+stages (act second).
+
+type flow {a b c}.                     % the streams near the chair: the host binds them, and keeps a name while the chair is in that stream or joins it
+type how {good fair oncoming crossing turning slow fast standing thin gone}.   % turning: off our way. standing: perhaps a queue, which these rules do not know yet
+type spare {c2 c1 c0}.
+bwd less(spare, spare).
+less(c2, c1).
+less(c1, c0).
+bwd fits(how).                         % it goes our way, towards our goal, at a pace for us
+fits(good).
+fits(fair).
+bwd unfit(how).
+unfit(oncoming).
+unfit(crossing).
+unfit(turning).
+unfit(slow).
+unfit(fast).
+unfit(standing).
+unfit(thin).
+unfit(gone).
+bwd better(how, how).                  % clearly: two of the same class are no reason to change
+better(good, fair).
+
+namespace stream produce (dyn).
+% the world's readings. Standing: said on every tick while it is so. One tick: said once, and taken back if no rule used it
+pred runs(flow, how) : stream.         % standing: how that stream is for us, one word for each; `gone` for the chair's own when it is not seen any more
+pred gap(flow) : stream.               % one tick: a free place in it, which the chair can reach now; said again while there is one
+pred inside(flow) : stream.            % one tick: the chair has come into the place it was joining for
+pred closed(flow) : stream.            % one tick: … or that place has closed before; never both
+pred steady : stream.                  % one tick: it has followed the same stream for a long while, since it came in or since the last `steady`
+pred on_way : stream.                  % standing: the chair drives itself and its exit is not near; never together with one of the next three
+pred near_exit : stream.               % standing: its exit or its goal is near
+pred stop_now : stream.                % the person's stop (one tick)
+pred person_drives : stream.           % standing: a person has the chair
+% the member's own
+pred alone : stream.
+pred joins(flow) : stream.             % on its way into the gap
+pred follows(flow) : stream.
+pred left(spare) : stream.             % the changes it still has; beside the state, always one
+
+stage act {
+  %% These people go our way: I join them.
+  join [dyn] : alone * $on_way * $runs(S, good) * gap(S) -o joins(S).
+  %% I am in: I move along with them.
+  follow [dyn] : joins(S) * inside(S) * $on_way * $runs(S, K) * fits(K) -o follows(S).
+  %% The gap has closed: I go on by myself.
+  too_late [dyn] : joins(S) * closed(S) -o alone.
+  %% Others get on better: I change over to them.
+  change [dyn] : follows(S) * $on_way * $runs(S, K) * $runs(T, L) * better(L, K) * gap(T) * left(N) * less(N, M) -o joins(T) * left(M).
+  %% I have moved along steadily: I may change once more.
+  settle [dyn] : steady * left(M) * less(N, M) -o left(N).
+  %% This stream is {K} now: I leave it.
+  leave [dyn] : follows(S) * $runs(S, K) * unfit(K) -o alone.
+  %% This stream is {K} now: I do not join it.
+  give_up [dyn] : joins(S) * $runs(S, K) * unfit(K) -o alone.
+  %% We are nearly there: I leave the stream.
+  leave_near [dyn] : follows(S) * $near_exit -o alone.
+  %% We are nearly there: I do not join any more.
+  give_up_near [dyn] : joins(S) * $near_exit -o alone.
+  %% You said stop: I leave the stream.
+  stop_following [dyn] : stop_now * follows(S) -o alone.
+  %% You said stop: I do not join.
+  stop_joining [dyn] : stop_now * joins(S) -o alone.
+  %% You drive: I do not follow anybody.
+  taken_over [dyn] : $person_drives * follows(S) -o alone.
+  %% You drive: I do not join.
+  taken_joining [dyn] : $person_drives * joins(S) -o alone.
+}
+% A fair stream is joined only when no good one can be: once the stage above has nothing more to do.
+%% Nobody goes quite our way, but some nearly do.
+qui look_on [dyn] : act * $alone * $on_way * $runs(S, fair) * $gap(S) -o second.
+stage second {
+  %% These people go roughly our way: I join them.
+  join_fair [dyn] : alone * $on_way * $runs(S, fair) * gap(S) -o joins(S).
+}
+%% The tick is over.
+qui back [dyn] : second -o act.

@@ -1,0 +1,50 @@
+case: "it leaves a stream that is none for us any more, whatever the reason"
+boundaries:
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [runs(a,oncoming)]
+    expect: {status: running, fired: [leave]}
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [runs(a,crossing)]
+    expect: {status: running, fired: [leave]}
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [runs(a,turning)]
+    expect: {status: running, fired: [leave]}
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [runs(a,slow)]
+    expect: {status: running, fired: [leave]}
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [runs(a,fast)]
+    expect: {status: running, fired: [leave]}
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [runs(a,standing)]
+    expect: {status: running, fired: [leave]}
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [runs(a,thin)]
+    expect: {status: running, fired: [leave]}
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [runs(a,gone)]
+    expect: {status: running, fired: [leave]}

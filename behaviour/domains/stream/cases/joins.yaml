@@ -1,0 +1,12 @@
+case: "it joins a stream that goes our way, and follows it"
+boundaries:
+  - world: [on_way, runs(a,good)]
+    expect: {status: idle, fired: []}
+  - world: [gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: []
+    expect: {status: idle, fired: []}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: []
+    expect: {status: idle, fired: []}

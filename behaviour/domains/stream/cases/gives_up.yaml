@@ -1,0 +1,6 @@
+case: "the stream turns away while it joins"
+boundaries:
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [runs(a,turning)]
+    expect: {status: running, fired: [give_up]}

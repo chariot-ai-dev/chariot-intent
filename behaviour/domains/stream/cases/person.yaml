@@ -1,0 +1,14 @@
+case: "a person takes the chair, while it follows and while it joins"
+boundaries:
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [on_way 0, person_drives, gap(a)]
+    expect: {status: running, fired: [taken_over]}
+  - world: []
+    expect: {status: idle, fired: []}
+  - world: [person_drives 0, on_way, gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [on_way 0, person_drives]
+    expect: {status: running, fired: [taken_joining]}

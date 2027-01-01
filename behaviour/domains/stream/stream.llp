@@ -1,0 +1,8 @@
+% stream — the chair's member for streams of people: the base, and the protocol's tick.
+catalog stream 1.
+provenance text "streams of people over the chair's words" "2027-01-01".
+include "../stream_domain.llp".
+#init alone 1
+#init left(c2) 1
+#steps 8
+#seeds 1

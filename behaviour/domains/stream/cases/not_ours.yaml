@@ -1,0 +1,18 @@
+case: "a gap in a stream that does not go our way is no gap for us"
+boundaries:
+  - world: [on_way, runs(a,oncoming), gap(a)]
+    expect: {status: idle, fired: []}
+  - world: [on_way, runs(a,crossing), gap(a)]
+    expect: {status: idle, fired: []}
+  - world: [on_way, runs(a,turning), gap(a)]
+    expect: {status: idle, fired: []}
+  - world: [on_way, runs(a,slow), gap(a)]
+    expect: {status: idle, fired: []}
+  - world: [on_way, runs(a,fast), gap(a)]
+    expect: {status: idle, fired: []}
+  - world: [on_way, runs(a,standing), gap(a)]
+    expect: {status: idle, fired: []}
+  - world: [on_way, runs(a,thin), gap(a)]
+    expect: {status: idle, fired: []}
+  - world: [on_way, runs(a,gone), gap(a)]
+    expect: {status: idle, fired: []}

@@ -1,0 +1,28 @@
+case: "only to a clearly better stream, twice, and then once more for a long while in one stream"
+boundaries:
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [runs(a,good), runs(b,good), gap(b)]
+    expect: {status: idle, fired: []}
+  - world: [runs(a,fair), runs(b,fair), gap(b)]
+    expect: {status: idle, fired: []}
+  - world: [runs(a,fair), runs(b,good), gap(b) 0]
+    expect: {status: idle, fired: []}
+  - world: [gap(b)]
+    expect: {status: running, fired: [change]}
+  - world: [inside(b)]
+    expect: {status: running, fired: [follow]}
+  - world: [runs(b,fair), runs(a,good), gap(a)]
+    expect: {status: running, fired: [change]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [runs(a,fair), runs(b,good), gap(b)]
+    expect: {status: idle, fired: []}
+  - world: [gap(b) 0, steady]
+    expect: {status: running, fired: [settle]}
+  - world: [gap(b)]
+    expect: {status: running, fired: [change]}
+  - world: [closed(b)]
+    expect: {status: running, fired: [too_late]}

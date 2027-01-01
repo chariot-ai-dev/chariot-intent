@@ -1,0 +1,11 @@
+# stream — the chair's member for streams of people: it says with whom the chair moves, and its planner does the moving. It stands outside the composition for
+# now: it asks for no controls, and until it is linked the host runs it only while the chair drives itself, with the guard after the planner as always.
+display: streams of people
+line: "moving along with people who go the same way: join, follow, leave, change"
+voice: third
+program: stream.llp
+host: chair_host.py:make
+clock: {beats: 4, period: 1}
+shared: {runs: world-private, gap: world-private, inside: world-private, closed: world-private, steady: world-private, on_way: world-private, near_exit: world-private, stop_now: world-private, person_drives: world-private}
+status: {success: [], failure: []}
+gating: program

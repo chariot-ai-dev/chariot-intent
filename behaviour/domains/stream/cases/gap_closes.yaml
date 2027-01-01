@@ -1,0 +1,12 @@
+case: "the gap closes before it is in: alone again, and that gap is used up"
+boundaries:
+  - world: [on_way, runs(a,good), gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [closed(a)]
+    expect: {status: running, fired: [too_late]}
+  - world: []
+    expect: {status: idle, fired: []}
+  - world: [gap(a)]
+    expect: {status: running, fired: [join]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}

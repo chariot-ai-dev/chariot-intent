@@ -50,7 +50,7 @@ def test_the_members_cancels_are_as_their_generator_writes_them(member):
 
 
 @needs_road
-@pytest.mark.parametrize("member", ["wc", "nav", "planner", "park"])
+@pytest.mark.parametrize("member", ["wc", "nav", "planner", "park", "stream"])
 def test_the_members_own_cases_pass_through_the_interface_stub(member, monkeypatch):
     stub = pytest.importorskip("metis.catalog.stub")
     manifests = pytest.importorskip("metis.catalog.manifests")
@@ -63,7 +63,7 @@ def test_the_members_own_cases_pass_through_the_interface_stub(member, monkeypat
 
 
 @needs_metisc
-@pytest.mark.parametrize("member", ["responder", "planner", "nav", "wc", "park"])
+@pytest.mark.parametrize("member", ["responder", "planner", "nav", "wc", "park", "stream"])
 def test_the_packages_trace_is_its_golden(member):
     r = subprocess.run([str(METISC), "--run", str(DOMAINS / member / ("%s.llp" % member))], stdin=subprocess.DEVNULL,
                        capture_output=True, text=True, env=env())

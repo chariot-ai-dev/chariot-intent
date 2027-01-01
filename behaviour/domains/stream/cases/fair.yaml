@@ -1,0 +1,10 @@
+case: "a fair stream is joined when no good one can be"
+boundaries:
+  - world: [on_way, runs(a,fair), runs(b,good), gap(a), gap(b)]
+    expect: {status: running, fired: [join]}
+  - world: [closed(b), gap(a) 0]
+    expect: {status: running, fired: [too_late]}
+  - world: [gap(a)]
+    expect: {status: running, fired: [look_on, join_fair, back]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}

@@ -1,0 +1,12 @@
+case: "the person's stop ends it, with a better stream and a gap there, while it follows and while it joins"
+boundaries:
+  - world: [on_way, runs(a,fair), runs(b,good), gap(a)]
+    expect: {status: running, fired: [look_on, join_fair, back]}
+  - world: [inside(a)]
+    expect: {status: running, fired: [follow]}
+  - world: [on_way 0, stop_now, gap(b)]
+    expect: {status: running, fired: [stop_following]}
+  - world: [on_way, gap(b) 0, gap(a)]
+    expect: {status: running, fired: [look_on, join_fair, back]}
+  - world: [on_way 0, stop_now, inside(a)]
+    expect: {status: running, fired: [stop_joining]}
