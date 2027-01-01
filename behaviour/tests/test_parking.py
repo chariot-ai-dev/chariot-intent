@@ -78,9 +78,10 @@ def test_no_order_of_events_moves_it_unasked(monkeypatch, tmp_path):
         near, rows = "clear", [["park_at(touched,nose)", "clear", "seen(touched)", "fits(nose,roomy)", "fits(back,tight)", "fits(side,none)"]]
         for _ in range(25):
             e, row = rng.choice(once), []
+            row += ["waited"] if near != "clear" and rng.random() < 0.3 else ["waited 0"]
             if rng.random() < 0.3:
                 new = rng.choice(["clear", "unclear(person)", "unclear(unsure)"])
-                row, near = ([near + " 0", new], new) if new != near else ([], near)
+                row, near = (row + [near + " 0", new], new) if new != near else (row, near)
             row += ["stands", "rest(%s)" % rng.choice(["done", "aside", "askew", "along", "aside"])] if e == "STANDS" else [e]
             rows.append(row)
         plays["p%02d" % n] = rows
@@ -106,6 +107,8 @@ def test_no_order_of_events_moves_it_unasked(monkeypatch, tmp_path):
                 elif rule in ("parked", "enough", "stop_parking"):
                     assert drives
                     drives = False
+                elif rule == "too_long":
+                    asked, yes = True, False
                 elif rule.startswith("stop") or rule == "leave_it":
                     asked = yes = False
     assert begun > 20 and corrected > 10                                # the plays did get there

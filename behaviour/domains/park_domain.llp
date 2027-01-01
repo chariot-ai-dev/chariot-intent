@@ -3,6 +3,7 @@
 %   nothing moves unasked       `park_at` is a wish, by touch or by word: the chair looks and answers. It drives only after the person agrees.
 %   a correction is a resource  Three in all, whatever for. So it cannot shuffle for ever, and it says so when it is not as good as it should be.
 %   nobody beside it            A piece begins only with nobody near its way; on the way, the guard and nav hold as on every other drive.
+%   the yes does not last       It counts for some seconds (`waited`): then the chair asks again, for a person has to know that it will move.
 %   sure of its own place       Beside a bay some centimetres count (chariot-workbench/parking): not sure enough, it does not begin a piece.
 % The pieces are a car's (Ackermann), ahead and back, so the same rules serve another vehicle.
 catalog park_domain 1.
@@ -51,6 +52,7 @@ pred stands : park.                    % a piece is driven to its end and the ch
 pred rest(rest) : park.                % measured while it stands
 pred clear : park.                     % nobody near the next piece's way, and its own place known well enough
 pred unclear(why) : park.              % … or not, and why: exactly one of the two stands; neither while a person drives
+pred waited : park.                    % it has stood for so long after the yes that the brake is a person's again
 % the member's own
 pred idle : park.
 pred looks(spot, stand) : park.
@@ -93,6 +95,8 @@ stage act {
   wait_on [dyn] : waits(S, W, Y) * $unclear(Z) * differ(Y, Z) -o waits(S, W, Z).
   %% It is free now: I park, {W}.
   park_now [dyn] : waits(S, W, Y) * $clear -o parks(S, W) * left(t3).
+  %% I have waited too long. Shall I still park, {W}?
+  too_long [dyn] : waits(S, W, Y) * $waited -o offers(S, W).
   %% I stand a little beside it: I shift over.
   shift [dyn] : $parks(S, W) * stands * $clear * rest(aside) * left(N) * less(N, M) -o left(M).
   %% I stand askew: I straighten up.

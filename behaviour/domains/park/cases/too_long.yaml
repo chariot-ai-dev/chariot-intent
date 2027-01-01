@@ -1,0 +1,12 @@
+case: "somebody stays beside it: the yes lapses, it asks again, and a new yes counts"
+boundaries:
+  - world: [park_at(touched,back), unclear(person), seen(touched), fits(nose,roomy), fits(back,roomy), fits(side,none)]
+    expect: {status: running, fired: [look, offer]}
+  - world: [agree]
+    expect: {status: running, fired: [hear_yes, wait]}
+  - world: [waited]
+    expect: {status: running, fired: [too_long]}
+  - world: [waited 0, unclear(person) 0, clear]
+    expect: {status: idle, fired: []}
+  - world: [agree]
+    expect: {status: running, fired: [hear_yes, park]}
