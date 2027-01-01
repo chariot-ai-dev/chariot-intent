@@ -414,9 +414,9 @@ def test_a_place_found_anew_empties_the_grid(tmp_path):
 
 
 def test_how_far_an_edge_may_be_off_is_taken_before_a_far_one_is_left_out():
-    """1.1 m clear, and up to 0.95 m off."""
-    got = margin.gaps([(0.0, 0.0, 0.0)], lambda x, y, h: body(x, y, h), [Shape("person", box(-0.3, 0.32 + 1.1, 0.3, 2.0), 0.95)])
-    assert got["left", "person"] == pytest.approx(0.15) and margin.Margins().read(got)["left", "person"] == "critical"
+    """1.1 m clear, and up to 1.05 m off."""
+    got = margin.gaps([(0.0, 0.0, 0.0)], lambda x, y, h: body(x, y, h), [Shape("person", box(-0.3, 0.32 + 1.1, 0.3, 2.0), 1.05)])
+    assert got["left", "person"] == pytest.approx(0.05) and margin.Margins().read(got)["left", "person"] == "critical"
 
 
 def test_nothing_else_moves_the_chair():

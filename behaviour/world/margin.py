@@ -16,8 +16,9 @@ from .shapes import Shape, apart, box, side_of
 SIDES = ("left", "right")
 BANDS = ("ok", "close", "too_close", "critical")       # from good to bad
 # metres from which on a word holds: ok, close, too_close; below the last, critical. PROPOSALS until the chair and its map are measured: steps of one
-# cell of the grid, because less cannot be told. An object is critical when the outline would touch it
-TABLE = {"road": (0.30, 0.20, 0.10), "object": (0.20, 0.10, 1e-3), "person": (0.50, 0.40, 0.20)}
+# cell of the grid, because less cannot be told. Nearer to people than 0.50, 0.40, 0.20 by the owner's word
+# (2027-01-01): with those it stood still in every crowd. Only in simulation until the chair's braking is measured. An object is critical when the outline would touch it
+TABLE = {"road": (0.30, 0.20, 0.10), "object": (0.20, 0.10, 1e-3), "person": (0.30, 0.20, 0.10)}
 # m, up or down: the highest step the chair takes, the owner's numbers. A step of unknown height counts as too high. Above the second only by a ramp
 STEP_ALONE = 0.020                     # when it drives itself: a higher one is an edge like the road's (world/ground.py)
 STEP_RIDER = 0.040                     # with the rider in control, slowly and straight. Nothing reads it yet: a warning to the rider above it is for later

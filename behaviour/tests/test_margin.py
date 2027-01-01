@@ -12,8 +12,8 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests"), str(ROOT)]
 from world import margin  # noqa: E402
 from world.shapes import Shape, box  # noqa: E402
 
-INSIDE = {"road": (0.31, 0.25, 0.15, 0.02), "object": (0.21, 0.15, 0.07, 0.0), "person": (0.51, 0.45, 0.25, 0.10)}      # m, one in each band
-EDGE = {"road": (0.30, 0.20, 0.10), "object": (0.20, 0.10, 0.0), "person": (0.50, 0.40, 0.20)}
+INSIDE = {"road": (0.31, 0.25, 0.15, 0.02), "object": (0.21, 0.15, 0.07, 0.0), "person": (0.31, 0.25, 0.15, 0.02)}      # m, one in each band
+EDGE = {"road": (0.30, 0.20, 0.10), "object": (0.20, 0.10, 0.0), "person": (0.30, 0.20, 0.10)}
 EACH = [(s, k) for s in ("left", "right") for k in EDGE]
 BANDS = ("ok", "close", "too_close", "critical")
 

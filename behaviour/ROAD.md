@@ -22,7 +22,7 @@ measures from the chair's outline, over the way it is about to go and not only w
 |---|---|---|---|---|
 | **road**, or ground nobody can say is pavement | from 0.30 m | from 0.20 m | from 0.10 m | less |
 | **object** | from 0.20 m | from 0.10 m | less, no contact | contact in the stopping way |
-| **person** | from 0.50 m | from 0.40 m | from 0.20 m | less |
+| **person** | from 0.30 m | from 0.20 m | from 0.10 m | less |
 | the chair | its pace | `slow`: 0.5 m/s | `creep`: 0.2 m/s, and no way that comes nearer | road, object: stops, says `near_road_left` and the like, a person takes over. person: stands and waits; the bounded wait goes on from there |
 
 - **A badly known edge counts as nearer.** 0.05 m, half a cell of the grid, is taken off for every edge. So 0.35 m on the drawing are the 0.30 m of the table.
