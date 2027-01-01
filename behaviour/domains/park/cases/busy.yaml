@@ -1,0 +1,10 @@
+case: "another place while it drives there is refused; while it asks it is taken"
+boundaries:
+  - world: [park_at(touched,back), clear, seen(touched), fits(nose,roomy), fits(back,roomy), fits(side,none)]
+    expect: {status: running, fired: [look, offer]}
+  - world: [park_at(touched,nose)]
+    expect: {status: running, fired: [look_again, offer]}
+  - world: [agree]
+    expect: {status: running, fired: [hear_yes, park]}
+  - world: [park_at(touched,back)]
+    expect: {status: running, fired: [busy]}

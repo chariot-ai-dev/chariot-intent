@@ -1,0 +1,18 @@
+case: "a stop while it asks, and one while it waits; and a person who takes the stick while it waits"
+boundaries:
+  - world: [park_at(touched,back), unclear(person), seen(touched), fits(nose,roomy), fits(back,roomy), fits(side,none)]
+    expect: {status: running, fired: [look, offer]}
+  - world: [stop_now]
+    expect: {status: running, fired: [stop_asking]}
+  - world: [park_at(touched,back)]
+    expect: {status: running, fired: [look, offer]}
+  - world: [agree]
+    expect: {status: running, fired: [hear_yes, wait]}
+  - world: [stop_now]
+    expect: {status: running, fired: [stop_waiting]}
+  - world: [park_at(touched,back)]
+    expect: {status: running, fired: [look, offer]}
+  - world: [agree]
+    expect: {status: running, fired: [hear_yes, wait]}
+  - world: [unclear(person) 0, person_drives]
+    expect: {status: running, fired: [taken_waiting]}

@@ -1,0 +1,11 @@
+# park — the chair's parking member: it takes the wish (by touch or by word), asks, and says which piece comes next. It stands outside the composition for
+# now: it asks for no controls, and until it is linked the host lets it drive only while wc is off and nobody else has the chair.
+display: parking
+line: "parking where the person points: nose first, back first or along a wall"
+voice: third
+program: park.llp
+host: chair_host.py:make
+clock: {beats: 4, period: 1}
+shared: {park_at: world-private, agree: world-private, never_mind: world-private, stop_now: world-private, person_drives: world-private, seen: world-private, unseen: world-private, fits: world-private, stands: world-private, rest: world-private, clear: world-private, unclear: world-private}
+status: {success: [], failure: []}
+gating: program

@@ -1,0 +1,42 @@
+% task — what the person asks of the chair in words: the interface for a voice assistant, which delegates here. One atom an utterance (intent.yaml), each taken at
+% once; its rule's name tells the host, which turns it into a wish at the ports that the joystick and the phone use as well. So the words bring no power of their
+% own: wc gates a start, park asks before it moves, the planner weighs a way or a pace, and nothing spoken releases the parking brake or reaches the motors.
+% The words of the road's own task package (metis-worlds road/domains/task), where a chair can do the same; parking is the chair's.
+catalog task 1.
+provenance text "the person's words as wishes at the chair's ports" "2027-01-01".
+stages (act).
+layers (dyn).
+type pace {easy normal brisk}.
+type way {left right straight}.
+type spot {touched ahead left right}.
+type stand {nose back side any}.
+pred set_pace(pace) : task.
+pred turn_at(way) : task.
+pred stop_now : task.
+pred go_on : task.
+pred resume_plan : task.
+pred what_around : task.
+pred park_at(spot, stand) : task.
+pred agree : task.
+pred never_mind : task.
+namespace task produce (dyn).
+stage act {
+  %% I ask for an {P} pace.
+  pace [dyn] : set_pace(P) -o ().
+  %% I ask for the {D} way at the next fork.
+  turn [dyn] : turn_at(D) -o ().
+  %% I stop.
+  stop [dyn] : stop_now -o ().
+  %% I ask to go on.
+  go [dyn] : go_on -o ().
+  %% I drop what you asked, and drive as usual.
+  resume [dyn] : resume_plan -o ().
+  %% I look around.
+  around [dyn] : what_around -o ().
+  %% I look whether I can stand there.
+  park [dyn] : park_at(S, W) -o ().
+  %% You said yes.
+  yes [dyn] : agree -o ().
+  %% You said no.
+  no [dyn] : never_mind -o ().
+}

@@ -1,0 +1,10 @@
+case: "it looks, asks, and does not move before the yes; then it parks"
+boundaries:
+  - world: [park_at(touched,back), clear, seen(touched), fits(nose,roomy), fits(back,roomy), fits(side,none)]
+    expect: {status: running, fired: [look, offer]}
+  - world: []
+    expect: {status: idle, fired: []}
+  - world: [agree]
+    expect: {status: running, fired: [hear_yes, park]}
+  - world: [stands, rest(done)]
+    expect: {status: running, fired: [parked]}

@@ -1,0 +1,10 @@
+case: "a person beside it, or its own place not known well: it agrees and waits, and begins by itself when that is over"
+boundaries:
+  - world: [park_at(touched,back), unclear(person), seen(touched), fits(nose,roomy), fits(back,roomy), fits(side,none)]
+    expect: {status: running, fired: [look, offer]}
+  - world: [agree]
+    expect: {status: running, fired: [hear_yes, wait]}
+  - world: [unclear(person) 0, unclear(unsure)]
+    expect: {status: running, fired: [wait_on]}
+  - world: [unclear(unsure) 0, clear]
+    expect: {status: running, fired: [park_now]}

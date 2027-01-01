@@ -1,0 +1,4 @@
+case: "the person leaves it open: back first, unless only nose first fits better"
+boundaries:
+  - world: [park_at(touched,any), clear, seen(touched), fits(nose,tight), fits(back,roomy), fits(side,none)]
+    expect: {status: running, fired: [look, choose_first, offer]}

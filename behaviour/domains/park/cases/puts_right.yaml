@@ -1,0 +1,14 @@
+case: "three corrections, each for what is missing, and then it is enough"
+boundaries:
+  - world: [park_at(touched,back), clear, agree 0, seen(touched), fits(nose,roomy), fits(back,roomy), fits(side,none)]
+    expect: {status: running, fired: [look, offer]}
+  - world: [agree]
+    expect: {status: running, fired: [hear_yes, park]}
+  - world: [stands, rest(aside)]
+    expect: {status: running, fired: [shift]}
+  - world: [stands, rest(askew)]
+    expect: {status: running, fired: [straighten]}
+  - world: [stands, rest(along)]
+    expect: {status: running, fired: [roll]}
+  - world: [stands, rest(aside)]
+    expect: {status: running, fired: [enough]}

@@ -1,0 +1,7 @@
+% park — the chair's parking member: the base, and the protocol's tick.
+catalog park 1.
+provenance text "parking over the chair's words" "2027-01-01".
+include "../park_domain.llp".
+#init idle 1
+#steps 8
+#seeds 1

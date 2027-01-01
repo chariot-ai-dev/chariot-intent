@@ -1,0 +1,11 @@
+# task — the person's words to the chair: one intent an utterance, a wish and never a command to the motors. It stands outside the composition, as road's does:
+# it holds no resource, and the chair's image is unchanged.
+display: the task
+line: "what you ask of the chair: a way, a pace, stop and go, parking, yes and no, what is around"
+voice: own
+program: task.llp
+host: chair_host.py:make
+clock: {beats: 1}
+intent: {spec: intent.yaml}
+shared: {set_pace: in, turn_at: in, stop_now: in, go_on: in, resume_plan: in, what_around: in, park_at: in, agree: in, never_mind: in}
+gating: program

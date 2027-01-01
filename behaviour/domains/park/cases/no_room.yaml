@@ -1,0 +1,6 @@
+case: "it does not fit, or there is no such place"
+boundaries:
+  - world: [park_at(touched,side), clear, seen(touched), fits(nose,roomy), fits(back,roomy), fits(side,none)]
+    expect: {status: running, fired: [look, refuse]}
+  - world: [park_at(left,back), unseen(left)]
+    expect: {status: running, fired: [look, no_place]}

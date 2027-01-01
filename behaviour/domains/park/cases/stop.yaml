@@ -1,0 +1,14 @@
+case: "a stop or a person at the stick ends it, before and while it drives"
+boundaries:
+  - world: [park_at(touched,back), clear, seen(touched), fits(nose,roomy), fits(back,roomy), fits(side,none)]
+    expect: {status: running, fired: [look, offer]}
+  - world: [agree]
+    expect: {status: running, fired: [hear_yes, park]}
+  - world: [stop_now]
+    expect: {status: running, fired: [stop_parking]}
+  - world: [park_at(touched,back)]
+    expect: {status: running, fired: [look, offer]}
+  - world: [agree]
+    expect: {status: running, fired: [hear_yes, park]}
+  - world: [person_drives]
+    expect: {status: running, fired: [taken_over]}

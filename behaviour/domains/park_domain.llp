@@ -1,0 +1,120 @@
+% park_domain — parking: the person names a spot and how to stand there, the chair looks, asks, and parks. World facts on the left, a command on the
+% right; every number stays in the host. What geometry finds comes in closed words: whether there is a way, and what is still missing when it stands.
+%   nothing moves unasked       `park_at` is a wish, by touch or by word: the chair looks and answers. It drives only after the person agrees.
+%   a correction is a resource  Three in all, whatever for. So it cannot shuffle for ever, and it says so when it is not as good as it should be.
+%   nobody beside it            A piece begins only with nobody near its way; on the way, the guard and nav hold as on every other drive.
+%   sure of its own place       Beside a bay some centimetres count (chariot-workbench/parking): not sure enough, it does not begin a piece.
+% The pieces are a car's (Ackermann), ahead and back, so the same rules serve another vehicle.
+catalog park_domain 1.
+provenance text "parking: a spot and a way to stand there, asked, answered, driven and put right" "2027-01-01".
+layers (dyn).
+stages (act).
+
+type spot {touched ahead left right}.  % what was touched on the phone; or the free place seen on that side: the host binds them
+type stand {nose back side any}.       % nose first, back first, along the wall; any: the chair says which
+type room {roomy tight none}.          % there is a way with the margins' room; with less; there is none
+type rest {done aside askew along}.    % what is still missing when it stands: the largest, as one word
+type why {person unsure}.               % why it does not begin a piece
+type tries {t3 t2 t1 t0}.
+bwd less(tries, tries).
+less(t3, t2).
+less(t2, t1).
+less(t1, t0).
+bwd last(tries).
+last(t0).
+bwd differ(why, why).
+differ(person, unsure).
+differ(unsure, person).
+bwd other(stand, stand).               % which one is taken when either would do: the first, unless only the second has the better word
+other(back, nose).
+bwd better(room, room).
+better(roomy, tight).
+better(roomy, none).
+better(tight, none).
+bwd no_worse(room, room).
+no_worse(roomy, roomy).
+no_worse(tight, tight).
+no_worse(none, none).
+no_worse(X, Y) :- better(X, Y).
+
+namespace park produce (dyn).
+% the world's readings
+pred park_at(spot, stand) : park.      % the person names it (one tick)
+pred agree : park.                     % the person's yes to what the chair asked (one tick)
+pred never_mind : park.                % the person's no, or no answer for too long (one tick)
+pred stop_now : park.                  % the person's stop (one tick)
+pred person_drives : park.             % a person has the chair
+pred seen(spot) : park.                % there is such a spot, and the search has answered for it: a `fits` for nose, back and side
+pred unseen(spot) : park.              % … there is none
+pred fits(stand, room) : park.
+pred stands : park.                    % a piece is driven to its end and the chair stands (one tick for each piece, with its `rest`)
+pred rest(rest) : park.                % measured while it stands
+pred clear : park.                     % nobody near the next piece's way, and its own place known well enough
+pred unclear(why) : park.              % … or not, and why: exactly one of the two stands; neither while a person drives
+% the member's own
+pred idle : park.
+pred looks(spot, stand) : park.
+pred offers(spot, stand) : park.       % it has asked the person
+pred agreed(spot, stand) : park.       % … who said yes
+pred waits(spot, stand, why) : park.   % … but it cannot begin yet, and has said why
+pred parks(spot, stand) : park.
+pred left(tries) : park.
+
+stage act {
+  %% I look whether I can stand there.
+  look [dyn] : park_at(S, W) * idle -o looks(S, W).
+  %% I look at the other place instead.
+  look_again [dyn] : park_at(S, W) * offers(T, V) -o looks(S, W).
+  %% I am parking already. Say stop first.
+  busy [dyn] : park_at(S, W) * $parks(T, V) -o ().
+  %% I see no place there.
+  no_place [dyn] : looks(S, W) * $unseen(S) -o idle.
+  %% Either would do: I take {W}.
+  choose_first [dyn] : looks(S, any) * $seen(S) * other(W, V) * $fits(W, A) * $fits(V, B) * no_worse(A, B) -o looks(S, W).
+  %% Only {V} fits well: I take that.
+  choose_second [dyn] : looks(S, any) * $seen(S) * other(W, V) * $fits(W, A) * $fits(V, B) * better(B, A) -o looks(S, V).
+  %% I can park there, {W}. Shall I?
+  offer [dyn] : looks(S, W) * $seen(S) * $fits(W, roomy) -o offers(S, W).
+  %% It is tight there, {W}. Shall I?
+  offer_tight [dyn] : looks(S, W) * $seen(S) * $fits(W, tight) -o offers(S, W).
+  %% I do not fit in there.
+  refuse [dyn] : looks(S, W) * $seen(S) * $fits(W, none) -o idle.
+  %% All right, I stay here.
+  leave_it [dyn] : never_mind * offers(T, V) -o idle.
+  %% You said yes.
+  hear_yes [dyn] : agree * offers(S, W) -o agreed(S, W).
+  %% There is nothing to agree to: I do nothing.
+  no_question [dyn] : agree * $idle -o ().
+  %% I park, {W}.
+  park [dyn] : agreed(S, W) * $clear -o parks(S, W) * left(t3).
+  %% I wait: {Y}.
+  wait [dyn] : agreed(S, W) * $unclear(Y) -o waits(S, W, Y).
+  %% I still wait, now for another reason: {Z}.
+  wait_on [dyn] : waits(S, W, Y) * $unclear(Z) * differ(Y, Z) -o waits(S, W, Z).
+  %% It is free now: I park, {W}.
+  park_now [dyn] : waits(S, W, Y) * $clear -o parks(S, W) * left(t3).
+  %% I stand a little beside it: I shift over.
+  shift [dyn] : $parks(S, W) * stands * $clear * rest(aside) * left(N) * less(N, M) -o left(M).
+  %% I stand askew: I straighten up.
+  straighten [dyn] : $parks(S, W) * stands * $clear * rest(askew) * left(N) * less(N, M) -o left(M).
+  %% I am a little too short or too far: I roll there.
+  roll [dyn] : $parks(S, W) * stands * $clear * rest(along) * left(N) * less(N, M) -o left(M).
+  %% I am parked. The brake is on.
+  parked [dyn] : parks(S, W) * stands * rest(done) * left(N) -o idle.
+  %% I stand still a little {R}, and do not get it better. The brake is on.
+  enough [dyn] : parks(S, W) * stands * rest(R) * left(N) * last(N) -o idle.
+  %% You said stop: I stand.
+  stop_parking [dyn] : stop_now * parks(S, W) * left(N) -o idle.
+  %% You said stop: I do not begin.
+  stop_before [dyn] : stop_now * agreed(S, W) -o idle.
+  %% You said stop: I do not wait for it any more.
+  stop_waiting [dyn] : stop_now * waits(S, W, Y) -o idle.
+  %% You said stop: I stay here.
+  stop_asking [dyn] : stop_now * offers(S, W) -o idle.
+  %% A person drives: I am out of it.
+  taken_over [dyn] : $person_drives * parks(S, W) * left(N) -o idle.
+  %% A person drives: I do not begin.
+  taken_before [dyn] : $person_drives * agreed(S, W) -o idle.
+  %% A person drives: I do not wait for it any more.
+  taken_waiting [dyn] : $person_drives * waits(S, W, Y) -o idle.
+}

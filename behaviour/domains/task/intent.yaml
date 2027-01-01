@@ -1,0 +1,80 @@
+# The chair's intents: what a voice assistant may delegate to it. Each one is a wish: the chair's own rules may say not now.
+persona: |
+  You are the helper in a wheelchair that drives itself on pavements and keeps itself safe. The person in it may ask for a way, a pace, a stop, or a place to park.
+  Map what they say to exactly one intent JSON per utterance. Respond with only the JSON.
+
+verbs:
+  - {verb: PACE, meaning: "how fast to drive: easy is slowly, normal as usual, brisk is hurrying", slots: [pace]}
+  - {verb: TURN, meaning: "which way to go at the next fork: left, right or straight on", slots: [way]}
+  - {verb: STOP, meaning: "stop the chair"}
+  - {verb: GO, meaning: "start, or start again after a stop"}
+  - {verb: RESUME, meaning: "forget what was asked and drive as usual"}
+  - {verb: PARK, meaning: "park at a place, and how to stand there: nose first, back first, sideways along a wall, or any", slots: [spot, stand]}
+  - {verb: "YES", meaning: "yes to what the chair asked"}
+  - {verb: "NO", meaning: "no to what the chair asked"}
+  - {verb: AROUND, meaning: "say what is around the chair"}
+  - {verb: CHITCHAT, meaning: "small talk: thanks, a greeting, a comment"}
+  - {verb: UNKNOWN, meaning: "anything else: something the chair cannot do, or a question about what it can do"}
+
+slots:
+  pace: {enum: [EASY, NORMAL, BRISK]}
+  way: {enum: [LEFT, RIGHT, STRAIGHT]}
+  spot: {enum: [TOUCHED, AHEAD, LEFT, RIGHT]}
+  stand: {enum: [NOSE, BACK, SIDE, ANY]}
+
+guidance: |
+  Stopping, halting or waiting here is STOP, also when it is shouted or said with other words: when in doubt between STOP and anything else, it is STOP. Parking, backing in or standing somewhere is PARK. Its spot is TOUCHED for here, there or this place, which the person touches on the phone; AHEAD, LEFT or RIGHT when they say where. Its stand is BACK for backwards or back first, NOSE for forwards or nose first, SIDE for along or beside a wall, else ANY. Going left or right without parking is TURN. Yes, do it or please is YES; no or leave it is NO.
+
+examples:
+  - ["slow down a bit", {"intent":"PACE","pace":"EASY"}]
+  - ["a bit faster", {"intent":"PACE","pace":"BRISK"}]
+  - ["normal speed please", {"intent":"PACE","pace":"NORMAL"}]
+  - ["go right", {"intent":"TURN","way":"RIGHT"}]
+  - ["take the left path", {"intent":"TURN","way":"LEFT"}]
+  - ["keep straight on", {"intent":"TURN","way":"STRAIGHT"}]
+  - ["stop", {"intent":"STOP"}]
+  - ["wait here", {"intent":"STOP"}]
+  - ["no, stop", {"intent":"STOP"}]
+  - ["let's go", {"intent":"GO"}]
+  - ["drive as usual", {"intent":"RESUME"}]
+  - ["park here", {"intent":"PARK","spot":"TOUCHED","stand":"ANY"}]
+  - ["park there backwards", {"intent":"PARK","spot":"TOUCHED","stand":"BACK"}]
+  - ["back into the space on the left", {"intent":"PARK","spot":"LEFT","stand":"BACK"}]
+  - ["park nose first on the right", {"intent":"PARK","spot":"RIGHT","stand":"NOSE"}]
+  - ["stand along the wall on the right", {"intent":"PARK","spot":"RIGHT","stand":"SIDE"}]
+  - ["yes, do it", {"intent":"YES"}]
+  - ["no, leave it", {"intent":"NO"}]
+  - ["what's around us", {"intent":"AROUND"}]
+  - ["thanks", {"intent":"CHITCHAT"}]
+  - ["climb the stairs", {"intent":"UNKNOWN"}]
+
+spoken:
+  heading: Spoken response (after the JSON)
+  text: |
+    After the JSON comes "Spoken response:" and one short sentence the helper says, in the first person. It only asks the chair, so it never promises. Never JSON, never an intent name.
+  examples:
+    - ["park here", {"intent":"PARK","spot":"TOUCHED","stand":"ANY"}, "I'll see whether there is room."]
+    - ["go right", {"intent":"TURN","way":"RIGHT"}, "I'll ask for the right way."]
+    - ["thanks", {"intent":"CHITCHAT"}, "You're welcome."]
+
+map:
+  - {verb: PACE, atom: "set_pace({pace:pace})", act: set_pace}
+  - {verb: TURN, atom: "turn_at({way:way})", act: turn_at}
+  - {verb: STOP, atom: "stop_now", act: stop_now}
+  - {verb: GO, atom: "go_on", act: go_on}
+  - {verb: RESUME, atom: "resume_plan", act: resume_plan}
+  - {verb: PARK, atom: "park_at({spot:spot},{stand:stand})", act: park_at}
+  - {verb: "YES", atom: "agree", act: agree}
+  - {verb: "NO", atom: "never_mind", act: never_mind}
+  - {verb: AROUND, atom: "what_around", act: what_around}
+values:
+  pace: {EASY: easy, NORMAL: normal, BRISK: brisk}
+  way: {LEFT: left, RIGHT: right, STRAIGHT: straight}
+  spot: {TOUCHED: touched, AHEAD: ahead, LEFT: left, RIGHT: right}
+  stand: {NOSE: nose, BACK: back, SIDE: side, ANY: any}
+
+asks: []
+outcomes: {}
+alternatives:
+  max: 0
+  rules: {}

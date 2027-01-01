@@ -1,0 +1,8 @@
+case: "it says that it is tight, and a no leaves it where it is"
+boundaries:
+  - world: [park_at(touched,nose), clear, seen(touched), fits(nose,tight), fits(back,tight), fits(side,none)]
+    expect: {status: running, fired: [look, offer_tight]}
+  - world: [never_mind]
+    expect: {status: running, fired: [leave_it]}
+  - world: [agree]
+    expect: {status: running, fired: [no_question]}
