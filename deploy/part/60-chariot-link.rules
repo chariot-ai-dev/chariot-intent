@@ -3,8 +3,8 @@
 # A phone after it was switched into accessory mode: Google's accessory ids.
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d00", MODE="0660", GROUP="link"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d01", MODE="0660", GROUP="link"
-# A phone before it switches, by its maker: Google, Xiaomi (the phones the application is tried on) and Samsung (the
-# most common other one). A phone of another maker needs its line here and its number in link.json's usb_vendors.
+# A phone before it switches, by its maker: Google (Pixel), Samsung and Xiaomi, three common ones; which phone will be
+# used is not known here. A phone of another maker needs its line here and its number in link.json's usb_vendors.
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="18d1", MODE="0660", GROUP="link"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2717", MODE="0660", GROUP="link"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04e8", MODE="0660", GROUP="link"
