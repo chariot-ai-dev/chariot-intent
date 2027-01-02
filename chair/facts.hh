@@ -46,6 +46,7 @@ struct Settings {
     bool road = false;              // CH-REQ-24: on a road where a person took it. Simulation only
     uint32_t near_sensors = 0;      // how many near-field sensors this chair has; with fewer in the message it is slow
     bool step_out = true;           // slower where somebody can step out of ground that a wall hides. What it costs among many people is not measured yet
+    bool may_step = false;          // slower past somebody who stands beside the way and could step in. Off: a proposal, it costs pace among many people
 };
 
 struct In {                         // what there is at this tick. plan: the planner's newest answer, and the generation it has to be of
@@ -60,6 +61,8 @@ constexpr double kSetOff = 0.1;      // m/s: slower is setting off
 constexpr double kTick = 0.1;         // s from one word to the next
 constexpr double kBetter = 0.5;       // s there has to be more room to things and edges before it goes faster again
 constexpr double kSteps = 1.5;        // m/s of somebody who steps out of where nobody can see them
+constexpr double kNotices = 0.35;     // s from somebody's first step to the chair's first braking: a look, a tick of the rules, the planner's, the brake's delay
+constexpr double kLooksAhead = 3.5;   // m before the outline where somebody who stands counts
 constexpr double kRetry = 1.0;        // s a plan whose way was not free is asked again while the chair stands, moved on to now; then a new one has to come
 constexpr double kFar = 1.0;          // m: farther is ok for every kind
 constexpr double kTouch = 1e-3;       // m: nearer than that to a thing is touching it
@@ -123,11 +126,12 @@ class Bands {
 // What is around, in the chair's own frame of this tick.
 class Around {
   public:
-    bool step_out = false;                             // Settings::step_out
+    bool step_out = false, may_step = false;           // Settings::step_out, may_step
     bool map_ok = false, tracks_ok = false, pose_ok = false;
     bool planned = false, meets = false;               // the way is the plan's; somebody will be nearer than they may be, by the chair's own motion
     double aside = N::speed_max;                       // the same to make room for somebody who comes: they are no reason to stay
     double view = N::speed_max;                        // m/s: what hidden ground before it leaves
+    double stands_by = N::speed_max;                   // m/s: what those who stand beside its way leave
     bool back_free = false;                            // nobody near the outline as it backs up a little
     double keeps = N::speed_max;                       // m/s: what the distances to people leave
     double v = 0, w = 0, stop = 0, way = 0;            // m: the stopping way; the way it is about to go
@@ -149,6 +153,7 @@ class Around {
         if (map_ok) in_map_ = chair::compose(chair::inverse(in.map.pose), in.pose.p);
         route(); bodies(); eyes(); gaps();
         view = N::speed_max; if (step_out) steps_out();
+        stands_by = N::speed_max; if (may_step) steps_in();
     }
     bool unseen() const { return sight > N::view_age_stop + map_age; }      // where it goes, nobody has looked, or not lately
     // a point of the chair's frame -> what is there. Beyond the map, and where nobody has looked: unknown
@@ -339,6 +344,17 @@ class Around {
         }
         view = std::max(view, N::speed_creep);         // it may always come to look round the corner
     }
+    // Somebody who stands beside the way, seen, may walk into it without looking. It is to stand by the time they can be there. Not slower than it sets off with:
+    // those who stand nearer than that would allow are reached too soon for any speed, and a slow chair is only longer in their way.
+    void steps_in() {
+        if (v < -kStill) return;
+        for (uint32_t i = 0; i < n; ++i) {
+            const Body& q = body[i];
+            const double front = q.x - N::hull_front, beside = std::abs(q.y) - N::hull_side - q.r;
+            if (q.kind != chair::TrackKind::person || std::hypot(q.vx, q.vy) > kPersonStill || front < 0 || front > kLooksAhead || beside < 0) continue;
+            stands_by = std::min(stands_by, std::max(N::speed_start, N::decel_sure * (beside / kSteps - kNotices)));
+        }
+    }
     // the speed from which it stands 0.10 m before somebody who starts R away and comes at kSteps while it brakes; and the other way round
     static double before(double r) {
         const double a = N::decel_sure, b = N::brake_delay + kSteps / a, c = r - N::person_stop - kSteps * N::brake_delay;
@@ -517,7 +533,7 @@ using Follows = State<kStream, pred_of(kStream, "follows")>;
 
 class Adapter {
   public:
-    explicit Adapter(const Settings& s = {}) : set_(s) { around.step_out = s.step_out; }
+    explicit Adapter(const Settings& s = {}) : set_(s) { around.step_out = s.step_out; around.may_step = s.may_step; }
 
     bool stop = false;                                // the person's stop came in this tick: the director's own, above all rules
     bool has_goal = false; chair::Pose2 goal;         // where base_link is to go, odom

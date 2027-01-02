@@ -124,6 +124,7 @@ class Director {
         if (!(keeps > 0)) return give(now, {chair::Command::stop, chair::Reason::person, chair::Side::any}, 0);
         if (keeps < most) { most = keeps; limit = {keeps <= N::speed_creep ? chair::Command::creep : chair::Command::slow, chair::Reason::person, chair::Side::any}; }
         if (const double k = facts_.around.view; k < most) { most = k; limit = {k <= N::speed_creep ? chair::Command::creep : chair::Command::slow, chair::Reason::unknown_ground, chair::Side::any}; }
+        if (const double k = facts_.around.stands_by; k < most) { most = k; limit = {chair::Command::slow, chair::Reason::person, chair::Side::any}; }
         const double wish = driver == kPark ? N::speed_slow : facts_.wished();
         double v = std::min({wish, cap, most});
         if (drive.command == chair::Command::creep) v = std::min(v, N::speed_creep);

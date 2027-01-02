@@ -218,6 +218,16 @@ static void unknown_beside() {
         if (gap < N::road_slow) CHECK(w.p.reason == R::unknown_ground); else CHECK(w.p.reason != R::road && w.p.v_max > 0);
     }
 }
+// Somebody who stands beside the way and could step in: as fast as it can stand again before they are there, never slower for it than it sets off with. Off by default
+static void who_stands_by() {
+    const auto v = [](bool on, double beside, double x, double vx, double pace) {
+        rules::Settings s; s.may_step = on; World w(s); w.drives = false; w.more = [](double, double, Cls&, Use& u) { u = Use::sidewalk; }; w.stick.driver = Driver::self; w.run(1); w.say(W::goal, {20, 0, 0}); w.run(1); w.say(W::faster); w.run(0.5);
+        w.pose.v = float(pace); w.men = {{1, TrackKind::person, x, N::hull_side + 0.25 + beside, vx, 0, 0.25}}; w.run(0.3); return double(w.p.v_max); };
+    double was = 0;
+    for (double b = 0.5; b < 4; b += 0.1) { const double a = v(true, b, 3, 0, 1.0); CHECK(a >= was - 1e-6); CHECK(a >= N::speed_start - 1e-6); was = a; if (b < 1.5) CHECK(a < 1.0); CHECK(v(false, b, 3, 0, 1.0) > N::speed_max - 1e-6); }
+    CHECK(was > N::speed_max - 1e-6);
+    CHECK(v(true, 1, 3, 0.9, 1.0) > N::speed_max - 1e-6); CHECK(v(true, 1, 0.3, 0, 1.0) > N::speed_max - 1e-6); CHECK(v(true, 1, 6, 0, 1.0) > N::speed_max - 1e-6);      // who walks along, who is beside it already, who is far off
+}
 static void the_edge() {
     // the way leads over the edge of the sidewalk: slower, then standing before it, then a person is asked
     World w; w.more = [](double x, double, Cls&, Use& u) { if (x > 6) u = Use::road; };
@@ -472,7 +482,7 @@ static void replay() {                                // the same again, bit by 
     }
 }
 int main(int argc, char** argv) {
-    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"after", ground_after_the_word}, {"beside", road_beside}, {"unknown", unknown_beside}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"arrived", arrived}, {"parking", parking}, {"who", who_drives}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"after", ground_after_the_word}, {"beside", road_beside}, {"unknown", unknown_beside}, {"standers", who_stands_by}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"arrived", arrived}, {"parking", parking}, {"who", who_drives}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
     for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
     std::printf("%d checks, %d failed\n", checked, failed);
     return failed ? 1 : 0;
