@@ -19,6 +19,7 @@
 #include <cstdint>
 
 #include "chair/facts.hh"
+#include "chair/missing.hh"
 
 namespace rules {
 
@@ -33,6 +34,7 @@ class Director {
     chair::Permit step(uint64_t now, const chair::PoseAt& pose, const chair::MapView& map, const chair::Tracks& tracks, const chair::Nears& nears,
                        const chair::Stick& stick, const chair::Wish& wish) {
         const In in{now, pose, map, tracks, nears, stick, wish, plan_, generation_};
+        lacks_ = Lacks(in).reason();
         facts_.read(in, play_, moved_);
         if (facts_.stop) play_.stop();
         Told t;
@@ -67,6 +69,8 @@ class Director {
         int held = 0, driver = -1;
         double cap = 0, most = 1e9;                    // m/s: what `paced` allows; what the limits leave
     };
+    // `fault` with its name, when it is an input that is missing: at the moment it happens, so that a hand-over keeps the reason it was made for
+    chair::Reason named(chair::Reason r) const { return r == chair::Reason::fault ? lacks_ : r; }
     Told hear(uint64_t now) {
         Told t;
         if (facts_.by_hand()) ended_ = false;
@@ -74,7 +78,7 @@ class Director {
             const Fired& q = play_.fired()[i];
             const Row* w = row(q);
             if (!w) continue;
-            const Say s{w->command, reason_of(q, *w), side_of(q, *w)};
+            const Say s{w->command, named(reason_of(q, *w)), side_of(q, *w)};
             switch (w->act) {
                 case Act::drive: if (!t.drives || q.member < t.driver) { t.drives = true; t.drive = s; t.driver = q.member; } break;      // one member has the controls, so there is one
                 case Act::asks:
@@ -107,7 +111,7 @@ class Director {
         if (ended_) return give(now, end_, 0);
         if (holds && hold.command == chair::Command::wait && !On::is(play_)) return give(now, hold, 0);      // it may look and ask before it has been started
         if (!On::is(play_)) return give(now, {chair::Command::stop, refused_, chair::Side::any}, 0);
-        if (!paced || !(cap > 0)) return give(now, {chair::Command::stop, paced ? chair::Reason::fault : chair::Reason::none, chair::Side::any}, 0);
+        if (!paced || !(cap > 0)) return give(now, {chair::Command::stop, paced ? named(chair::Reason::fault) : chair::Reason::none, chair::Side::any}, 0);
         const double keeps = facts_.around.keeps;      // the words have steps; the owner's distances to people hold between them, too
         if (holds) {
             // a little aside, or back: the planner chooses, so there has to be room behind it, and it creeps
@@ -154,6 +158,7 @@ class Director {
     bool ended_ = false, moved_ = false;
     int n_ = 0;
     Say end_;
+    chair::Reason lacks_ = chair::Reason::fault;
     chair::Reason refused_ = chair::Reason::asked;     // off: nobody has said go; or why it did not when they did
 };
 

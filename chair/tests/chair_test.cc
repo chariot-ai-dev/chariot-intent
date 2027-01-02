@@ -145,6 +145,21 @@ static void what_is_missing() {
     w.map.t_ns = w.now - 700000000ull; CHECK(says() == "map:old"); w.map.t_ns = w.now + 1; CHECK(says() == "map:future"); w.map.cls = nullptr; w.map.t_ns = w.now; CHECK(says() == "map:bad");
     w.tracks.t_ns = 0; CHECK(says() == "map:bad tracks:none"); char little[12]; CHECK(rules::missing({w.now, w.pose, w.map, w.tracks, w.nears, w.stick, w.wish, w.d.plan(), 1}, false, little, sizeof little) == 2); CHECK(std::string(little) == "map:bad");
 }
+static void why_it_stands() {                         // an input is missing: the permit says which, when it refuses and when it ends a drive
+    const R says[] = {R::no_pose, R::no_map, R::no_tracks, R::no_stick, R::no_pose};
+    for (int i = 0; i < 5; ++i) for (int drives = 0; drives < 2; ++drives) {
+        World w; w.stick.driver = Driver::self; w.run(1);
+        if (drives) { w.say(W::goal, {20, 0, 0}); CHECK(w.until([&] { return w.p.v_max > 0; }, 1)); w.run(1); }
+        bool* keep[] = {&w.keep_pose, &w.keep_map, &w.keep_tracks, &w.keep_stick};
+        if (i < 4) *keep[i] = true; else for (bool* k : keep) *k = true;
+        if (!drives) { w.run(1); w.say(W::goal, {20, 0, 0}); w.wish.valid_ms = 300; }
+        w.run(drives ? 1 : 0.6); CHECK(w.stopped()); CHECK(w.p.reason == says[i]);
+        if (!drives) continue;
+        w.run(7); CHECK(w.p.command == C::hand_over); CHECK(w.p.reason == says[i]);
+        for (bool* k : keep) *k = false;
+        w.run(1); CHECK(w.p.command == C::hand_over); CHECK(w.p.reason == says[i]);      // all there again: why it was handed over stays
+    }
+}
 static void word_before_map() {                       // the word to go comes while the map is still one from before; the next one knows the ground
     for (int how = 0; how < 3; ++how) {
         World w; w.stick.driver = Driver::self; const std::function<void(double, double, Cls&, Use&)> known = w.more, unknown = [](double, double, Cls& c, Use&) { c = Cls::unknown; };
@@ -365,7 +380,7 @@ static void replay() {                                // the same again, bit by 
     }
 }
 int main(int argc, char** argv) {
-    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
     for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
     std::printf("%d checks, %d failed\n", checked, failed);
     return failed ? 1 : 0;
