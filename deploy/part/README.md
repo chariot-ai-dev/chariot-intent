@@ -37,6 +37,13 @@ simulated board, and only there:
 
 It makes the link say "simulation" to the phone and take a spoken go. Remove it and restart the part to undo.
 
+## The hub
+
+Some phones (seen: a Pixel 7) take the accessory request at high speed, come back at SuperSpeed and cannot be
+enumerated there. `usb_hub` names the USB 3 half of the board's hub (`0451:8140`; default: none): the link keeps every
+port of it in SS.Disabled, power on, so that any device there runs at high speed, and says so once in its log; a phone
+already stuck has to be plugged in again.
+
 ## Pairing
 
 At the chair, with the phone plugged in: `sudo -u link touch /var/lib/chair/link/pair`. The file lets one new phone in

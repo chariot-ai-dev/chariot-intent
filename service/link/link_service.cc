@@ -16,7 +16,7 @@ namespace v = vocab;
 namespace {
 
 constexpr long kPairingSeconds = 120;
-constexpr uint64_t kProbeMs = 500, kCheckMs = 100, kStuckMs = 2000;
+constexpr uint64_t kHubMs = 2000, kProbeMs = 500, kCheckMs = 100, kStuckMs = 2000;
 // A phone says a few records a second, pictures included. Far more is a broken one.
 constexpr uint32_t kMessagesPerSecond = 100, kStopsPerSecond = 200;
 
@@ -109,6 +109,10 @@ bool LinkService::start(uint64_t now, const char*& error) noexcept {
     return error = "tcp_address: only 127.0.0.1", false;
   n_vendors_ = read_vendors(cfg_.usb_vendors, vendors_, sizeof vendors_ / sizeof vendors_[0]);
   if (cfg_.carrier == "usb" && !n_vendors_) return error = "usb_vendors: one to eight, in hex, with commas", false;
+  uint16_t hub_vendor = 0, hub_product = 0;
+  if (!cfg_.usb_hub.empty() && !parse_hub_id(cfg_.usb_hub, hub_vendor, hub_product))
+    return error = "usb_hub: vendor:product in hex, four digits each, or empty", false;
+  if (cfg_.carrier == "usb") hub_.set(hub_vendor, hub_product);
   if (mkdir(cfg_.dir.c_str(), 0700) != 0 && errno != EEXIST) return error = "the link's folder cannot be made", false;
   struct stat st;
   if (lstat(cfg_.dir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 077))
@@ -151,6 +155,9 @@ bool LinkService::start(uint64_t now, const char*& error) noexcept {
     if (!usb_) host_.log("carrier usb: built without libusb, or USB cannot be reached: no phone will be found");
   }
   now_ms_ = now;
+  // Before the first phone is looked for.
+  if (const std::string line = hub_.look(); !line.empty()) host_.log(line.c_str());
+  next_hub_ms_ = now + kHubMs;
   started_ = true;
   return true;
 }
@@ -212,6 +219,10 @@ void LinkService::serve(uint64_t now_ns, int wait_ms) noexcept {
 void LinkService::step(uint64_t now_ns, int wait_ms) noexcept {
   if (!started_) return;
   now_ms_ = now_ns / 1000000u;
+  if (now_ms_ >= next_hub_ms_) {
+    next_hub_ms_ = now_ms_ + kHubMs;
+    if (const std::string line = hub_.look(); !line.empty()) host_.log(line.c_str());
+  }
   if (!session_) connect(now_ns);
   if (session_) serve(now_ns, wait_ms);
 

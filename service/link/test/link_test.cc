@@ -14,6 +14,7 @@
 
 #include "carrier_aoa.hh"
 #include "carrier_tcp.hh"
+#include "usb_hub.hh"
 
 using namespace chairlink;
 using Bytes = std::vector<uint8_t>;
@@ -475,6 +476,71 @@ static void test_aoa() {
   }
 }
 
+// A hub's SuperSpeed ports: what is sent to it, byte for byte.
+struct FakeHub : HubControl {
+  std::vector<std::string> log;
+  int state[5] = {0, 5, 4, 0, 0};  // by port: Rx.Detect, already disabled, U0, U0
+  bool deaf = false;
+  int control(uint8_t type, uint8_t request, uint16_t value, uint16_t index, uint8_t* data,
+              uint16_t len) noexcept override {
+    char t[64];
+    snprintf(t, sizeof t, "%02x %u %u %04x %u", type, request, value, index, len);
+    log.push_back(t);
+    const int port = index & 0xff;
+    if (type == 0xa3) {
+      const int s = state[port] << 5 | 1 << 9;  // and powered
+      data[0] = uint8_t(s), data[1] = uint8_t(s >> 8), data[2] = data[3] = 0;
+      return 4;
+    }
+    if (!deaf) state[port] = index >> 8;
+    return 0;
+  }
+};
+
+static void test_hub() {
+  FakeHub h;
+  HubPass p = disable_superspeed(h, 3);
+  CHECK(p.ports == 3 && p.changed == 2 && p.failed == 0);
+  CHECK(h.log == (std::vector<std::string>{"a3 0 0 0001 4", "23 3 5 0401 0", "a3 0 0 0001 4", "a3 0 0 0002 4",
+                                           "a3 0 0 0003 4", "23 3 5 0403 0", "a3 0 0 0003 4"}));
+  h.log.clear();
+  p = disable_superspeed(h, 3);
+  CHECK(p.changed == 0 && p.failed == 0 && h.log.size() == 3);  // nothing is set twice
+  h.deaf = true;
+  p = disable_superspeed(h, 4);
+  CHECK(p.changed == 0 && p.failed == 1);
+  uint16_t v = 0, pr = 0;
+  CHECK(parse_hub_id("0451:8140", v, pr) && v == 0x451 && pr == 0x8140);
+  for (const char* bad : {"", "451:8140", "0451-8140", "0451:814g", "0000:8140", "0451:8140 ", "04:1:8140"})
+    CHECK(!parse_hub_id(bad, v, pr));
+}
+
+// No right to open the hub's node: said once. The sysfs and the nodes are made up.
+static void test_hub_watch() {
+  char dir[] = "/tmp/linkhub.XXXXXX";
+  if (!mkdtemp(dir)) {
+    CHECK(false);
+    return;
+  }
+  const std::string d = dir, e = d + "/2-1";
+  mkdir(e.c_str(), 0700);
+  const char* files[][2] = {{"idVendor", "0451"}, {"idProduct", "8140"}, {"speed", "5000"},
+                            {"busnum", "2"},      {"devnum", "3"},       {"maxchild", "4"}};
+  for (const auto& f : files) {
+    FILE* o = fopen((e + "/" + f[0]).c_str(), "w");
+    if (o) fprintf(o, "%s\n", f[1]), fclose(o);
+  }
+  HubWatch w;
+  w.where(d, d + "/nodes");
+  CHECK(w.look().empty());  // none configured
+  w.set(0x451, 0x8140);
+  CHECK(w.look().find("cannot be opened") != std::string::npos && w.look().empty());
+  w.set(0x451, 0x8142);
+  CHECK(w.look().empty());
+  for (const auto& f : files) unlink((e + "/" + f[0]).c_str());
+  rmdir(e.c_str()), rmdir(dir);
+}
+
 // Random bytes, random damage to a good run, random chunks: nothing may crash, and nothing but a whole handshake opens.
 static void fuzz(int seconds) {
   const time_t end = time(nullptr) + seconds;
@@ -545,6 +611,8 @@ int main(int argc, char** argv) {
     test_key_files();
     test_tcp();
     test_aoa();
+    test_hub();
+    test_hub_watch();
   }
   printf("%d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

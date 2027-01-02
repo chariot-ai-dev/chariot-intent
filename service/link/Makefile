@@ -14,9 +14,9 @@ ifeq ($(shell pkg-config --exists libusb-1.0 && echo y),y)
 USB_FLAGS = -DCHAIRLINK_LIBUSB
 USB_LIBS = -lusb-1.0
 endif
-SRC = noise.cc frames.cc carrier_tcp.cc carrier_aoa.cc carrier_aoa_libusb.cc chair_side.cc contract/gen/chair_link.cc \
+SRC = usb_hub.cc noise.cc frames.cc carrier_tcp.cc carrier_aoa.cc carrier_aoa_libusb.cc chair_side.cc contract/gen/chair_link.cc \
 	chair_facts.cc picture_client.cc link_service.cc
-HDR = noise.hh frames.hh carrier_tcp.hh carrier_aoa.hh chair_side.hh test_picture.hh chair_facts.hh picture_client.hh link_service.hh contract/pb.hh contract/gen/chair_link.hh
+HDR = usb_hub.hh noise.hh frames.hh carrier_tcp.hh carrier_aoa.hh chair_side.hh test_picture.hh chair_facts.hh picture_client.hh link_service.hh contract/pb.hh contract/gen/chair_link.hh
 SAN = -fsanitize=address,undefined -fno-sanitize-recover=all
 
 TESTS = $(OUT)/link_test $(OUT)/chair_test $(OUT)/facts_test $(OUT)/service_test

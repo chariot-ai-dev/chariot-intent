@@ -3,6 +3,7 @@
    "dir": "/var/lib/chair/link",
    "carrier": "usb",
    "usb_vendors": "18d1,2717,04e8",
+   "usb_hub": "0451:8140",
    "pictures": "/run/chair/pictures.sock",
    "chair_id": "chair-sim",
    "simulation": true}}}

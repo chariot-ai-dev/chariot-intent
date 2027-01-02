@@ -9,6 +9,7 @@
 #include "chair_facts.hh"
 #include "chair_side.hh"
 #include "picture_client.hh"
+#include "usb_hub.hh"
 
 namespace chairlink {
 
@@ -19,6 +20,8 @@ struct ServiceConfig {
   int tcp_port = 7411;                      // 0: any free one
   // The makers of phones, in hex: only a device of one of these is asked into accessory mode.
   std::string usb_vendors = "18d1,2717,04e8";
+  // A hub (USB 3 half, "vvvv:pppp") whose ports are kept at high speed (usb_hub.hh); empty: none.
+  std::string usb_hub;
   std::string pictures = "/run/chair/pictures.sock";
   std::string chair_id = "chair";
   bool simulation = false;  // a simulated chair: says so to the phone, and takes a spoken go
@@ -102,6 +105,8 @@ class LinkService : private Port, private Handler, private Output {
   TcpStream tcp_;
   std::unique_ptr<UsbHost> usb_;
   std::unique_ptr<AoaStream> aoa_;
+  HubWatch hub_;
+  uint64_t next_hub_ms_ = 0;
   uint16_t vendors_[8] = {};
   size_t n_vendors_ = 0;
   Outbox outbox_;

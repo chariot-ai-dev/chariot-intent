@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "usb_hub.hh"
 #include "carrier_aoa.hh"
 #include "carrier_tcp.hh"
 #include "chair_side.hh"
@@ -301,6 +302,11 @@ struct LoggedDevice : UsbDevice {
   int bulk_out(const uint8_t* data, int len, int wait_ms) noexcept override { return d->bulk_out(data, len, wait_ms); }
 };
 
+void look_at(HubWatch& hub) {
+  const std::string line = hub.look();
+  if (!line.empty()) puts(line.c_str());
+}
+
 struct LoggedHost : UsbHost {
   UsbHost& h;
   Said said;
@@ -320,6 +326,7 @@ int usage() {
       "           [--freeze READING[@S]] [--wrong-hash] [--silent S] [--restart S]\n"
       "  --tcp         listen on 127.0.0.1:PORT (with a phone: adb reverse tcp:PORT tcp:PORT)\n"
       "  --usb         the cable: the phone's USB vendor (and product) id, in hex\n"
+      "  --usb-hub     keep this hub (its USB 3 half, vvvv:pppp) at high speed, e.g. 0451:8140\n"
       "  --pair        accept one new phone key, once\n"
       "  --freeze      S seconds into a session this reading's samples stop while the link runs (may be repeated)\n"
       "  --wrong-hash  offer another vocabulary hash\n"
@@ -333,6 +340,7 @@ int usage() {
 }  // namespace
 
 int main(int argc, char** argv) {
+  setvbuf(stdout, nullptr, _IOLBF, 0);  // into a journal or a pipe too, each line as it happens
   std::vector<std::string> a(argv + 1, argv + argc);
   const char* error = "";
   if (a.size() == 2 && a[0] == "keygen") {
@@ -343,7 +351,7 @@ int main(int argc, char** argv) {
     printf("%s\n", hex);
     return 0;
   }
-  std::string key_path, paired_path, script_path, journal_path, usb, serial = "0";
+  std::string key_path, paired_path, script_path, journal_path, usb, usb_hub, serial = "0";
   int port = -1;
   bool pair = false, once = false, wrong_hash = false;
   Switches sw;
@@ -352,6 +360,7 @@ int main(int argc, char** argv) {
     const auto value = [&]() { return i + 1 < a.size() ? a[++i] : std::string(); };
     if (a[i] == "--tcp") port = atoi(value().c_str());
     else if (a[i] == "--usb") usb = value();
+    else if (a[i] == "--usb-hub") usb_hub = value();
     else if (a[i] == "--key") key_path = value();
     else if (a[i] == "--paired") paired_path = value();
     else if (a[i] == "--script") script_path = value();
@@ -370,6 +379,12 @@ int main(int argc, char** argv) {
     } else return usage();
   }
   if (key_path.empty() || paired_path.empty() || (port < 0) == usb.empty()) return usage();
+  HubWatch hub;
+  uint16_t hub_vendor = 0, hub_product = 0;
+  if (!usb_hub.empty()) {
+    if (usb.empty() || !parse_hub_id(usb_hub, hub_vendor, hub_product)) return usage();
+    hub.set(hub_vendor, hub_product);
+  }
   if (script_path.empty()) {
     const std::string self = argv[0];
     script_path = self.substr(0, self.find_last_of('/') + 1) + "fake_chair_script.txt";
@@ -437,6 +452,7 @@ int main(int argc, char** argv) {
   fflush(stdout);
   LoggedHost logged(*host);
   for (;;) {
+    look_at(hub);  // at the start, and after a hub reset
     auto s = open_accessory(logged, uint16_t(vendor), int(product), id);
     if (!s) {
       poll(nullptr, 0, 500);

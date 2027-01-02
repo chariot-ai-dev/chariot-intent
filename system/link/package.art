@@ -28,6 +28,7 @@ node atomic ChairLink {
         tcp_address : string = "127.0.0.1"                    // no other is taken
         tcp_port    : uint32 = 7411
         usb_vendors : string = "18d1,2717,04e8"               // makers of phones (hex): only their devices are asked
+        usb_hub     : string = ""                             // a hub kept at high speed, vvvv:pppp; empty: none
         pictures    : string = "/run/chair/pictures.sock"     // chair/picture.hh; absent: no pictures
         chair_id    : string = "chair"
         simulation  : bool = false                            // a simulated chair: takes a spoken go
