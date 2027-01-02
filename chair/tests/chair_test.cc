@@ -268,6 +268,25 @@ static Plan straight(const World& w, double heading, double v, double aside = 0)
     for (uint32_t i = 0; i < 10; ++i) { const float t = 0.1f * float(i); const double s = std::max(0.0, std::min(v * t - 0.5 * t * t, v * v / 2)); p.stop[i] = {t, float(w.pose.p.x + s * std::cos(heading)), float(w.pose.p.y + s * std::sin(heading)), float(heading), 0, 0}; }
     return p;
 }
+// The controller closes the brake after 5 s, and after 15 while the chair waits for people: until then the rules keep the drive, and say all the while whom they wait for
+static void people_take_long() {
+    { World w; w.more = [](double, double y, Cls&, Use& u) { u = std::abs(y) < 0.75 ? Use::sidewalk : Use::road; };      // no way round them
+      w.men = {{1, TrackKind::person, 6, 0.3, 0, 0, 0.25}, {2, TrackKind::person, 6, -0.3, 0, 0, 0.25}}; w.begin(); CHECK(w.until([&] { return w.p.command == C::wait && w.p.reason == R::group; }, 20));
+      const auto g = w.p.generation; for (int i = 0; i < 145; ++i) { w.step(); CHECK((w.p.command == C::wait || w.p.command == C::stop) && (w.p.reason == R::group || w.p.reason == R::person)); }
+      w.men.clear(); CHECK(w.until([&] { return w.p.v_max > 0; }, 2)); CHECK(w.p.generation == g); }
+    { World w; w.begin(); w.run(1); w.men = {{7, TrackKind::person, w.pose.p.x + N::hull_front + 0.3, 0, 0, 0, 0.25}}; w.run(1); const auto g = w.p.generation;      // one who stands before it
+      for (int i = 0; i < 145; ++i) { w.step(); CHECK(w.p.command != C::hand_over && w.p.reason == R::person); }
+      w.men.clear(); CHECK(w.until([&] { return w.p.v_max > 0; }, 2)); CHECK(w.p.generation == g); }
+    for (int s : {4, 8, 12, 14, 17}) {                // somebody where it is to park
+        World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, {3, 0.5, 0}, true); w.run(1); CHECK(w.p.reason == R::asked);
+        w.men = {{7, TrackKind::person, 3, 0.5, 0, 0, 0.25}}; w.run(0.5); w.say(W::yes); CHECK(w.until([&] { return w.fired("park.wait"); }, 1));
+        bool asked = false; for (int i = 0; i < s * 10; ++i) { w.step(); asked |= w.fired("park.too_long"); CHECK(w.stopped()); if (i > 1 && i < 145) CHECK(w.p.command == C::wait && w.p.reason == R::person); }
+        CHECK(asked == (s > 15));
+        w.men.clear(); CHECK(w.until([&] { return w.p.command == C::park && w.p.v_max > 0; }, 2) == (s < 15));
+    }
+    { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, {3, 0.5, 0}, true); w.run(1); w.pose.sigma_xy = 5; w.say(W::yes); CHECK(w.until([&] { return w.fired("park.wait"); }, 1));      // for something else: 5 s
+      bool asked = false; w.run(4.5); CHECK(!w.fired("park.too_long")); w.until([&] { return asked |= w.fired("park.too_long"); }, 1); CHECK(asked); }
+}
 static double beside(const World& w, const Pose2& at) { double g = 1e9; for (const auto& m : w.men) { const Pose2 q = compose(inverse(at), {m.x, m.y, 0}); g = std::min(g, rules::to_hull(q.x, q.y) - m.r); } return g; }
 // Between walls the word must not follow every swing of the plan, nor get better and worse by turns
 static void steady() {
@@ -365,7 +384,7 @@ static void parking() {
     { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, parked_at(2, 3.5, 0), true); w.run(1); CHECK(w.stopped()); CHECK(w.p.reason != R::asked || w.p.command == C::stop); w.say(W::yes); w.run(1); CHECK(w.stopped()); }      // on the road: refused
     { World w; w.stick.driver = Driver::self; w.men = {{3, TrackKind::person, 2.5, -0.9, 0, 0, 0.25}}; w.run(1); w.say(W::park, parked_at(2, 0.5, 0), true); w.run(1); w.say(W::yes); w.run(1); CHECK(w.p.command == C::wait && w.p.reason == R::person);      // somebody beside it
       w.men.clear(); CHECK(w.until([&] { return w.p.command == C::park; }, 1)); }
-    { World w; w.stick.driver = Driver::self; w.men = {{3, TrackKind::person, 2.5, -0.9, 0, 0, 0.25}}; w.run(1); w.say(W::park, parked_at(2, 0.5, 0), true); w.run(1); w.say(W::yes); w.run(3); CHECK(w.until([&] { return w.p.command == C::wait && w.p.reason == R::asked; }, 4)); w.men.clear(); w.run(2); CHECK(w.stopped()); }      // the yes does not last
+    { World w; w.stick.driver = Driver::self; w.men = {{3, TrackKind::person, 2.5, -0.9, 0, 0, 0.25}}; w.run(1); w.say(W::park, parked_at(2, 0.5, 0), true); w.run(1); w.say(W::yes); w.run(13); CHECK(w.p.reason == R::person); CHECK(w.until([&] { return w.p.command == C::wait && w.p.reason == R::asked; }, 4)); w.men.clear(); w.run(2); CHECK(w.stopped()); }      // the yes does not last
     { World w; w.pose.sigma_xy = 0.2f; w.stick.driver = Driver::self; w.run(1); w.say(W::park, parked_at(2, 0.5, 0), true); w.run(1); w.say(W::yes); w.run(1); CHECK(w.stopped()); CHECK(w.p.reason == R::fault); }
     { World w; w.begin(); w.run(2); w.say(W::park, parked_at(w.pose.p.x + 2, 0.5, 0), true); w.run(1); CHECK(w.p.command == C::wait); w.say(W::no); CHECK(w.until([&] { return w.p.command == C::go; }, 2)); }      // not after all: on with the way
 }
@@ -499,7 +518,7 @@ static void replay() {                                // the same again, bit by 
     }
 }
 int main(int argc, char** argv) {
-    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"after", ground_after_the_word}, {"beside", road_beside}, {"unknown", unknown_beside}, {"standers", who_stands_by}, {"behind", stands_behind}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"arrived", arrived}, {"parking", parking}, {"who", who_drives}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"after", ground_after_the_word}, {"beside", road_beside}, {"unknown", unknown_beside}, {"standers", who_stands_by}, {"behind", stands_behind}, {"edge", the_edge}, {"long", people_take_long}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"arrived", arrived}, {"parking", parking}, {"who", who_drives}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
     for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
     std::printf("%d checks, %d failed\n", checked, failed);
     return failed ? 1 : 0;

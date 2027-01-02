@@ -716,6 +716,7 @@ class Adapter {
         // once so near it stays arrived, as the planner does, until it is clearly away: the place it believes to be at moves by centimetres while it stands
         near_ = on_ && has_goal && (dist_goal(in) <= N::goal_near || (near_ && dist_goal(in) < 2 * N::goal_near));
         if (!on_) { lost_ = false; if (ParkIdle::is(play)) there_ = false; return; }
+        // Both of these stay at stand_to_brake: who sees nothing does not know that people are in the way, and ends() is never true for a person
         if (lost_ || blind_ > N::stand_to_brake) f_.set(F::leg_end(E::lost_));
         else if (link_ && in.stick.brake_closed) f_.set(F::leg_end(E::brake_));
         else if (still_ && ParkIdle::is(play)) {
@@ -868,7 +869,6 @@ class Adapter {
         asked_ = asks ? asked_ + dt : 0;
         if (asks && (asked_ > kAnswer || hand_)) f_.set(F::never_mind);
         waits_ = Waits::is(play) ? waits_ + dt : 0;
-        if (waits_ >= N::stand_to_brake) f_.set(F::park_waited);
         survey(in, play);
         if (hand_) return;
         bool beside = false, sure = a.tracks_ok && a.pose_ok && std::isfinite(in.pose.sigma_xy) && in.pose.sigma_xy <= kSure;
@@ -880,6 +880,8 @@ class Adapter {
             }
         }
         f_.set(!sure ? F::unclear(F::Why::unsure_) : beside ? F::unclear(F::Why::person_) : F::clear);
+        // as the controller, which closes the brake then. Once it is clear it goes, however long it has waited
+        if (waits_ >= (beside ? N::stand_to_brake_people : N::stand_to_brake) && !(sure && !beside)) f_.set(F::park_waited);
         if (!parks || !has_place || !a.pose_ok) return;
         if (!still_) piece_moved_ = true;
         piece_stood_ = still_ && moved ? piece_stood_ + dt : 0;
