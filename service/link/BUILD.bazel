@@ -5,7 +5,7 @@ load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 package(default_visibility = ["//visibility:public"])
 
 COPTS = [
-    "-std=c++20",
+    "-std=c++17",
     "-Wno-deprecated-declarations",
 ]
 
@@ -61,6 +61,55 @@ cc_library(
     includes = ["."],
     linkopts = ["-lcrypto"],
     deps = [":records"],
+)
+
+# The link's core: the chair's values as records, requests as wishes. No Theia, no I/O.
+cc_library(
+    name = "facts",
+    srcs = ["chair_facts.cc"],
+    hdrs = ["chair_facts.hh"],
+    copts = COPTS,
+    includes = ["."],
+    deps = [
+        ":records",
+        "@chariot_contracts//include/chair",
+    ],
+)
+
+cc_library(
+    name = "service",
+    srcs = [
+        "link_service.cc",
+        "picture_client.cc",
+    ],
+    hdrs = [
+        "link_service.hh",
+        "picture_client.hh",
+    ],
+    copts = COPTS,
+    includes = ["."],
+    deps = [
+        ":chair_side",
+        ":facts",
+        ":transport",
+        "@chariot_contracts//include/chair",
+    ],
+)
+
+cc_test(
+    name = "facts_test",
+    size = "small",
+    srcs = ["test/facts_test.cc"],
+    copts = COPTS,
+    deps = [":facts"],
+)
+
+cc_test(
+    name = "service_test",
+    size = "medium",
+    srcs = ["test/service_test.cc"],
+    copts = COPTS,
+    deps = [":service"],
 )
 
 cc_binary(

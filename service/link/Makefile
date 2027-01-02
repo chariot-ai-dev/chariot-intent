@@ -8,16 +8,20 @@
 CXX ?= g++
 GO ?= go
 OUT ?= ../../out
-FLAGS = -std=c++20 -O1 -g -Wall -Wextra -Wno-deprecated-declarations -I.
+CONTRACTS ?= ../../../chariot-contracts/include
+FLAGS = -std=c++17 -O1 -g -Wall -Wextra -Wno-deprecated-declarations -I. -I$(CONTRACTS)
 ifeq ($(shell pkg-config --exists libusb-1.0 && echo y),y)
 USB_FLAGS = -DCHAIRLINK_LIBUSB
 USB_LIBS = -lusb-1.0
 endif
-SRC = noise.cc frames.cc carrier_tcp.cc carrier_aoa.cc carrier_aoa_libusb.cc chair_side.cc contract/gen/chair_link.cc
-HDR = noise.hh frames.hh carrier_tcp.hh carrier_aoa.hh chair_side.hh test_picture.hh contract/pb.hh contract/gen/chair_link.hh
+SRC = noise.cc frames.cc carrier_tcp.cc carrier_aoa.cc carrier_aoa_libusb.cc chair_side.cc contract/gen/chair_link.cc \
+	chair_facts.cc picture_client.cc link_service.cc
+HDR = noise.hh frames.hh carrier_tcp.hh carrier_aoa.hh chair_side.hh test_picture.hh chair_facts.hh picture_client.hh link_service.hh contract/pb.hh contract/gen/chair_link.hh
 SAN = -fsanitize=address,undefined -fno-sanitize-recover=all
 
-all: $(OUT)/fake_chair $(OUT)/link_test $(OUT)/chair_test
+TESTS = $(OUT)/link_test $(OUT)/chair_test $(OUT)/facts_test $(OUT)/service_test
+
+all: $(OUT)/fake_chair $(TESTS)
 
 $(OUT)/fake_chair: fake_chair.cc $(SRC) $(HDR) fake_chair_script.txt
 	@mkdir -p $(OUT)
@@ -32,10 +36,12 @@ $(OUT)/record_echo: test/record_echo.cc contract/gen/chair_link.cc contract/gen/
 	@mkdir -p $(OUT)
 	$(CXX) $(FLAGS) $(SAN) test/record_echo.cc contract/gen/chair_link.cc -o $@
 
-check: $(OUT)/link_test $(OUT)/chair_test
+check: $(TESTS)
 	python3 -I contract/gen.py --check
 	$(OUT)/link_test
 	$(OUT)/chair_test
+	$(OUT)/facts_test
+	$(OUT)/service_test
 
 check-go: $(OUT)/record_echo
 	cd contract/gen/go && ECHO=$(abspath $(OUT)/record_echo) $(GO) test -count=1 -v ./...
