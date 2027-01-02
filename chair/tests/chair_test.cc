@@ -293,6 +293,28 @@ static void parking() {
     { World w; w.pose.sigma_xy = 0.2f; w.stick.driver = Driver::self; w.run(1); w.say(W::park, parked_at(2, 0.5, 0), true); w.run(1); w.say(W::yes); w.run(1); CHECK(w.stopped()); CHECK(w.p.reason == R::fault); }
     { World w; w.begin(); w.run(2); w.say(W::park, parked_at(w.pose.p.x + 2, 0.5, 0), true); w.run(1); CHECK(w.p.command == C::wait); w.say(W::no); CHECK(w.until([&] { return w.p.command == C::go; }, 2)); }      // not after all: on with the way
 }
+static void who_drives() {                            // people come and go as chance has it, for an hour: when nobody is in the way and nothing is missing, somebody moves the chair
+    uint64_t r = 7; const auto chance = [&](double a, double b) { r = r * 6364136223846793005ull + 1442695040888963407ull; return a + (b - a) * double(r >> 40) / double(1 << 24); };
+    for (int seed = 0; seed < 40; ++seed) {
+        World w; w.drives = false; w.more = [](double, double y, Cls& c, Use&) { if (std::abs(y) > 1.3) c = Cls::wall; }; w.stick.driver = Driver::self; w.run(1); w.say(W::goal, {20, 0, 0}); w.run(1);
+        int nobody = 0, most = 0, drove = 0, next = 0;
+        for (int k = 0; k < 900; ++k) {
+            if (k == next) {
+                next += int(chance(2, 15));
+                w.men.clear();
+                const int how = int(chance(0, 5));     // nobody; two who stand in the way; a stream; somebody who comes; all of them
+                if (how == 1 || how == 4) for (int i = 0; i < 2; ++i) w.men.push_back({uint32_t(1 + i), TrackKind::person, 2.2, -0.4 + 0.8 * i, 0, 0, 0.25});
+                if (how == 2 || how == 4) for (int i = 0; i < 4; ++i) w.men.push_back({uint32_t(10 + i), TrackKind::person, 2.5 + i, 0.8 + chance(-0.1, 0.1), 0.9, 0, 0.25});
+                if (how == 3) w.men.push_back({20, TrackKind::person, 2, chance(-0.5, 0.5), -1.2, 0, 0.25});
+            }
+            if (k % 150 == 149) { w.stick.brake_closed = true; w.run(0.3); w.stick.brake_closed = false; w.run(0.3); w.say(W::resume); w.run(0.3); }
+            w.step(); drove += w.p.v_max > 0;
+            nobody = w.p.command == C::wait && w.p.reason == R::fault ? nobody + 1 : 0; most = std::max(most, nobody);
+        }
+        CHECK(most == 0); CHECK(drove > 100);
+        if (std::getenv("WHO")) std::printf("who_drives %d: most %d, drove %d\n", seed, most, drove);
+    }
+}
 static void broken_off() {                            // the brake closes in the middle of a manoeuvre: "go on" means that manoeuvre, and it asks again. After a stop it does not
     for (bool stops : {false, true}) {
         World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, {3, 0.5, 0}, true); w.run(1); w.say(W::yes); w.until([&] { return w.p.command == C::park; }, 1); w.run(1);
@@ -401,7 +423,7 @@ static void replay() {                                // the same again, bit by 
     }
 }
 int main(int argc, char** argv) {
-    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"who", who_drives}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
     for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
     std::printf("%d checks, %d failed\n", checked, failed);
     return failed ? 1 : 0;

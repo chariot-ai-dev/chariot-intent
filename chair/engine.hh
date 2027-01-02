@@ -224,7 +224,7 @@ class Play {                                         // the whole composition
 
     void restart() {
         for (int m = 0; m < image_->n; ++m) s_[m].start(image_->members[m], seed_);
-        holder_ = -1; stop_ = 0; faults_ = 0; n_ = 0;
+        holder_ = -1; gen_ = 0; stop_ = 0; faults_ = 0; n_ = 0;
         for (int m = 0; m < kMembers; ++m) last_[m] = -1;
         queued_ = 0;
     }
@@ -301,6 +301,7 @@ class Play {                                         // the whole composition
                 const Member& M = image_->members[t.who];
                 Session& s = s_[t.who];
                 const int of = t.who;                 // each of them names its member first, and there is one resource
+                if (pass == 0 && t.port == kGen) gen_ = t.gen;
                 if (pass == 0 && t.port == kGen && M.gen >= 0) {
                     const Pred& p = M.preds[M.gen];
                     const int gens = p.cells / (image_->n - 1);
@@ -330,7 +331,10 @@ class Play {                                         // the whole composition
         }
         for (int m = 0; m < d; ++m) {
             for (int k = 0; k < reports_[m][kWant][0]; ++k) s.add(pred(d, image_->d_want) + m);
-            for (int g = 0; g < 4; ++g) for (int k = 0; k < reports_[m][kReleased][g]; ++k) s.add(pred(d, image_->d_released) + 4 * m + g);
+            // Who gives back what it only waits for says so with the number of its last grant, and the director takes its ticket away because that number is not the
+            // newest. The numbers go round after four: an old one can look like the newest, the ticket stays, and one day the controls go to a member that does not
+            // want them any more, and stay there. Here it is known who holds them: an old number is made to look old
+            for (int g = 0; g < 4; ++g) for (int k = 0; k < reports_[m][kReleased][g]; ++k) s.add(pred(d, image_->d_released) + 4 * m + (m != holder_ && g == gen_ ? (g + 1) % 4 : g));
             for (int k = 0; k < reports_[m][kActive][0]; ++k) s.add(pred(d, image_->d_active) + m);
             for (int k = 0; k < reports_[m][kDone][0]; ++k) s.add(pred(d, image_->d_done) + m);
         }
@@ -341,7 +345,7 @@ class Play {                                         // the whole composition
     Session s_[kMembers];
     Facts spent_[kMembers];
     bool now_[kMembers] = {}, ran_[kMembers] = {}, did_[kMembers] = {}, cut_[kMembers] = {};
-    int last_[kMembers], holder_ = -1, stop_ = 0, n_ = 0, queued_ = 0;
+    int last_[kMembers], holder_ = -1, gen_ = 0, stop_ = 0, n_ = 0, queued_ = 0;
     uint32_t faults_ = 0;
     uint8_t reports_[kMembers][kOther + 1][4];
     Told told_[kMembers * 8];
