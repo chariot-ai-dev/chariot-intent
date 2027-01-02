@@ -72,6 +72,7 @@ constexpr double kGroupAhead = 2.5;   // m before the outline where a group is i
 constexpr double kTraffic = 0.5;      // m: a vehicle or a bicycle will come nearer than that …
 constexpr double kTrafficTime = 2.5;  // s … by then
 constexpr double kPatienceEnd = 2.0;  // s it may go on and does not, with a road before it: the way ends there
+constexpr double kLooks = 1.0;        // s after a word to go: so long the ground map may need until it knows the ground round the chair
 constexpr double kAnswer = 30.0;      // s a question stands
 constexpr double kPlaceFar = 4.0;     // m: a place to park farther off is not seen well enough
 constexpr double kBeside = 1.0;       // m from the way of a manoeuvre: somebody there, and no piece begins
@@ -676,8 +677,8 @@ class Adapter {
         else f_.set(F::may_start);
 
         // A word to go is judged by a ground map that is newer than the word: with it somebody vouches for the ground round the chair, and a map from before does
-        // not know of that. Until then it stands, as long as it is valid; what a map does not decide is decided at once
-        if (start_ && (f_.has(F::no_start(E::person_)) || f_.has(F::no_start(E::stop_)) || f_.has(F::no_start(E::brake_)) || (a.map_ok && a.tracks_ok && known_ && in.map.t_ns > start_ns_) || 1e-6 * double(in.now - start_ns_) >= double(start_ms_))) {
+        // not know of that, and the first ones after the word may not, either. Until then it stands, as long as it is valid; what a map does not decide is decided at once
+        if (start_ && (f_.has(F::no_start(E::person_)) || f_.has(F::no_start(E::stop_)) || f_.has(F::no_start(E::brake_)) || (a.map_ok && a.tracks_ok && known_ && in.map.t_ns > start_ns_ && !(f_.has(F::no_start(E::unknown_)) && in.now - start_ns_ < uint64_t(1e9 * kLooks))) || 1e-6 * double(in.now - start_ns_) >= double(start_ms_))) {
             start_ = false;
             f_.set(F::go_on);
             if (start_yes_ && f_.has(F::may_start)) f_.set(F::agree);      // refused: the question stands

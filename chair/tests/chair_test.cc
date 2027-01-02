@@ -133,7 +133,7 @@ static void why_not() {                               // told to go, with someth
     for (int i = 0; i < 6; ++i) for (int side : {-1, 1}) {
         World w; w.stick.driver = Driver::self;
         w.more = [&, side](double x, double y, Cls& c, Use& u) { if (std::abs(x) < 1.5 && y * side > N::hull_side + (i == 5 ? -0.03 : 0.02) && y * side < 1) { c = what[i].first; u = what[i].second; } };
-        w.run(1); w.say(W::goal, {20, 0, 0}); w.run(0.5); CHECK(w.stopped()); CHECK(w.p.command == C::stop); CHECK(w.p.reason == says[i]);
+        w.run(1); w.say(W::goal, {20, 0, 0}); w.run(i == 2 || i == 3 ? 1.3 : 0.5); CHECK(w.stopped()); CHECK(w.p.command == C::stop); CHECK(w.p.reason == says[i]);
     }
 }
 static void what_is_missing() {
@@ -180,6 +180,33 @@ static void word_before_map() {                       // the word to go comes wh
     { World w; w.stick.driver = Driver::self; w.run(1); w.keep_map = true; w.say(W::goal, {20, 0, 0}); w.run(1); w.say(W::goal, {15, 0, 0}); w.step(); w.keep_map = false; CHECK(w.until([&] { return w.p.v_max > 0; }, 0.4)); CHECK(std::abs(w.p.goal.x - 15) < 1e-6); }      // the later place counts
     { World w; w.stick.driver = Driver::self; w.run(1); w.keep_map = true; w.run(1); w.say(W::goal, {20, 0, 0}); double at = 0; for (int i = 1; i <= 40 && !at; ++i) { w.step(); if (w.fired("wc.refuse_start")) at = 0.1 * i; if (i == 10) w.say(W::go); } CHECK(at > 2.9 && at < 3.3); }
     { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, {3, 0.5, 0}, true); w.run(1); w.keep_map = true; w.say(W::yes); w.step(); CHECK(w.stopped()); w.keep_map = false; CHECK(w.until([&] { return w.p.command == C::park; }, 0.4)); }
+}
+// Before a person's word nothing is called sidewalk, for nobody has seen the ring round the chair; after it, it is there within some tenths of a second, in one of the next maps
+static void ground_after_the_word() {
+    const std::function<void(double, double, Cls&, Use&)> known = [](double, double, Cls&, Use&) {}, unjoined = [](double, double, Cls&, Use& u) { u = Use::unknown; },
+        ring = [](double x, double y, Cls& c, Use& u) { const double d = rules::to_hull(x, y); if (d < 0.5) c = Cls::unknown; else u = Use::unknown; };
+    for (const auto& before : {unjoined, ring}) for (int late : {1, 3, 6, 9}) {
+        World w; w.stick.driver = Driver::self; w.more = before; w.run(1); w.say(W::goal, {20, 0, 0});
+        for (int i = 0; i < late; ++i) { w.step(); CHECK(w.stopped()); CHECK(!w.fired("wc.refuse_start")); }
+        w.more = known; CHECK(w.until([&] { return w.p.v_max > 0; }, 0.4)); CHECK(w.p.command == C::go);
+    }
+    for (const auto& before : {unjoined, ring}) {      // it does not come: after a second the true reason, and no start later by itself
+        World w; w.stick.driver = Driver::self; w.more = before; w.run(1); w.say(W::goal, {20, 0, 0}); double at = 0;
+        for (int i = 1; i <= 30 && !at; ++i) { w.step(); CHECK(w.stopped()); if (w.fired("wc.refuse_start")) at = 0.1 * i; }
+        CHECK(at > 0.9 && at < 1.3); CHECK(w.p.reason == R::unknown_ground); w.more = known; w.run(2); CHECK(w.stopped());
+    }
+    { World w; w.stick.driver = Driver::self; w.pose.p.y = 1.9; w.run(1); w.say(W::goal, {20, 0, 0}); bool no = false; w.until([&] { return no |= w.fired("wc.refuse_start"); }, 0.3); CHECK(no); CHECK(w.p.reason == R::road); }      // on a road: known, and said at once
+}
+// A road beside the sidewalk is its edge, kerb or not: the same distances, the same words
+static void road_beside() {
+    for (bool kerb : {false, true}) for (int side : {1, -1}) for (double gap : {0.12, 0.17, 0.24, 0.27, 0.34, 0.45}) {
+        World w; w.drives = false;
+        w.more = [&](double, double y, Cls& c, Use& u) { const double b = y * side - N::hull_side; u = b > gap ? Use::road : Use::sidewalk; if (kerb && b > gap && b < gap + 0.11) c = Cls::kerb; };
+        w.stick.driver = Driver::self; w.run(1); w.say(W::goal, {20, 0, 0}); w.run(1.5); w.pose.v = 0.3f; w.run(1);
+        const double word = gap > N::road_slow + 0.03 ? N::speed_start : gap > N::road_creep + 0.03 ? N::speed_slow : N::speed_creep;
+        if (std::getenv("WHO")) std::printf("kerb %d side %d gap %.2f: v %.2f reason %d\n", kerb, side, gap, w.p.v_max, int(w.p.reason));
+        CHECK(std::abs(w.p.v_max - word) < 1e-6); if (word < N::speed_start) CHECK(w.p.reason == R::road);
+    }
 }
 static void the_edge() {
     // the way leads over the edge of the sidewalk: slower, then standing before it, then a person is asked
@@ -435,7 +462,7 @@ static void replay() {                                // the same again, bit by 
     }
 }
 int main(int argc, char** argv) {
-    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"arrived", arrived}, {"parking", parking}, {"who", who_drives}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"after", ground_after_the_word}, {"beside", road_beside}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"arrived", arrived}, {"parking", parking}, {"who", who_drives}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
     for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
     std::printf("%d checks, %d failed\n", checked, failed);
     return failed ? 1 : 0;
