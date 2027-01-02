@@ -1,0 +1,36 @@
+// link: the line to the rider's phone (CH-IF-002):
+//   ChairLink  what the chair's messages say, as records for the phone; the phone's requests as a person's wishes.
+// Its one sender is the wish, the same message the rules take from a stick or a screen. It has no way to the guard, the
+// controller or the motors. The logic is //service/link, tested without Theia.
+package system.link
+
+import system.drive.*
+import system.mavlink.*
+
+node atomic ChairLink {
+    tipc type=0xD07D2C01 instance=0
+    requires_timers
+    reporting = true
+    tag = "Link"
+    ports {
+        receiver pose_in   requires PoseOdomFeed
+        receiver stick_in  requires StickFeed
+        receiver permit_in requires DrivePermitFeed
+        receiver tracks_in requires TrackFeed
+        receiver plan_in   requires DrivePlanFeed
+        receiver mav_in    requires MavStateFeed
+        receiver health_in requires MavHealthFeed
+        sender   wish_out  provides WishFeed
+    }
+    params {
+        dir         : string = "/var/lib/chair/link"          // keys, the paired phone, numbers: mode 0700, its user's
+        carrier     : string = "usb"                          // or tcp: development only
+        tcp_address : string = "127.0.0.1"                    // no other is taken
+        tcp_port    : uint32 = 7411
+        usb_vendor  : uint32 = 6353                           // 0x18d1: only such a device is asked into accessory mode
+        usb_product : uint32 = 0                              // 0: any of the vendor's
+        pictures    : string = "/run/chair/pictures.sock"     // chair/picture.hh; absent: no pictures
+        chair_id    : string = "chair"
+        simulation  : bool = false                            // a simulated chair: takes a spoken go
+    }
+}
