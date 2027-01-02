@@ -217,6 +217,8 @@ static void test_start_refuses() {
   ServiceConfig c = config(d);
   c.tcp_address = "0.0.0.0";
   CHECK(!LinkService(c, h).start(1, error));
+  c = config(d), c.carrier = "usb", c.usb_vendors = "18d1,*";
+  CHECK(!LinkService(c, h).start(1, error));
   c = config(d), c.carrier = "wifi";
   CHECK(!LinkService(c, h).start(1, error));
   c = config(d);

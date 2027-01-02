@@ -44,6 +44,21 @@ uint64_t read_number(const std::string& path) noexcept {
   return n > 0 ? strtoull(text, nullptr, 10) : 0;
 }
 
+// "18d1,2717": one to `most` of them, each four hex digits at most and not 0.
+size_t read_vendors(const std::string& text, uint16_t* out, size_t most) noexcept {
+  size_t n = 0;
+  for (const char* p = text.c_str(); n < most;) {
+    char* end = nullptr;
+    const unsigned long v = strtoul(p, &end, 16);
+    if (end == p || !v || v > 0xffff) return 0;
+    out[n++] = static_cast<uint16_t>(v);
+    if (!*end) return n;
+    if (*end != ',') return 0;
+    p = end + 1;
+  }
+  return 0;
+}
+
 }  // namespace
 
 int Outbox::read(uint8_t* buf, int cap, int wait_ms) noexcept {
@@ -92,6 +107,8 @@ bool LinkService::start(uint64_t now, const char*& error) noexcept {
   if (cfg_.carrier != "usb" && cfg_.carrier != "tcp") return error = "carrier: usb or tcp", false;
   if (cfg_.carrier == "tcp" && cfg_.tcp_address != "127.0.0.1")
     return error = "tcp_address: only 127.0.0.1", false;
+  n_vendors_ = read_vendors(cfg_.usb_vendors, vendors_, sizeof vendors_ / sizeof vendors_[0]);
+  if (cfg_.carrier == "usb" && !n_vendors_) return error = "usb_vendors: one to eight, in hex, with commas", false;
   if (mkdir(cfg_.dir.c_str(), 0700) != 0 && errno != EEXIST) return error = "the link's folder cannot be made", false;
   struct stat st;
   if (lstat(cfg_.dir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 077))
@@ -146,7 +163,7 @@ void LinkService::connect(uint64_t now_ns) noexcept {
   } else if (usb_ && now_ms_ >= next_probe_ms_) {
     next_probe_ms_ = now_ms_ + kProbeMs;
     // No settling wait here: a phone that was just asked is found at a later probe.
-    aoa_ = open_accessory(*usb_, static_cast<uint16_t>(cfg_.usb_vendor), cfg_.usb_product, AccessoryId{}, 0);
+    for (size_t i = 0; i < n_vendors_ && !aoa_; i++) aoa_ = open_accessory(*usb_, vendors_[i], -1, AccessoryId{}, 0);
     stream = aoa_.get();
     opt.handshake_ms = 30000;  // the phone may still be asking its person
   }

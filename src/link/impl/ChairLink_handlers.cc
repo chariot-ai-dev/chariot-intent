@@ -43,9 +43,7 @@ void ChairLink::init(ChairLinkState& s) {
     c.carrier = cfg.str("carrier", c.carrier);
     c.tcp_address = cfg.str("tcp_address", c.tcp_address);
     c.tcp_port = int(cfg.u32("tcp_port", uint32_t(c.tcp_port)));
-    c.usb_vendor = int(cfg.u32("usb_vendor", uint32_t(c.usb_vendor)));
-    const uint32_t product = cfg.u32("usb_product", 0);
-    c.usb_product = product ? int(product) : -1;
+    c.usb_vendors = cfg.str("usb_vendors", c.usb_vendors);
     c.pictures = cfg.str("pictures", c.pictures);
     c.chair_id = cfg.str("chair_id", c.chair_id);
     c.simulation = cfg.boolean("simulation", false);

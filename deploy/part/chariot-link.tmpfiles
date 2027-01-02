@@ -1,0 +1,3 @@
+# /usr/lib/tmpfiles.d/chariot-link.conf, by the chair's package: the link's own folder (keys, the paired phone).
+d /var/lib/chair      0755 root root -
+d /var/lib/chair/link 0700 link link -

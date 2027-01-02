@@ -27,8 +27,7 @@ node atomic ChairLink {
         carrier     : string = "usb"                          // or tcp: development only
         tcp_address : string = "127.0.0.1"                    // no other is taken
         tcp_port    : uint32 = 7411
-        usb_vendor  : uint32 = 6353                           // 0x18d1: only such a device is asked into accessory mode
-        usb_product : uint32 = 0                              // 0: any of the vendor's
+        usb_vendors : string = "18d1,2717,04e8"               // makers of phones (hex): only their devices are asked
         pictures    : string = "/run/chair/pictures.sock"     // chair/picture.hh; absent: no pictures
         chair_id    : string = "chair"
         simulation  : bool = false                            // a simulated chair: takes a spoken go

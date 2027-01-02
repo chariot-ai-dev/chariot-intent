@@ -1,0 +1,11 @@
+// The phone link as a part of its own (deploy/part): one process with the one node.
+package system.linkpart
+
+import system.link.*
+
+composition LinkProc {
+    prototype ChairLink chair_link
+}
+cluster LinkPart {
+    composition LinkProc link
+}

@@ -7,6 +7,10 @@
 
 namespace chairlink {
 
+// In Figures: not known (CH-IF-002). A 0 left on the wire reads as a real 0.
+constexpr uint32_t kBatteryUnknown = 255;
+constexpr float kWhUnknown = -1.0f;
+
 // The chair's wishes that one request turns into, in their order.
 struct Wishes {
   uint32_t n = 0;

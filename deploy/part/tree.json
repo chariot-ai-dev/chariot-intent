@@ -1,0 +1,4 @@
+{"name": "link", "version": "@VERSION@", "strategy": "one_for_one", "max_restarts": 3, "max_seconds": 60,
+ "children": [{"name": "link-phone", "type": "worker", "restart": "permanent", "shutdown": 2000, "user": "link",
+               "memory_max_bytes": 67108864, "core": false, "start_cmd": ["@DIR@/link"],
+               "nodes": [{"name": "chair_link", "tipc_type": "0xD07D2C01", "tipc_instance": "0"}]}]}

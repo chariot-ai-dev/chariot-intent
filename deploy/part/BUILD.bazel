@@ -1,0 +1,30 @@
+# The phone link as a part of its own (README.md).
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+
+cc_library(
+    name = "log",
+    hdrs = ["main/lib/Log.hh"],
+    includes = ["main"],
+    deps = ["@pero_theia//platform/runtime:runtime"],
+)
+
+cc_library(
+    name = "own_config",
+    srcs = ["own_config.cc"],
+    copts = ["-std=c++17", "-Wall", "-Wextra"],
+    alwayslink = True,
+)
+
+cc_binary(
+    name = "link",
+    srcs = ["main/main.cc"],
+    copts = ["-std=c++17", "-Wall", "-Wextra"],
+    linkopts = ["-lpthread"],
+    deps = [
+        ":log",
+        ":own_config",
+        "//src/link/impl:link_impl",
+        "//src/link/lib:link_lib",
+        "@pero_theia//platform/supervisor/tombstone:tombstone",
+    ],
+)

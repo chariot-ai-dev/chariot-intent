@@ -206,12 +206,32 @@ static void test_figures() {
   t.t[0].kind = chair::TrackKind::person, t.t[0].x = 10, t.t[0].y = 7;
   t.t[1].kind = chair::TrackKind::vehicle, t.t[1].x = 9, t.t[1].y = 5;
   f.tracks(t);
-  CHECK(f.figures(g, kNow) && g.speed_mps == 0.4f && g.battery_percent == 0 && g.step_auto_mm == 20 &&
+  CHECK(f.figures(g, kNow) && g.speed_mps == 0.4f && g.battery_percent == kBatteryUnknown && g.step_auto_mm == 20 &&
         g.step_manual_mm == 40);
   CHECK(g.people.n == 1 && std::fabs(g.people.at[0].forward - 2) < 1e-4 && std::fabs(g.people.at[0].left) < 1e-4);
   CHECK(g.objects.n == 1 && std::fabs(g.objects.at[0].left - 1) < 1e-4);
+  CHECK(g.usable_wh == kWhUnknown);  // no source: never "no energy left"
   f.battery(77, kNow);
   CHECK(f.figures(g, kNow) && g.battery_percent == 77);
+  f.battery(0, kNow);
+  CHECK(f.figures(g, kNow) && g.battery_percent == 0);  // an empty battery is a real word
+  f.battery(-1, kNow);
+  CHECK(f.figures(g, kNow) && g.battery_percent == kBatteryUnknown);
+  f.battery(101, kNow);
+  CHECK(f.figures(g, kNow) && g.battery_percent == kBatteryUnknown);
+  f.battery(77, kNow - 3001);  // old
+  CHECK(f.figures(g, kNow) && g.battery_percent == kBatteryUnknown);
+  // A speed or a pose that is not known has no value to say so: there is no record, and so no 0.
+  ChairFacts h(1);
+  h.battery(50, kNow);
+  h.pose(pose(kNow - 1001));
+  CHECK(!h.figures(g, kNow));
+  h.pose(pose(kNow, NAN));
+  CHECK(!h.figures(g, kNow));
+  chair::PoseAt nowhere = pose(kNow);
+  nowhere.p.x = NAN;
+  h.pose(nowhere);
+  CHECK(!h.figures(g, kNow));
   p.epoch = 2;  // another odometry frame: nothing older may be joined with it
   f.pose(p);
   CHECK(f.figures(g, kNow) && !g.people.n && !g.objects.n);

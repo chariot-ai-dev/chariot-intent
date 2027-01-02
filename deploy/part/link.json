@@ -1,0 +1,8 @@
+{"package": "system.linkpart",
+ "nodes": {"chair_link": {
+   "dir": "/var/lib/chair/link",
+   "carrier": "usb",
+   "usb_vendors": "18d1,2717,04e8",
+   "pictures": "/run/chair/pictures.sock",
+   "chair_id": "chair",
+   "simulation": false}}}

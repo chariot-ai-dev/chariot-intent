@@ -17,7 +17,8 @@ struct ServiceConfig {
   std::string carrier = "usb";              // usb, or tcp for development
   std::string tcp_address = "127.0.0.1";    // no other is taken
   int tcp_port = 7411;                      // 0: any free one
-  int usb_vendor = 0x18d1, usb_product = -1;  // the phone's: only such a device is asked into accessory mode
+  // The makers of phones, in hex: only a device of one of these is asked into accessory mode.
+  std::string usb_vendors = "18d1,2717,04e8";
   std::string pictures = "/run/chair/pictures.sock";
   std::string chair_id = "chair";
   bool simulation = false;  // a simulated chair: says so to the phone, and takes a spoken go
@@ -101,6 +102,8 @@ class LinkService : private Port, private Handler, private Output {
   TcpStream tcp_;
   std::unique_ptr<UsbHost> usb_;
   std::unique_ptr<AoaStream> aoa_;
+  uint16_t vendors_[8] = {};
+  size_t n_vendors_ = 0;
   Outbox outbox_;
   std::unique_ptr<Session> session_;
   PictureClient pictures_;

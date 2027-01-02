@@ -156,6 +156,8 @@ message Point
   1 forward f32
   2 left f32
 
+# Figures are for the page only. Not known: battery_percent 255, usable_wh below 0. Speed and pose have no such value:
+# without a fresh pose no Figures record is sent. An empty list says nothing about what is there.
 message Figures
   1 state_number u64
   2 sample_ms u64

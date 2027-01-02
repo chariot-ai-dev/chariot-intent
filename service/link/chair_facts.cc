@@ -96,9 +96,11 @@ bool ChairFacts::figures(v::Figures& f, uint64_t now) const noexcept {
   f.pose_x = static_cast<float>(pose_.p.x);
   f.pose_y = static_cast<float>(pose_.p.y);
   f.pose_heading = static_cast<float>(pose_.p.heading);
-  // 0 is also "not said": the record has no word for an unknown battery.
-  if (battery_ >= 0 && battery_ <= 100 && fresh(battery_ms_, now, kControllerQuietMs))
-    f.battery_percent = static_cast<uint32_t>(battery_);
+  // 0 would read as an empty battery or no energy: what is not known is said with what cannot be.
+  f.battery_percent = battery_ >= 0 && battery_ <= 100 && fresh(battery_ms_, now, kControllerQuietMs)
+                          ? static_cast<uint32_t>(battery_)
+                          : kBatteryUnknown;
+  f.usable_wh = kWhUnknown;  // nothing on the chair says it
   f.profile_revision = N::kVersion;
   f.step_auto_mm = static_cast<uint32_t>(std::lround(N::step_self * 1000));
   f.step_manual_mm = static_cast<uint32_t>(std::lround(N::step_rider * 1000));
