@@ -263,6 +263,53 @@ bool run(ByteStream& stream, const KeyPair& key, Chair& chair, const Options& op
   return restart;
 }
 
+// Says on the terminal what the phone does with the accessory requests: each new line once, not at every probe.
+struct Said {
+  std::string last;
+  void say(const std::string& t) {
+    if (t == last) return;
+    last = t;
+    printf("usb: %s\n", t.c_str());
+    fflush(stdout);
+  }
+};
+
+struct LoggedDevice : UsbDevice {
+  std::unique_ptr<UsbDevice> d;
+  Said& said;
+  LoggedDevice(std::unique_ptr<UsbDevice> dev, Said& s) : d(std::move(dev)), said(s) {}
+  int control(bool in, uint8_t request, uint16_t index, uint8_t* data, uint16_t len) noexcept override {
+    const int n = d->control(in, request, index, data, len);
+    if (request == 51)
+      said.say(n == 2 ? "the phone speaks accessory protocol " + std::to_string(data[0] | data[1] << 8)
+                      : "no answer to the accessory protocol request: not a phone that takes it");
+    else if (n < 0)
+      said.say("accessory request " + std::to_string(request) + " failed");
+    else if (request == 53)
+      said.say("asked into accessory mode; waiting for it to come back as 18d1:2d00..2d05");
+    return n;
+  }
+  bool claim() noexcept override {
+    const bool ok = d->claim();
+    said.say(ok ? "accessory interface claimed; waiting for the application's handshake"
+                : "the accessory interface cannot be claimed");
+    return ok;
+  }
+  int bulk_in(uint8_t* data, int cap, int wait_ms) noexcept override { return d->bulk_in(data, cap, wait_ms); }
+  int bulk_out(const uint8_t* data, int len, int wait_ms) noexcept override { return d->bulk_out(data, len, wait_ms); }
+};
+
+struct LoggedHost : UsbHost {
+  UsbHost& h;
+  Said said;
+  explicit LoggedHost(UsbHost& host) : h(host) {}
+  std::unique_ptr<UsbDevice> open(uint16_t vendor, int product) noexcept override {
+    auto d = h.open(vendor, product);
+    if (!d) return d;
+    return std::make_unique<LoggedDevice>(std::move(d), said);
+  }
+};
+
 int usage() {
   fputs(
       "fake_chair keygen FILE                   make the chair's key (mode 0600), print its public half\n"
@@ -386,8 +433,9 @@ int main(int argc, char** argv) {
   opt.handshake_ms = 30000;  // the phone may still be asking its person
   puts("waiting for the phone on USB");
   fflush(stdout);
+  LoggedHost logged(*host);
   for (;;) {
-    auto s = open_accessory(*host, uint16_t(vendor), int(product), id);
+    auto s = open_accessory(logged, uint16_t(vendor), int(product), id);
     if (!s) {
       poll(nullptr, 0, 500);
       continue;
