@@ -71,13 +71,11 @@ constexpr double kGroup = 2.0;        // m between two who stand together
 constexpr double kGroupAhead = 2.5;   // m before the outline where a group is in the way
 constexpr double kTraffic = 0.5;      // m: a vehicle or a bicycle will come nearer than that …
 constexpr double kTrafficTime = 2.5;  // s … by then
-constexpr double kThere = 0.35;       // m from a place: it is there (the planner stops within 0.3)
 constexpr double kPatienceEnd = 2.0;  // s it may go on and does not, with a road before it: the way ends there
 constexpr double kAnswer = 30.0;      // s a question stands
 constexpr double kPlaceFar = 4.0;     // m: a place to park farther off is not seen well enough
 constexpr double kBeside = 1.0;       // m from the way of a manoeuvre: somebody there, and no piece begins
 constexpr double kSure = 0.05;        // m: less sure of its own place, and it begins no piece
-constexpr double kOff = 0.03, kAskew = 2.0 * chair::kPi / 180;      // m, rad: nearer is parked
 constexpr double kRoomy = 0.07, kLeast = 0.03;                      // m to things where it parks: with room; the least
 
 enum class Ground : uint8_t { walk, road, crossing, edge, thing, person, unknown };
@@ -607,7 +605,7 @@ class Adapter {
         switch (w.kind) {
             case chair::WishKind::goal:
                 if (!finite(chair::Pose2{w.at.x, w.at.y, 0})) return;
-                goal = {w.at.x, w.at.y, 0}; has_goal = true; broken_ = false; goal_new_ = parks; onward_ = false; lean_ = F::Lean::any_; there_ = false;
+                goal = {w.at.x, w.at.y, 0}; has_goal = true; broken_ = false; goal_new_ = parks; onward_ = false; lean_ = F::Lean::any_; there_ = near_ = false;
                 if (on_ && !parks) f_.set(F::goal_reach(F::Dest::goal_)); else ask_start(w, false);
                 break;
             case chair::WishKind::go:
@@ -685,12 +683,14 @@ class Adapter {
             if (start_yes_ && f_.has(F::may_start)) f_.set(F::agree);      // refused: the question stands
         }
 
+        // once so near it stays arrived, as the planner does, until it is clearly away: the place it believes to be at moves by centimetres while it stands
+        near_ = on_ && has_goal && (dist_goal(in) <= N::goal_near || (near_ && dist_goal(in) < 2 * N::goal_near));
         if (!on_) { lost_ = false; if (ParkIdle::is(play)) there_ = false; return; }
         if (lost_ || blind_ > N::stand_to_brake) f_.set(F::leg_end(E::lost_));
         else if (link_ && in.stick.brake_closed) f_.set(F::leg_end(E::brake_));
         else if (still_ && ParkIdle::is(play)) {
             E why;
-            if (there_ || (has_goal && dist_goal(in) < kThere)) f_.set(F::leg_end(E::there_));
+            if (there_ || near_) f_.set(F::leg_end(E::there_));
             else if (held_ > kPatienceEnd && ends(why) && (why != E::no_room_ || held_ > N::stand_to_brake)) f_.set(F::leg_end(why));
             else if (unseen_ > kPatienceEnd) f_.set(F::leg_end(E::unknown_));
             else if (crossing_) f_.set(F::leg_end(E::crossing_));
@@ -856,9 +856,9 @@ class Adapter {
         const chair::Pose2 g = chair::compose(chair::inverse(in.pose.p), place);
         const double off = std::hypot(g.x, g.y), turn = std::abs(g.heading);
         if (off < 0.3 && turn < 0.35 && piece_stood_ > (piece_moved_ ? 0.6 : 2.5)) {
-            const double c = std::cos(g.heading), s = std::sin(g.heading), aside = std::abs(-s * g.x + c * g.y) / kOff, along = std::abs(c * g.x + s * g.y) / kOff, askew = turn / kAskew;
+            const double c = std::cos(g.heading), s = std::sin(g.heading), aside = std::abs(-s * g.x + c * g.y) / N::park_near, along = std::abs(c * g.x + s * g.y) / N::park_near, askew = turn / N::park_turn;
             const double most = std::max({aside, along, askew});
-            f_.set(F::park_stands); f_.set(F::rest(most <= 1 ? F::Rest::done_ : most == aside ? F::Rest::aside_ : most == askew ? F::Rest::askew_ : F::Rest::along_));
+            f_.set(F::park_stands); f_.set(F::rest(off <= N::park_near && turn <= N::park_turn ? F::Rest::done_ : most == aside ? F::Rest::aside_ : most == askew ? F::Rest::askew_ : F::Rest::along_));
             piece_stood_ = 0;
         }
     }
@@ -940,7 +940,7 @@ class Adapter {
     bool start_ = false, start_yes_ = false;          // a word to go that is not decided yet; it was the yes to a question
     double t_ = 0, stood_ = 0, held_ = 0, unseen_ = 0, blind_ = 0, nav_waits_ = 0, met_ = -1e9, shut_ = -1e9, flow_since_ = 0, leant_ = 0, asked_ = 0, waits_ = 0, piece_stood_ = 0, out_ = 0;
     uint32_t epoch_ = 0, wish_ = 0;
-    bool epoch_set_ = false, on_ = false, link_ = false, hand_ = false, known_ = false, still_ = false, taken_ = false, road_ = false, lost_ = false, there_ = false, onward_ = false, found_ = false,
+    bool epoch_set_ = false, on_ = false, link_ = false, hand_ = false, known_ = false, still_ = false, taken_ = false, road_ = false, lost_ = false, there_ = false, near_ = false, onward_ = false, found_ = false,
          stick_speaks_ = true, pushed_ = true, headed_ = false, piece_moved_ = false, full_ = false, goal_new_ = false, crossing_ = false,
          broken_ = false;                             // a manoeuvre that neither the person nor its own end has ended
     Ground under_ = Ground::unknown;
