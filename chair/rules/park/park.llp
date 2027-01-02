@@ -9,12 +9,17 @@ include "../tick_types.llp".
 pred now : park.
 pred free_hands : park.
 pred hands : park.
+pred unstopped : park.                  % the person's stop is not in this tick: in its tick the cancel takes the controls back, and nobody gives them back as well
 
 stage act {
   %% I look at a place: I ask for the controls.
-  take_hold [dyn] : free_hands * $looks(S, W) -o hands * tick__active(park) * tick__want(park, controls).
+  take_hold [dyn] : free_hands * $looks(S, W) * $unstopped -o hands * tick__active(park) * tick__want(park, controls).
+  %% I have asked you already: I ask for the controls.
+  take_asking [dyn] : free_hands * $offers(S, W) * $unstopped -o hands * tick__active(park) * tick__want(park, controls).
+  %% I park already: I ask for the controls.
+  take_parking [dyn] : free_hands * $parks(S, W) * $unstopped -o hands * tick__active(park) * tick__want(park, controls).
   %% I am done with it: I give the controls back.
-  let_go [dyn] : hands * $idle -o free_hands * tick__done(park) * tick__release(park, controls).
+  let_go [dyn] : hands * $idle * $unstopped -o free_hands * tick__done(park) * tick__release(park, controls).
   %% I stand while I look.
   stand_looking [dyn] : $looks(S, W) * now -o ().
   %% I stand until you answer.
@@ -25,8 +30,8 @@ stage act {
   stand_waiting [dyn] : $waits(S, W, Y) * now -o ().
   %% I drive the piece, {W}.
   piece [dyn] : $parks(S, W) * $tick__grant(park, controls) * now -o ().
-  %% Stopped: the base hears the person's stop itself.
-  cancel_held [dyn] : tick__cancel(park) * $hands -o ().
+  %% Stopped: the controls are not mine any more. The base hears the person's stop itself.
+  cancel_held [dyn] : tick__cancel(park) * hands -o free_hands.
   %% Stopped as I finished.
   cancel_none [dyn] : tick__cancel(park) * $free_hands -o ().
   %% I gave {R} back: I say which grant.

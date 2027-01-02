@@ -21,6 +21,7 @@
 // | park_stands, rest        | pose                  | 0.2 s     | not said                                                                  |
 // | drives / rests, on_road / off_road | own state, map | 0.6 s   | rests, off_road                                                           |
 // | the road planner's       | tracks, pose, map     | 0.6 s     | unseen_ahead, accel_no, keep_no; never one that lets it go faster         |
+// | all about room           | the newest plan       | 0.5 s     | the way is taken to go on as now                                          |
 //
 // pace: stand when the pose is older than pose_age_max, the map or the tracks than view_age_stop, the stick than command_age_max, the parking brake is closed or
 // something touches; slow when the sight ahead, the tracks or the map are older than view_age_front, or a near-field sensor says it is broken.
@@ -43,17 +44,17 @@ struct Settings {
     uint32_t near_sensors = 0;      // how many near-field sensors this chair has; with fewer in the message it is slow
 };
 
-struct In {                         // what there is at this tick
-    uint64_t now; const chair::PoseAt& pose; const chair::MapView& map; const chair::Tracks& tracks; const chair::Nears& nears; const chair::Stick& stick; const chair::Wish& wish;
+struct In {                         // what there is at this tick. plan: the planner's newest answer, and the generation it has to be of
+    uint64_t now; const chair::PoseAt& pose; const chair::MapView& map; const chair::Tracks& tracks; const chair::Nears& nears; const chair::Stick& stick; const chair::Wish& wish; const chair::Plan& plan; uint32_t generation;
 };
 
 // Nobody else's numbers: how the words of this file are made.
-constexpr double kAhead = 1.0;        // s of driving as now, beyond the stopping way: what counts as the way it is about to go
+constexpr double kAhead = 1.0;        // s of driving, beyond the stopping way: what counts as the way it is about to go
+constexpr double kRetry = 1.0;        // s a plan whose way was not free is asked again while the chair stands, moved on to now; then a new one has to come
 constexpr double kFar = 1.0;          // m: farther is ok for every kind
 constexpr double kTouch = 1e-3;       // m: nearer than that to a thing is touching it
 constexpr double kStill = 0.05;       // m/s, rad/s: below it stands
 constexpr double kPersonStill = 0.25; // m/s: a person who stands
-constexpr double kMeet = 1.5;         // s: a person who will be at the outline by then is close
 constexpr double kGone = 0.6;         // s without such a person, and they are gone
 constexpr double kPatience = 3.0;     // s it waits for a group before it goes round
 constexpr double kGroup = 2.0;        // m between two who stand together
@@ -108,6 +109,7 @@ class Bands {
 class Around {
   public:
     bool map_ok = false, tracks_ok = false, pose_ok = false;
+    bool planned = false, meets = false;               // the way is the plan's; somebody will be nearer than they may be, by the chair's own motion
     double v = 0, w = 0, stop = 0, way = 0;            // m: the stopping way; the way it is about to go
     double sight = 1e9, map_age = 1e9, tracks_age = 1e9;
     double gap_way[2][3], gap_stop[2][3];              // [left, right][road, object, person]
@@ -125,7 +127,7 @@ class Around {
         v = pose_ok ? in.pose.v : 0; w = pose_ok ? in.pose.w : 0;
         stop = std::abs(v) * N::brake_delay + v * v / (2 * N::decel_sure); way = stop + std::abs(v) * kAhead;
         if (map_ok) in_map_ = chair::compose(chair::inverse(in.map.pose), in.pose.p);
-        bodies(); eyes(); gaps();
+        route(); bodies(); eyes(); gaps();
     }
     // a point of the chair's frame -> what is there. Beyond the map, and where nobody has looked: unknown
     Ground at(double x, double y) const { uint32_t i; return cell(x, y, i) ? ground(i) : Ground::unknown; }
@@ -194,30 +196,88 @@ class Around {
         std::nth_element(got.begin(), got.begin() + k / 4, got.begin() + k);
         sight = got[k / 4];
     }
-    void near(int kind, double x, double y, double half, double from, double to, double vx, double vy) {       // a thing of half-width HALF, against the outline along the way
-        const double most = std::max(way, 0.0), step = 0.1, pace = std::max(std::abs(v), 0.1);
-        for (double s = 0;; s = std::min(s + step, most)) {
-            const chair::Pose2 p = pose_at(s);
-            const double c = std::cos(p.heading), q = std::sin(p.heading), t = s / pace;
-            const double dx = x + vx * t - p.x, dy = y + vy * t - p.y, a = c * dx + q * dy, b = -q * dx + c * dy;
-            const double d = std::max(0.0, to_hull(a, b) - half);
-            if (d < kFar)
-                for (int side = 0; side < 2; ++side) {
-                    if (side == 0 ? b < -from : b > to) continue;      // across the chair's axis: on both sides
-                    gap_way[side][kind] = std::min(gap_way[side][kind], d);
-                    if (s <= stop + 1e-9) gap_stop[side][kind] = std::min(gap_stop[side][kind], d);
-                }
-            if (s >= most) break;
+    // Where the outline will be, in the chair's frame: along the plan while there is one, else on as now. The stopping way is the plan's too
+    void route() {
+        n_way_ = n_stop_ = 0; planned = false;
+        const In& in = *in_;
+        const chair::Plan& p = in.plan;
+        const double old = age(in.now, p.t_ns);
+        const bool stands = std::abs(v) < kStill;
+        if (pose_ok && p.result == chair::PlanResult::good && p.n_way && p.n_way <= p.way.size() && p.n_stop <= p.stop.size() && p.epoch == in.pose.epoch && p.generation == in.generation && old <= (stands ? kRetry : N::plan_age_max)) {
+            const chair::Pose2 back = chair::inverse(in.pose.p);
+            const double from = stands ? 0 : old, until = from + kAhead + std::abs(v) / N::decel_sure;
+            bool sound = true;
+            way_at_[n_way_++] = {0, {}};
+            for (uint32_t i = 0; i < p.n_way && sound; ++i) sound = add(p.way[i], back, from, until, way_at_, n_way_);
+            stop_at_[n_stop_++] = {0, {}};
+            for (uint32_t i = 0; i < p.n_stop && sound; ++i) sound = add(p.stop[i], back, from, 1e9, stop_at_, n_stop_);
+            planned = sound && n_way_ > 1;
+            if (planned) return;
+        }
+        n_way_ = n_stop_ = 0;
+        const double pace = std::max(std::abs(v), 0.1);
+        for (double s = 0;; s = std::min(s + 0.1, way)) {
+            const At q{s / pace, pose_at(s)};
+            if (n_way_ < kPoints) way_at_[n_way_++] = q;
+            if (s <= stop + 1e-9 && n_stop_ < kPoints) stop_at_[n_stop_++] = q;
+            if (s >= way) break;
+        }
+        if (stop > 0 && n_stop_ < kPoints) stop_at_[n_stop_++] = {stop / pace, pose_at(stop)};
+    }
+    struct At { double t; chair::Pose2 p; };
+    static constexpr int kPoints = 50;
+    static bool add(const chair::PlanPoint& q, const chair::Pose2& back, double from, double until, std::array<At, kPoints>& out, int& n) {
+        if (!std::isfinite(q.t) || !std::isfinite(q.x) || !std::isfinite(q.y) || !std::isfinite(q.heading)) return false;
+        if (q.t > from + 1e-6 && q.t <= until && n < kPoints) out[n++] = {q.t - from, chair::compose(back, {q.x, q.y, q.heading})};
+        return true;
+    }
+    static double apart(const At& at, double x, double y, double r, double* aside = nullptr) {       // from the outline there to a round thing
+        const double c = std::cos(at.p.heading), q = std::sin(at.p.heading), dx = x - at.p.x, dy = y - at.p.y, b = -q * dx + c * dy;
+        if (aside) *aside = b;
+        return std::max(0.0, to_hull(c * dx + q * dy, b) - r);
+    }
+    void put(double (*gap)[3], int kind, double d, double b, double across) {
+        if (d < kFar) for (int side = 0; side < 2; ++side) if (side == 0 ? b >= -across : b <= across) gap[side][kind] = std::min(gap[side][kind], d);      // across the chair's axis: on both sides
+    }
+    void still(int kind, double x, double y, double half, double across) {       // what stands
+        for (int pass = 0; pass < 2; ++pass) {
+            const auto& at = pass ? stop_at_ : way_at_;
+            const int n_at = pass ? n_stop_ : n_way_;
+            double b, was = 0;
+            for (int i = 0; i < n_at; ++i) {
+                if (i && i + 1 < n_at && std::hypot(at[i].p.x - at[i - 1].p.x, at[i].p.y - at[i - 1].p.y) < 0.02 && std::abs(at[i].p.heading - at[i - 1].p.heading) < 0.02) continue;
+                const double d = apart(at[i], x, y, half, &b);
+                if (i == 0) was = d;
+                if (i == 0 && planned && n_at > 1 && kind == Bands::object && apart(at[n_at - 1], x, y, half) > was + 0.01) continue;      // it touches it, and the way leads off: that is how it gets away
+                put(pass ? gap_stop : gap_way, kind, d, b, across);
+            }
+        }
+    }
+    // What walks. It counts for what the chair's OWN motion does: where the chair will be and where they will be at that time, and only if they would not
+    // have come as near by then had it stayed where it is. Somebody who comes up to a chair that stands, or that drives away from them, stops nobody.
+    void walks(int kind, const Body& q) {
+        for (int pass = 0; pass < 2; ++pass) {
+            const auto& at = pass ? stop_at_ : way_at_;
+            const int n_at = pass ? n_stop_ : n_way_;
+            double had = apart(at[0], q.x, q.y, q.r);      // the nearest they would have come to it by then, had it stayed
+            for (int i = 1; i < n_at; ++i) {
+                double b;
+                const double x = q.x + q.vx * at[i].t, y = q.y + q.vy * at[i].t, d = apart(at[i], x, y, q.r, &b);
+                had = std::min(had, apart(at[0], x, y, q.r));
+                if (d >= had - 0.005) continue;
+                put(pass ? gap_stop : gap_way, kind, d, b, q.r);
+                if (!pass && at[i].t <= std::abs(v) + 0.5 && d < N::person_stop && kind == Bands::person) meets = true;
+            }
         }
     }
     void gaps() {
         for (auto* g : {gap_way, gap_stop}) for (int s = 0; s < 2; ++s) for (int k = 0; k < 3; ++k) g[s][k] = map_ok && tracks_ok ? 1e9 : -1;
-        nearest = Ground::unknown;
+        nearest = Ground::unknown; meets = false;
         if (!map_ok || !tracks_ok) return;
         const double res = in_->map.res, half = res / 2;
         // only what can matter: the box round the way, and the widest bound about it
         double x0 = -N::hull_rear, x1 = N::hull_front, y0 = -N::hull_side, y1 = N::hull_side;
-        for (double s = 0; s <= way + 0.1; s += 0.1) { const chair::Pose2 p = pose_at(s); for (double a : {-N::hull_rear, N::hull_front}) for (double b : {-N::hull_side, N::hull_side}) {
+        for (int i = 0; i < n_way_ + n_stop_; ++i) { const chair::Pose2 p = i < n_way_ ? way_at_[i].p : stop_at_[i - n_way_].p; for (double a : {-N::hull_rear, N::hull_front}) for (double b : {-N::hull_side, N::hull_side}) {
             const chair::Pose2 q = chair::compose(p, {a, b, 0}); x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); y0 = std::min(y0, q.y); y1 = std::max(y1, q.y); } }
         const double wide = 0.3 + N::better_hold + 2 * res;
         double least = 1e9;
@@ -239,21 +299,23 @@ class Around {
                     if (told) continue;
                 }
                 const int kind = g == Ground::thing ? Bands::object : g == Ground::person ? Bands::person : Bands::road;
-                near(kind, x, y, kind == Bands::object ? 2 * half : half, half, half, 0, 0);      // a wall may begin half a cell nearer than its cell says; the bound to a road has that in it
+                still(kind, x, y, half, half);
                 if (kind == Bands::road) { const double d = to_hull(x - std::min(way, std::max(0.0, x - N::hull_front)) * (v >= 0), y); if (d < least) { least = d; nearest = g; } }
             }
-        for (uint32_t i = 0; i < n; ++i) near(body[i].kind == chair::TrackKind::vehicle ? Bands::object : Bands::person, body[i].x, body[i].y, body[i].r, body[i].r, body[i].r, body[i].vx, body[i].vy);
+        for (uint32_t i = 0; i < n; ++i) walks(body[i].kind == chair::TrackKind::vehicle ? Bands::object : Bands::person, body[i]);
         for (uint32_t i = 0; i < std::min<uint32_t>(in_->nears.n, 16); ++i) {
             const chair::Near& q = in_->nears.r[i];
             if (!q.ok || age(in_->now, q.t_ns) > N::view_age_other || !std::isfinite(q.range) || q.kind == chair::NearKind::none) continue;
             if (q.kind == chair::NearKind::edge && std::isfinite(q.drop) && std::abs(q.drop) <= N::step_self) continue;
-            near(q.kind == chair::NearKind::edge ? Bands::road : Bands::object, q.x + q.range * std::cos(q.yaw), q.y + q.range * std::sin(q.yaw), 0, 0.05, 0.05, 0, 0);
+            still(q.kind == chair::NearKind::edge ? Bands::road : Bands::object, q.x + q.range * std::cos(q.yaw), q.y + q.range * std::sin(q.yaw), 0, 0.05);
         }
     }
 
     const In* in_ = nullptr;
     chair::Pose2 in_map_;
     bool road_ = false;
+    std::array<At, kPoints> way_at_{}, stop_at_{};
+    int n_way_ = 0, n_stop_ = 0;
 };
 
 // Streams of people near the chair, in words. Who walks together: near each other, alike in direction and pace. Its own stream keeps its name.
@@ -380,7 +442,7 @@ class Adapter {
     explicit Adapter(const Settings& s = {}) : set_(s) {}
 
     bool stop = false;                                // the person's stop came in this tick: the director's own, above all rules
-    bool has_goal = false; chair::Pose2 goal;         // where it goes, odom
+    bool has_goal = false; chair::Pose2 goal;         // where base_link is to go, odom
     bool has_place = false; chair::Pose2 place;       // where it parks: base_link's pose there, odom
     F::Wish pace = F::Wish::usual_;
     Around around;
@@ -410,12 +472,26 @@ class Adapter {
         crossing_ = road_ && crossing_within(a.stop + (crossing_ ? 1.5 : 1.0));      // it stops before it and does not roll on in little steps
 
         f_.set(F::beat);
-        room(); wishes(in, play); parking(play, in, moved, dt); people(play, dt); traffic(); way(play, in); road(in); flows(play, in, dt); driving(play, in); speed(in);
+        room(play); wishes(in, play); parking(play, in, moved, dt); people(play, dt); traffic(); way(play, in); road(in); flows(play, in, dt); driving(play, in); speed(in);
+        if (!stop) f_.set(F::unstopped);
         return f_;
     }
-    void parked() { if (!goal_new_) { has_goal = false; there_ = true; } }      // a place named meanwhile is where it goes next
+    void parked() { broken_ = false; if (!goal_new_) { has_goal = false; there_ = true; } }      // a place named meanwhile is where it goes next
     void begins_piece() { piece_moved_ = false; piece_stood_ = 0; }
     const Facts& facts() const { return f_; }
+    const Facts& again(const Play& play) {                          // the same tick's words without those that are said once
+        constexpr int once[] = {F::go_on, F::stop_now, F::agree, F::never_mind, F::steady, F::park_stands};
+        for (int a : once) f_.n[a] = 0;
+        for (int i = 0; i < 2; ++i) f_.n[F::goal_reach(F::Dest(i))] = 0;
+        for (int i = 0; i < 16; ++i) f_.n[F::park_at(F::Spot(0), F::Stand(0)) + i] = 0;
+        for (int i = 0; i < 4; ++i) f_.n[F::rest(F::Rest(i))] = 0;
+        for (int i = 0; i < 3; ++i) f_.n[F::gap(F::Flow(i))] = f_.n[F::inside(F::Flow(i))] = f_.n[F::closed(F::Flow(i))] = 0;
+        f_.n[F::drives] = f_.n[F::rests] = 0;
+        f_.set(F::unstopped);
+        on_ = On::is(play);                           // it may have been started just now
+        way(play, around.in());
+        return f_;
+    }
     bool on() const { return on_; }
     bool by_hand() const { return hand_; }
 
@@ -424,11 +500,17 @@ class Adapter {
         if (!finite(in.pose) || !in.pose.t_ns) return;
         const bool other = epoch_set_ && in.pose.epoch != epoch_;
         epoch_ = in.pose.epoch; epoch_set_ = true;
-        if (other) { has_goal = has_place = false; streams_.forget(); lost_ = true; }        // odometry begins anew: no place of before is where it was
+        if (other) { has_goal = has_place = broken_ = false; streams_.forget(); lost_ = true; }        // odometry begins anew: no place of before is where it was
     }
 
-    void room() {
-        for (int s = 0; s < 2; ++s) for (int k = 0; k < 3; ++k) f_.set(F::margin(F::Side(s), F::Mkind(k), F::Band(bands_.say(s, k, around.gap_way[s][k], around.gap_stop[s][k]))));
+    void room(const Play& play) {
+        for (int s = 0; s < 2; ++s) for (int k = 0; k < 3; ++k) {
+            int b = bands_.say(s, k, around.gap_way[s][k], around.gap_stop[s][k]);
+            // A manoeuvre goes between walls to a few centimetres, as its planner was asked: there a thing makes it creep and ends nothing. The last check keeps
+            // it from touching, and without a map or tracks `pace` stands it
+            if (k == Bands::object && Parks::is(play)) b = std::min(b, int(F::Band::too_close_));
+            f_.set(F::margin(F::Side(s), F::Mkind(k), F::Band(b)));
+        }
     }
 
     // ---- a person's words, each once
@@ -445,13 +527,18 @@ class Adapter {
         switch (w.kind) {
             case chair::WishKind::goal:
                 if (!finite(chair::Pose2{w.at.x, w.at.y, 0})) return;
-                goal = {w.at.x, w.at.y, 0}; has_goal = true; goal_new_ = parks; onward_ = false; lean_ = F::Lean::any_; there_ = false;
-                if (on_ && !parks) f_.set(F::goal_reach(F::Dest::goal_)); else f_.set(F::go_on);
+                goal = {w.at.x, w.at.y, 0}; has_goal = true; broken_ = false; goal_new_ = parks; onward_ = false; lean_ = F::Lean::any_; there_ = false;
+                if (on_ && !parks) f_.set(F::goal_reach(F::Dest::goal_)); else ask_start(w, false);
                 break;
             case chair::WishKind::go:
             case chair::WishKind::resume:
+                if (broken_ && ParkIdle::is(play)) {       // go on with what was broken off: it looks again from where it stands now, and asks again
+                    has_place = true; goal_new_ = false; surveyed_ = 0; asked_ = 0; place = {};
+                    f_.set(F::park_at(F::Spot::touched_, F::Stand::any_));
+                    break;
+                }
                 if (!has_goal) { onward_ = true; there_ = false; }
-                f_.set(F::go_on);
+                ask_start(w, false);
                 break;
             case chair::WishKind::park:
                 if (!finite(chair::Pose2{w.at.x, w.at.y, 0}) || (w.has_heading && !std::isfinite(w.at.heading))) return;
@@ -460,8 +547,7 @@ class Adapter {
                 f_.set(F::park_at(F::Spot::touched_, F::Stand::any_));
                 break;
             case chair::WishKind::yes:
-                f_.set(F::agree);
-                if (Offers::is(play) && !on_) f_.set(F::go_on);                               // the yes is the word to go as well
+                if (Offers::is(play) && !on_) ask_start(w, true); else f_.set(F::agree);      // the yes is the word to go as well
                 break;
             case chair::WishKind::no: f_.set(F::never_mind); break;
             case chair::WishKind::faster: faster(1); break;
@@ -471,7 +557,8 @@ class Adapter {
             default: break;                           // `what` is the voice's own
         }
     }
-    void say_stop() { f_.set(F::stop_now); stop = true; }
+    void ask_start(const chair::Wish& w, bool yes) { start_ = true; start_yes_ = yes; start_ns_ = w.t_ns; start_ms_ = w.valid_ms; }
+    void say_stop() { start_ = false; f_.set(F::stop_now); stop = true; broken_ = false; }
     void faster(int d) { pace = F::Wish(std::max(0, std::min(2, int(pace) + d))); }
     void stick_words(const In& in) {                  // CH-REQ-11: the stick without its button, while the chair drives itself, is a wish
         if (!stick_speaks_ || !link_ || in.stick.button || in.stick.driver != chair::Driver::self || !std::isfinite(in.stick.ahead) || !std::isfinite(in.stick.right)) { pushed_ = true; return; }
@@ -505,18 +592,26 @@ class Adapter {
         else if (critical) f_.set(F::no_start(E::near_));
         else f_.set(F::may_start);
 
+        // A word to go is judged by a ground map that is newer than the word: with it somebody vouches for the ground round the chair, and a map from before does
+        // not know of that. Until then it stands, as long as it is valid; what a map does not decide is decided at once
+        if (start_ && (f_.has(F::no_start(E::person_)) || f_.has(F::no_start(E::stop_)) || f_.has(F::no_start(E::brake_)) || (a.map_ok && a.tracks_ok && known_ && in.map.t_ns > start_ns_) || 1e-6 * double(in.now - start_ns_) >= double(start_ms_))) {
+            start_ = false;
+            f_.set(F::go_on);
+            if (start_yes_ && f_.has(F::may_start)) f_.set(F::agree);      // refused: the question stands
+        }
+
         if (!on_) { lost_ = false; if (ParkIdle::is(play)) there_ = false; return; }
         if (lost_ || blind_ > N::stand_to_brake) f_.set(F::leg_end(E::lost_));
         else if (link_ && in.stick.brake_closed) f_.set(F::leg_end(E::brake_));
         else if (still_ && ParkIdle::is(play)) {
             E why;
             if (there_ || (has_goal && dist_goal(in) < kThere)) f_.set(F::leg_end(E::there_));
-            else if (held_ > kPatienceEnd && ends(why)) f_.set(F::leg_end(why));
+            else if (held_ > kPatienceEnd && ends(why) && (why != E::no_room_ || held_ > N::stand_to_brake)) f_.set(F::leg_end(why));
             else if (crossing_) f_.set(F::leg_end(E::crossing_));
         }
     }
-    double dist_goal(const In& in) const { return std::hypot(goal.x - in.pose.p.x - kMid * std::cos(in.pose.p.heading), goal.y - in.pose.p.y - kMid * std::sin(in.pose.p.heading)); }
-    double to_goal(const In& in) const { const chair::Pose2 g = chair::compose(chair::inverse(in.pose.p), goal); return std::atan2(g.y, g.x - kMid); }
+    double dist_goal(const In& in) const { return std::hypot(goal.x - in.pose.p.x, goal.y - in.pose.p.y); }      // of base_link, as every goal
+    double to_goal(const In& in) const { const chair::Pose2 g = chair::compose(chair::inverse(in.pose.p), goal); return std::atan2(g.y, g.x); }
     bool ends(F::End& why) const {                    // straight before the outline the ground for walking stops
         if (!around.map_ok) return false;
         for (double x = N::hull_front + 0.05; x < N::hull_front + 1.0; x += 0.05) {
@@ -554,7 +649,7 @@ class Adapter {
             double r = 0.3;
             while (r < 6.0 && open(r, h)) r += 0.1;
             const double turn = lean_ == F::Lean::any_ ? std::abs(h) : std::abs(h - (lean_ == F::Lean::left_ ? 1 : -1) * 0.8);
-            if (r > 2.0 && r - 2.5 * turn > best) { best = r - 2.5 * turn; found_ = true; const double d = kMid + r - 0.8; onward = chair::compose(in.pose.p, {d * std::cos(h), d * std::sin(h), 0}); onward.heading = 0; }
+            if (r > 2.0 && r - 2.5 * turn > best) { best = r - 2.5 * turn; found_ = true; const double d = r - 0.8; onward = chair::compose(in.pose.p, {d * std::cos(h), d * std::sin(h), 0}); onward.heading = 0; }
         }
     }
     bool open(double r, double h) const { for (double b : {-0.45, 0.0, 0.45}) if (!around.free(around.at(kMid + r * std::cos(h) - b * std::sin(h), r * std::sin(h) + b * std::cos(h)))) return false; return true; }
@@ -566,17 +661,7 @@ class Adapter {
         nav_waits_ = waits ? nav_waits_ + dt : 0;
         if (nav_waits_ > kPatience) f_.set(F::nav_waited);
         if (!a.tracks_ok || !a.map_ok) { met_ = t_; return; }      // nobody knows: who waits goes on waiting
-        bool meets = false;
-        for (uint32_t i = 0; i < a.n && !meets; ++i) {
-            const auto& b = a.body[i];
-            const double fast = std::hypot(b.vx, b.vy);
-            if (rolls_(b) || b.x < 0 || fast < kPersonStill || -(b.vx * (b.x - kMid) + b.vy * b.y) < 0.3 * fast * std::hypot(b.x - kMid, b.y)) continue;      // not coming towards it
-            for (double t = 0; t <= kMeet && !meets; t += 0.1) {
-                const chair::Pose2 p = chair::inverse(a.pose_at(std::abs(a.v) * t)), q = chair::compose(p, {b.x + b.vx * t, b.y + b.vy * t, 0});
-                meets = to_hull(q.x, q.y) - b.r < N::person_stop;
-            }
-        }
-        if (meets) { met_ = t_; f_.set(F::walker_close); } else if (t_ - met_ >= kGone) f_.set(F::walker_gone);
+        if (a.meets) { met_ = t_; f_.set(F::walker_close); } else if (t_ - met_ >= kGone) f_.set(F::walker_gone);
         group();
         f_.set(F::way_free);
     }
@@ -663,7 +748,7 @@ class Adapter {
         const Around& a = around;
         const bool idle = ParkIdle::is(play), parks = Parks::is(play), asks = Offers::is(play);
         if (idle && !f_.has(F::park_at(F::Spot::touched_, F::Stand::any_))) { surveyed_ = 0; asked_ = 0; waits_ = 0; return; }
-        if (!on_ && (parks || ((Waits::is(play) || Agreed::is(play)) && !f_.has(F::go_on)))) say_stop();        // it was ended from elsewhere
+        if (!on_ && (parks || ((Waits::is(play) || Agreed::is(play)) && !f_.has(F::go_on)))) { const bool b = !stop && !hand_; say_stop(); broken_ = b; }        // it was ended from elsewhere
         asked_ = asks ? asked_ + dt : 0;
         if (asks && (asked_ > kAnswer || hand_)) f_.set(F::never_mind);
         waits_ = Waits::is(play) ? waits_ + dt : 0;
@@ -741,10 +826,9 @@ class Adapter {
             if (stand != (d < chair::kPi / 4 ? 1 : d > 3 * chair::kPi / 4 ? 0 : 2)) return;
             h = spot_in_.heading;
         }
-        const double shift = headed_ ? 0 : kMid;      // with a heading the place is base_link's own pose; a place only touched is the outline's middle
         for (int j = -3; j <= 3; ++j) for (int k = -3; k <= 3; ++k) {
             if (headed_ && (j || k)) continue;
-            const double q = h + k * 5 * chair::kPi / 180, x = spot_in_.x + 0.1 * i - shift * std::cos(q), y = spot_in_.y + 0.1 * j - shift * std::sin(q), c = std::cos(q), s = std::sin(q);
+            const double q = h + k * 5 * chair::kPi / 180, x = spot_in_.x + 0.1 * i, y = spot_in_.y + 0.1 * j, c = std::cos(q), s = std::sin(q);
             double room = full_ ? -1 : 1e9;
             for (int m = 0; m < shapes_ && room > kLeast / 2; ++m) { const double dx = shape_[m].x - x, dy = shape_[m].y - y; room = std::min(room, to_hull(c * dx + s * dy, -s * dx + c * dy) - shape_[m].r); }
             const double worth = std::min(room, 0.15) - 0.015 * std::hypot(i, j) - 0.05 * std::abs(k * 5 * chair::kPi / 180);
@@ -753,7 +837,7 @@ class Adapter {
     }
 
   public:
-    chair::Pose2 onward;                              // the point ahead when no place was named, odom
+    chair::Pose2 onward;                              // where base_link goes when no place was named, odom
     bool goes_onward() const { return !has_goal && onward_ && found_; }
     double wished() const { return pace == F::Wish::easy_ ? N::speed_slow : pace == F::Wish::brisk_ ? N::speed_max : N::speed_start; }
 
@@ -764,11 +848,14 @@ class Adapter {
     Facts f_;
     Bands bands_;
     Streams streams_;
-    uint64_t begun_ = 0, last_ = 0;
+    uint64_t begun_ = 0, last_ = 0, start_ns_ = 0;
+    uint32_t start_ms_ = 0;
+    bool start_ = false, start_yes_ = false;          // a word to go that is not decided yet; it was the yes to a question
     double t_ = 0, stood_ = 0, held_ = 0, blind_ = 0, nav_waits_ = 0, met_ = -1e9, shut_ = -1e9, flow_since_ = 0, leant_ = 0, asked_ = 0, waits_ = 0, piece_stood_ = 0, out_ = 0;
     uint32_t epoch_ = 0, wish_ = 0;
     bool epoch_set_ = false, on_ = false, link_ = false, hand_ = false, known_ = false, still_ = false, taken_ = false, road_ = false, lost_ = false, there_ = false, onward_ = false, found_ = false,
-         stick_speaks_ = true, pushed_ = true, headed_ = false, piece_moved_ = false, full_ = false, goal_new_ = false, crossing_ = false;
+         stick_speaks_ = true, pushed_ = true, headed_ = false, piece_moved_ = false, full_ = false, goal_new_ = false, crossing_ = false,
+         broken_ = false;                             // a manoeuvre that neither the person nor its own end has ended
     Ground under_ = Ground::unknown;
     F::Lean lean_ = F::Lean::any_;
     int side_ = -1, flow_ = -1, surveyed_ = 0, shapes_ = 0;

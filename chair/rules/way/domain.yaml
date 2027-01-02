@@ -4,6 +4,6 @@ line: "along a sidewalk, by a side, at a wished pace"
 voice: third
 program: way.llp
 clock: {beats: 2, period: 1}
-shared: {drives: world-private, rests: world-private, wished: world-private, leans: world-private, now: world-private, tick__want: out, tick__released: out, tick__gen: in, tick__active: out, tick__done: out, tick__grant: in, tick__cancel: in, controls: resource}
+shared: {drives: world-private, rests: world-private, wished: world-private, leans: world-private, now: world-private, unstopped: world-private, tick__want: out, tick__released: out, tick__gen: in, tick__active: out, tick__done: out, tick__grant: in, tick__cancel: in, controls: resource}
 status: {success: [tick__done], failure: []}
 gating: program

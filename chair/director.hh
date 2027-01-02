@@ -1,6 +1,7 @@
 // director.hh: what the chair may do now, as one permission that expires.
 //
 //   rules::Director d;
+//   d.plan(plan);                                                                 // the planner's newest, when there is one
 //   chair::Permit p = d.step(now_ns, pose, map, tracks, nears, stick, wish);      // ten times a second, five at least
 //
 // The facts adapter (facts.hh) says what is so, the rules (rules/*.llp, compiled into program.hh) decide, and the table in commands.hh says what a fired rule
@@ -10,6 +11,7 @@
 // What others may rely on:
 //   generation rises with every new start, every new place and every parking manoeuvre; never while the chair only waits. It begins with the clock's seconds,
 //   so that a start after this program was started anew is newer than all before.
+//   stop while it is off: reason asked, or why the last word to go was refused.
 //   hand_over stays until the next start, or until a person drives. wait with reason asked: it has asked, and wants a yes or a no.
 //   A new Director, or one that lost its way, gives no permission until a person says so again (CH-REQ-02).
 #pragma once
@@ -22,20 +24,31 @@ namespace rules {
 
 class Director {
   public:
+    static constexpr bool kStandIn = false;           // the rules themselves
+
     explicit Director(const Settings& s = {}) : facts_(s), play_(all::kImage) {}
     Director(const Director&) = delete;
     Director& operator=(const Director&) = delete;
 
     chair::Permit step(uint64_t now, const chair::PoseAt& pose, const chair::MapView& map, const chair::Tracks& tracks, const chair::Nears& nears,
                        const chair::Stick& stick, const chair::Wish& wish) {
-        const In in{now, pose, map, tracks, nears, stick, wish};
-        const Facts& f = facts_.read(in, play_, moved_);
+        const In in{now, pose, map, tracks, nears, stick, wish, plan_, generation_};
+        facts_.read(in, play_, moved_);
         if (facts_.stop) play_.stop();
-        play_.tick(f);
-        if (play_.faults()) { play_.restart(); ++faults_; ended_ = true; end_ = {chair::Command::hand_over, chair::Reason::fault, chair::Side::any}; n_ = 0; return give(now, end_, 0); }
-        n_ = play_.count();
-        return mean(now);
+        Told t;
+        // The controls go from one member to another by want, revoke, released and grant, a tick each. Nothing is to be gained by standing meanwhile: when nobody
+        // moves the chair and nobody holds it, the rules play on with what is so, without the words that are said once.
+        for (int k = 0; k < kHandOver; ++k) {
+            play_.tick(k ? facts_.again(play_) : facts_.facts());
+            if (play_.faults()) { play_.restart(); ++faults_; ended_ = true; end_ = {chair::Command::hand_over, chair::Reason::fault, chair::Side::any}; n_ = 0; return give(now, end_, 0); }
+            n_ = play_.count();
+            t = hear(now);
+            if (ended_ || t.drives || t.holds || !t.paced || !On::is(play_)) break;
+        }
+        return mean(now, t);
     }
+    // The planner's newest answer, whenever there is one: the rules then measure the room along the way the chair is really going to take.
+    void plan(const chair::Plan& p) { plan_ = p; }
 
     // For the display, the voice and the log.
     const Play& play() const { return play_; }
@@ -46,12 +59,15 @@ class Director {
   private:
     struct Say { chair::Command command = chair::Command::stop; chair::Reason reason = chair::Reason::none; chair::Side side = chair::Side::any; };
 
-    chair::Permit mean(uint64_t now) {
+    static constexpr int kHandOver = 5;                // ticks of the rules in one step, at most
+    struct Told {                                      // what one tick's rules mean together
         Say drive, hold, limit, pass;
         bool drives = false, holds = false, passes = false, paced = false;
         int held = 0, driver = -1;
-        double cap = 0;
-        double most = 1e9;
+        double cap = 0, most = 1e9;                    // m/s: what `paced` allows; what the limits leave
+    };
+    Told hear(uint64_t now) {
+        Told t;
         if (facts_.by_hand()) ended_ = false;
         for (int i = 0; i < play_.count(); ++i) {
             const Fired& q = play_.fired()[i];
@@ -59,36 +75,44 @@ class Director {
             if (!w) continue;
             const Say s{w->command, reason_of(q, *w), side_of(q, *w)};
             switch (w->act) {
-                case Act::drive: if (!drives || q.member < driver) { drives = true; drive = s; driver = q.member; } break;      // one member has the controls, so there is one
+                case Act::drive: if (!t.drives || q.member < t.driver) { t.drives = true; t.drive = s; t.driver = q.member; } break;      // one member has the controls, so there is one
                 case Act::asks:
-                case Act::hold: if (const int h = weight(s); h > held) { holds = true; held = h; hold = s; } break;
-                case Act::limit: { const double v = s.command == chair::Command::creep ? N::speed_creep : N::speed_slow; if (v < most) { most = v; limit = s; } break; }
-                case Act::pass: passes = true; pass = s; break;
+                case Act::hold: if (q.member == kPark) ended_ = false;      // a new wish to park: what ended before is over
+                    if (const int h = weight(s); h > t.held) { t.holds = true; t.held = h; t.hold = s; } break;
+                case Act::limit: { const double v = s.command == chair::Command::creep ? N::speed_creep : N::speed_slow; if (v < t.most) { t.most = v; t.limit = s; } break; }
+                case Act::pass: t.passes = true; t.pass = s; break;
                 case Act::pace: {
                     const char* p = word(q, 'P');
-                    paced = true;
-                    cap = same(p, "normal") ? N::speed_max : same(p, "slow") ? N::speed_slow : same(p, "creep") ? N::speed_creep : 0;
+                    t.paced = true;
+                    t.cap = same(p, "normal") ? N::speed_max : same(p, "slow") ? N::speed_slow : same(p, "creep") ? N::speed_creep : 0;
                     break;
                 }
-                case Act::begin: next(now); ended_ = false; break;
+                case Act::begin: next(now); ended_ = false; refused_ = chair::Reason::asked; break;
                 case Act::park_begin: next(now); leg_ = 0; facts_.begins_piece(); break;
                 case Act::park_mend: ++leg_; facts_.begins_piece(); break;
                 case Act::park_end: facts_.parked(); break;
                 case Act::end: ended_ = true; end_ = s; break;
-                case Act::off: ended_ = false; break;
+                case Act::refuse: ended_ = false; refused_ = s.reason; break;
+                case Act::off: ended_ = false; refused_ = chair::Reason::asked; break;
                 case Act::silent: break;
             }
         }
+        return t;
+    }
+
+    chair::Permit mean(uint64_t now, Told& t) {
+        auto& [drive, hold, limit, pass, drives, holds, passes, paced, held, driver, cap, most] = t;
+        (void)held;
         if (ended_) return give(now, end_, 0);
         if (holds && hold.command == chair::Command::wait && !On::is(play_)) return give(now, hold, 0);      // it may look and ask before it has been started
-        if (!On::is(play_)) return give(now, {chair::Command::stop, chair::Reason::asked, chair::Side::any}, 0);
+        if (!On::is(play_)) return give(now, {chair::Command::stop, refused_, chair::Side::any}, 0);
         if (!paced || !(cap > 0)) return give(now, {chair::Command::stop, paced ? chair::Reason::fault : chair::Reason::none, chair::Side::any}, 0);
         if (holds) {
-            if (hold.command == chair::Command::yield && drives && driver != kPark) return give(now, hold, std::min({cap, most, N::speed_slow}));      // a little aside, or back
+            if (hold.command == chair::Command::yield && ParkIdle::is(play_)) return give(now, hold, std::min({cap, most, N::speed_slow}));      // a little aside, or back
             if (hold.command == chair::Command::yield) hold.command = chair::Command::wait;
             return give(now, hold, 0);
         }
-        if (!drives) return give(now, {chair::Command::wait, chair::Reason::none, chair::Side::any}, 0);      // the controls are on their way from one to another
+        if (!drives) return give(now, {chair::Command::wait, facts_.has_goal || facts_.goes_onward() ? chair::Reason::fault : chair::Reason::asked, chair::Side::any}, 0);      // nobody has anything to do, or the controls did not come
         const double wish = driver == kPark ? N::speed_slow : facts_.wished();
         double v = std::min({wish, cap, most});
         if (drive.command == chair::Command::creep) v = std::min(v, N::speed_creep);
@@ -120,10 +144,12 @@ class Director {
 
     Adapter facts_;
     Play play_;
+    chair::Plan plan_;
     uint32_t seq_ = 0, generation_ = 0, leg_ = 0, faults_ = 0;
     bool ended_ = false, moved_ = false;
     int n_ = 0;
     Say end_;
+    chair::Reason refused_ = chair::Reason::asked;     // off: nobody has said go; or why it did not when they did
 };
 
 }  // namespace rules

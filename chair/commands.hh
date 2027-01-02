@@ -31,6 +31,7 @@ enum class Act : uint8_t {
     pace,           // may it move at all, and how fast at most: needed on every tick
     begin,          // self-driving starts, or the place changes: a new generation
     end,            // it ends and the person is asked to take over, until a new start
+    refuse,         // it was told to go and does not: why, until the next word
     off,            // it ends because the person says so or drives
     park_begin,     // a parking manoeuvre begins: a new generation
     park_mend,      // one correction more: the next leg
@@ -103,6 +104,7 @@ constexpr Row kRows[] = {
     {kWc, "hand_over", Act::end, C::hand_over, R::none, From::end, 'C'},
     {kWc, "hand_over_road", Act::end, C::hand_over, R::road, From::none, 0, 'S'},
     {kWc, "hand_over_object", Act::end, C::hand_over, R::thing, From::none, 0, 'S'},
+    {kWc, "refuse_start", Act::refuse, C::stop, R::none, From::end, 'C'},
     {kWc, "reach_none", Act::off, C::stop, R::asked},
     {kWc, "taken_over", Act::off, C::stop, R::asked},
 };

@@ -4,6 +4,6 @@ line: "moving along with people who go the same way"
 voice: third
 program: stream.llp
 clock: {beats: 4, period: 1}
-shared: {runs: world-private, gap: world-private, inside: world-private, closed: world-private, steady: world-private, on_way: world-private, near_exit: world-private, stop_now: world-private, person_drives: world-private, now: world-private, tick__want: out, tick__released: out, tick__gen: in, tick__active: out, tick__done: out, tick__grant: in, tick__cancel: in, controls: resource}
+shared: {runs: world-private, gap: world-private, inside: world-private, closed: world-private, steady: world-private, on_way: world-private, near_exit: world-private, stop_now: world-private, unstopped: world-private, person_drives: world-private, now: world-private, unstopped: world-private, tick__want: out, tick__released: out, tick__gen: in, tick__active: out, tick__done: out, tick__grant: in, tick__cancel: in, controls: resource}
 status: {success: [tick__done], failure: []}
 gating: program

@@ -1,9 +1,11 @@
 // How long one step takes on this machine, and how large a Director is. Not a pass or a fail.
-#include <chrono>
+#include <algorithm>
 #include <cstdio>
+#include <ctime>
 #include <vector>
 #include "chair/director.hh"
 using namespace chair;
+static double cpu() { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return 1e6 * double(t.tv_sec) + 1e-3 * double(t.tv_nsec); }      // this thread's own work: other load on the machine is not in it
 int main() {
     constexpr int NX = 240, NY = 240; constexpr float RES = 0.05f;
     std::vector<uint8_t> cls(NX * NY, uint8_t(Cls::floor)), use(NX * NY, uint8_t(Use::sidewalk)), age(NX * NY, 0);
@@ -19,9 +21,9 @@ int main() {
         if (k % 100 == 20) wish = {wish.seq + 1, now, 2000, 1, k % 300 == 20 ? WishKind::park : WishKind::goal, {k % 300 == 20 ? 2.0 : 30.0, 0, 0}, false};
         if (k % 100 == 30) wish = {wish.seq + 1, now, 2000, 1, WishKind::yes, {}, false};
         const MapView map{now, 1, {}, RES, -6, -6, NX, NY, cls.data(), use.data(), age.data()};
-        const auto a = std::chrono::steady_clock::now();
+        const double a = cpu();
         d->step(now, pose, map, tracks, {}, stick, wish);
-        us.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - a).count());
+        us.push_back(cpu() - a);
     }
     std::sort(us.begin(), us.end());
     std::printf("6000 steps, 32 people, a map of %d x %d cells: median %.0f us, 99 %% %.0f us, worst %.0f us; a Director is %zu kB\n", NX, NY, us[3000], us[5940], us[5999], sizeof(rules::Director) / 1024);

@@ -9,8 +9,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 here=$PWD; tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 python() { PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=$METIS_DEPS/metispy:$METIS_DEPS/metis-agent/py:$METIS_DEPS/metis-worlds/libs/semantic-world "$METIS_DEPS/venv/bin/python" "$@"; }
+[ "${1:-test}" = test ] || export METISC=${METIS_DEPS:?the folder of behaviour/check.sh deps}/metis-lang/src/metisc METIS_HOME=$METIS_DEPS/metis-catalog/domains/road METIS_CATALOG=$here/behaviour WC_ROAD_DOMAINS=$METIS_DEPS/metis-catalog/domains/road
 image() {                                # FOLDER with a composition.yaml -> its built image
-    export METISC=$METIS_DEPS/metis-lang/src/metisc METIS_HOME=$METIS_DEPS/metis-catalog/domains/road METIS_CATALOG=$here/behaviour WC_ROAD_DOMAINS=$METIS_DEPS/metis-catalog/domains/road
     mkdir -p "$tmp/image"; "$METISC" build "$1" -o "$tmp/image" >"$tmp/build.log" 2>&1 || { cat "$tmp/build.log"; exit 1; }
     echo "$tmp"/image/*.image.v-*
 }

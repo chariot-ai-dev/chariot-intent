@@ -16,6 +16,7 @@ pred drives : way.                     % the chair drives itself, on ground for 
 pred rests : way.                      % … it does not, or it is on a road
 pred wished(wish) : way.               % the speed a person wished, as last said
 pred leans(lean) : way.                % the side a person named for the next fork
+pred unstopped : way.                   % the person's stop is not in this tick
 pred now : way.                        % the beat: one command a beat
 % the member's own
 pred idle : way.
@@ -23,7 +24,7 @@ pred along : way.
 
 stage act {
   %% I am to go on: I ask for the controls.
-  set_off [dyn] : idle * $drives -o along * tick__active(way) * tick__want(way, controls).
+  set_off [dyn] : idle * $drives * $unstopped -o along * tick__active(way) * tick__want(way, controls).
   %% I go on, {W}, by {L}.
   onward [dyn] : $along * $drives * $tick__grant(way, controls) * $wished(W) * $leans(L) * now -o ().
   %% I do not drive any more: I give the controls back.
