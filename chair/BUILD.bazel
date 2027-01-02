@@ -1,4 +1,4 @@
-load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -18,6 +18,16 @@ cc_test(
     size = "medium",
     srcs = ["tests/chair_test.cc"],
     data = ["tests/margin_words.txt"],
+    copts = COPTS,
+    deps = [":director"],
+)
+
+# What a step costs, for this PC and for the board:
+#   aarch64-none-linux-gnu-g++ -std=c++17 -O2 -static -mcpu=cortex-a72 -I. -I<contracts>/include chair/tests/time_test.cc -lm
+cc_binary(
+    name = "time_test",
+    testonly = True,
+    srcs = ["tests/time_test.cc"],
     copts = COPTS,
     deps = [":director"],
 )
