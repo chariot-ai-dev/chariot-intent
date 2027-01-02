@@ -10,7 +10,7 @@ int main() {
     constexpr int NX = 240, NY = 240; constexpr float RES = 0.05f;
     std::vector<uint8_t> cls(NX * NY, uint8_t(Cls::floor)), use(NX * NY, uint8_t(Use::sidewalk)), age(NX * NY, 0);
     for (int j = 0; j < NY; ++j) for (int i = 0; i < NX; ++i) { if (j < 100) use[j * NX + i] = uint8_t(Use::road); if (j > 150) cls[j * NX + i] = uint8_t(Cls::wall); }
-    auto* d = new rules::Director;
+    auto* d = new rules::Director(rules::Settings{false, 0, true});      // with all there is
     PoseAt pose; pose.epoch = 1; pose.v = 1.2f; Tracks tracks; tracks.epoch = 1; tracks.n = 32;
     for (int i = 0; i < 32; ++i) { Track t; t.id = uint32_t(i + 1); t.kind = TrackKind::person; t.x = 2 + 0.3f * float(i); t.y = float(i % 5) - 2; t.vx = i % 3 ? 0.9f : -0.6f; tracks.t[size_t(i)] = t; }
     Stick stick; stick.link = true; stick.brake_closed = false; stick.driver = Driver::self;

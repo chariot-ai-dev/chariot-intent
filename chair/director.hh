@@ -70,7 +70,7 @@ class Director {
         double cap = 0, most = 1e9;                    // m/s: what `paced` allows; what the limits leave
     };
     // `fault` with its name, when it is an input that is missing: at the moment it happens, so that a hand-over keeps the reason it was made for
-    chair::Reason named(chair::Reason r) const { return r == chair::Reason::fault ? lacks_ : r; }
+    chair::Reason named(chair::Reason r) const { return r != chair::Reason::fault ? r : lacks_ == r && facts_.around.map_ok && facts_.around.unseen() ? chair::Reason::unknown_ground : lacks_; }
     Told hear(uint64_t now) {
         Told t;
         if (facts_.by_hand()) ended_ = false;
@@ -122,6 +122,7 @@ class Director {
         if (!drives) return give(now, {chair::Command::wait, facts_.has_goal || facts_.goes_onward() ? chair::Reason::fault : chair::Reason::asked, chair::Side::any}, 0);      // nobody has anything to do, or the controls did not come
         if (!(keeps > 0)) return give(now, {chair::Command::stop, chair::Reason::person, chair::Side::any}, 0);
         if (keeps < most) { most = keeps; limit = {keeps <= N::speed_creep ? chair::Command::creep : chair::Command::slow, chair::Reason::person, chair::Side::any}; }
+        if (const double k = facts_.around.view; k < most) { most = k; limit = {k <= N::speed_creep ? chair::Command::creep : chair::Command::slow, chair::Reason::unknown_ground, chair::Side::any}; }
         const double wish = driver == kPark ? N::speed_slow : facts_.wished();
         double v = std::min({wish, cap, most});
         if (drive.command == chair::Command::creep) v = std::min(v, N::speed_creep);

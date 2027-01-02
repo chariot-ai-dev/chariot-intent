@@ -49,7 +49,7 @@ struct World {                                        // a sidewalk along x, 20 
             const Pose2 q = compose(pose.p, {-10 + i * RES, -6 + j * RES, 0});
             Cls c = Cls::floor; Use u = q.y > -2 && q.y < 2 ? Use::sidewalk : Use::road;
             more(q.x, q.y, c, u);
-            cls[j * NX + i] = uint8_t(c); use[j * NX + i] = uint8_t(u); age[j * NX + i] = 0;
+            cls[j * NX + i] = uint8_t(c); use[j * NX + i] = uint8_t(u); age[j * NX + i] = c == Cls::unknown ? 255 : 0;      // as the ground map: nobody has seen it
         }
         map = {now, pose.epoch, pose.p, RES, -10, -6, NX, NY, cls.data(), use.data(), age.data()};
     }
@@ -178,7 +178,7 @@ static void the_edge() {
     World w; w.more = [](double x, double, Cls&, Use& u) { if (x > 6) u = Use::road; };
     w.begin(); CHECK(w.until([&] { return w.p.command == C::hand_over; }, 40)); CHECK(w.p.reason == R::road);
     CHECK(w.pose.p.x + N::hull_front < 6.0); CHECK(w.pose.p.x + N::hull_front > 5.5);
-    World u; u.more = [](double x, double, Cls& c, Use&) { if (x > 6) c = Cls::unknown; }; u.begin(); CHECK(u.until([&] { return u.p.command == C::hand_over; }, 40)); CHECK(u.pose.p.x + N::hull_front < 6.0);
+    World u; u.more = [](double x, double, Cls& c, Use&) { if (x > 6) c = Cls::unknown; }; u.begin(); CHECK(u.until([&] { return u.p.v_max == 0; }, 40)); CHECK(u.p.reason == R::unknown_ground); CHECK(u.until([&] { return u.p.command == C::hand_over; }, 4)); CHECK(u.p.reason == R::unknown_ground); CHECK(u.pose.p.x + N::hull_front < 6.0);
     World t; t.more = [](double x, double, Cls& c, Use&) { if (x > 6) c = Cls::wall; }; t.begin(); bool slow = false; t.until([&] { slow |= t.p.command == C::slow || t.p.command == C::creep; return t.p.command == C::hand_over; }, 40); CHECK(slow); CHECK(t.pose.p.x + N::hull_front < 6.01);
 }
 static void people() {
@@ -204,6 +204,19 @@ static void steady() {
       for (int i = 0; i < 40; ++i) { w.d.plan(straight(w, i / 3 % 2 ? 0.15 : -0.15, 1.0)); w.step(); flips += w.p.command != was; was = w.p.command; } CHECK(flips == 0); CHECK(w.p.v_max > 0); }
     { World w; w.begin(); w.run(2); w.more = walls(0.12); w.step(); w.step(); CHECK(w.p.v_max <= float(N::speed_slow)); CHECK(w.p.reason == R::thing);      // worse: at once
       w.more = walls(0.6); w.run(0.3); CHECK(w.p.v_max <= float(N::speed_slow)); CHECK(w.until([&] { return w.p.v_max > float(N::speed_slow); }, 0.5)); }                // better: when it has lasted
+}
+// Somebody may step out of ground that a wall hides: it comes slowly enough to stand before them. Ground hidden by people, or too far to see, slows nobody
+static void hidden_ground() {
+    rules::Settings on; on.step_out = true;
+    for (int i = 0; i < 4; ++i) for (double x0 : {2.0, 5.0}) {      // 0 an opening between houses, its depth not seen; 1 the same, seen; 2 the same, and the setting off; 3 no wall, only not seen
+        World w(i == 2 ? rules::Settings{} : on); w.begin(); w.run(2); w.drives = false; w.pose.p = {0, 0, 0}; w.pose.v = 1.3f;
+        w.more = [&](double x, double y, Cls& c, Use& u) { if (y < 0.8) return; if (i != 3) { c = Cls::wall; if (x > x0 && x < x0 + 1.2) { c = Cls::floor; u = Use::sidewalk; } }
+            if (i != 1 && y > (i == 3 ? 1.5 : 1.0) && y < 4 && c == Cls::floor) { c = Cls::unknown; u = Use::unknown; } };
+        w.step(); w.step(); const double v = w.p.v_max, far = std::hypot(x0 - N::hull_front, 1.0 - N::hull_side);
+        if (i) { CHECK(w.p.reason != R::unknown_ground); continue; }
+        CHECK(v <= N::speed_creep + 1e-6 || v * N::brake_delay + v * v / (2 * N::decel_sure) + 1.5 * (N::brake_delay + v / N::decel_sure) + N::person_stop < far + 0.3);
+        CHECK(x0 > 4 || w.p.reason == R::unknown_ground); CHECK(v >= N::speed_creep - 1e-6);
+    }
 }
 // Somebody near the outline, on every side of it, while it drives, follows, makes room or parks, whatever its plan: the owner's distances are in the permit
 static void distances() {
@@ -380,7 +393,7 @@ static void replay() {                                // the same again, bit by 
     }
 }
 int main(int argc, char** argv) {
-    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
     for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
     std::printf("%d checks, %d failed\n", checked, failed);
     return failed ? 1 : 0;

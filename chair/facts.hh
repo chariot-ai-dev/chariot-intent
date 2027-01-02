@@ -45,6 +45,7 @@ namespace N = chair::num;
 struct Settings {
     bool road = false;              // CH-REQ-24: on a road where a person took it. Simulation only
     uint32_t near_sensors = 0;      // how many near-field sensors this chair has; with fewer in the message it is slow
+    bool step_out = false;          // slower where somebody can step out of hidden ground: a proposal, off until it is decided
 };
 
 struct In {                         // what there is at this tick. plan: the planner's newest answer, and the generation it has to be of
@@ -58,6 +59,7 @@ constexpr double kRollOut = 0.5;      // s more than braking takes: pictures, th
 constexpr double kSetOff = 0.1;      // m/s: slower is setting off
 constexpr double kTick = 0.1;         // s from one word to the next
 constexpr double kBetter = 0.5;       // s there has to be more room to things and edges before it goes faster again
+constexpr double kSteps = 1.5;        // m/s of somebody who steps out of where nobody can see them
 constexpr double kRetry = 1.0;        // s a plan whose way was not free is asked again while the chair stands, moved on to now; then a new one has to come
 constexpr double kFar = 1.0;          // m: farther is ok for every kind
 constexpr double kTouch = 1e-3;       // m: nearer than that to a thing is touching it
@@ -122,9 +124,11 @@ class Bands {
 // What is around, in the chair's own frame of this tick.
 class Around {
   public:
+    bool step_out = false;                             // Settings::step_out
     bool map_ok = false, tracks_ok = false, pose_ok = false;
     bool planned = false, meets = false;               // the way is the plan's; somebody will be nearer than they may be, by the chair's own motion
     double aside = N::speed_max;                       // the same to make room for somebody who comes: they are no reason to stay
+    double view = N::speed_max;                        // m/s: what hidden ground before it leaves
     bool back_free = false;                            // nobody near the outline as it backs up a little
     double keeps = N::speed_max;                       // m/s: what the distances to people leave
     double v = 0, w = 0, stop = 0, way = 0;            // m: the stopping way; the way it is about to go
@@ -145,7 +149,9 @@ class Around {
         stop = std::abs(v) * N::brake_delay + v * v / (2 * N::decel_sure); way = stop + std::abs(v) * kAhead;
         if (map_ok) in_map_ = chair::compose(chair::inverse(in.map.pose), in.pose.p);
         route(); bodies(); eyes(); gaps();
+        view = N::speed_max; if (step_out) steps_out();
     }
+    bool unseen() const { return sight > N::view_age_stop + map_age; }      // where it goes, nobody has looked, or not lately
     // a point of the chair's frame -> what is there. Beyond the map, and where nobody has looked: unknown
     Ground at(double x, double y) const { uint32_t i; return cell(x, y, i) ? ground(i) : Ground::unknown; }
     bool free(Ground g) const { return g == Ground::walk || (road_ && (g == Ground::road || g == Ground::edge)); }
@@ -307,6 +313,39 @@ class Around {
         const double lag = (N::brake_delay + kTick) * N::decel_sure;
         return std::max(then, -lag + std::sqrt(lag * lag + then * then + 2 * N::decel_sure * s));
     }
+    // Hidden ground: not seen now, beside ground to walk on, and a thing stands between it and the chair. Not what lies behind people, and not the end of what
+    // it can see: in an open hall there is none. From there somebody may step out, and walk towards it while it brakes: it has to stand before they are there.
+    void steps_out() {
+        view = N::speed_max;
+        if (!map_ok || v < -kStill) return;
+        const double reach = N::speed_max * N::brake_delay + N::speed_max * N::speed_max / (2 * N::decel_sure) + kSteps * (N::brake_delay + N::speed_max / N::decel_sure) + 0.3, res = in_->map.res;
+        const chair::MapView& m = in_->map;
+        const chair::Pose2 back = chair::inverse(in_map_), mid = chair::compose(in_map_, {N::hull_front, 0, 0});
+        const auto low = [&](double at, double first) { return uint32_t(std::max(0.0, std::floor((at - reach - first) / res))); };
+        for (uint32_t cy = low(mid.y, m.y0); cy < m.ny && m.y0 + cy * res < mid.y + reach; ++cy) for (uint32_t cx = low(mid.x, m.x0); cx < m.nx && m.x0 + cx * res < mid.x + reach; ++cx) {
+            const uint32_t i = cy * m.nx + cx;
+            if (m.age[i] != 255 && 0.05 * m.age[i] + map_age <= N::view_age_stop) continue;      // seen: nearly all of them
+            const chair::Pose2 q = chair::compose(back, {m.x0 + cx * res, m.y0 + cy * res, 0});
+            const double x = q.x, y = q.y, r = to_hull(x, y);
+            if (x < N::hull_front + 0.1 || r > reach || r >= nearest_hidden(view)) continue;
+            const Ground g = at(x, y);
+            if (g != Ground::unknown && g != Ground::walk) continue;
+            bool beside = false;
+            for (int k = 0; k < 4 && !beside; ++k) { const double a = x + (k == 0 ? res : k == 1 ? -res : 0), b = y + (k == 2 ? res : k == 3 ? -res : 0); beside = at(a, b) == Ground::walk && seen_ago(a, b) <= N::view_age_stop; }
+            if (!beside) continue;
+            bool behind = false;
+            const double far = std::hypot(x - kMid, y);
+            for (double s = res; s < far - res && !behind; s += res / 2) behind = at(kMid + (x - kMid) * s / far, y * s / far) == Ground::thing;
+            if (behind) view = std::min(view, before(r));
+        }
+        view = std::max(view, N::speed_creep);         // it may always come to look round the corner
+    }
+    // the speed from which it stands 0.10 m before somebody who starts R away and comes at kSteps while it brakes; and the other way round
+    static double before(double r) {
+        const double a = N::decel_sure, b = N::brake_delay + kSteps / a, c = r - N::person_stop - kSteps * N::brake_delay;
+        return c <= 0 ? 0 : a * (-b + std::sqrt(b * b + 2 * c / a));
+    }
+    static double nearest_hidden(double u) { return N::person_stop + kSteps * N::brake_delay + u * (N::brake_delay + kSteps / N::decel_sure) + u * u / (2 * N::decel_sure); }
     void gaps() {
         for (auto* g : {gap_way, gap_stop}) for (int s = 0; s < 2; ++s) for (int k = 0; k < 3; ++k) g[s][k] = map_ok && tracks_ok ? 1e9 : -1;
         nearest = Ground::unknown; meets = false; keeps = in_time = N::speed_max; back_free = true;
@@ -479,7 +518,7 @@ using Follows = State<kStream, pred_of(kStream, "follows")>;
 
 class Adapter {
   public:
-    explicit Adapter(const Settings& s = {}) : set_(s) {}
+    explicit Adapter(const Settings& s = {}) : set_(s) { around.step_out = s.step_out; }
 
     bool stop = false;                                // the person's stop came in this tick: the director's own, above all rules
     bool has_goal = false; chair::Pose2 goal;         // where base_link is to go, odom
@@ -503,6 +542,7 @@ class Adapter {
         known_ = link_ && (hand_ || in.stick.driver == chair::Driver::nobody || in.stick.driver == chair::Driver::self);
         still_ = a.pose_ok && std::abs(a.v) < kStill && std::abs(a.w) < kStill;
         stood_ = still_ ? stood_ + dt : 0;
+        unseen_ = still_ && around.map_ok && around.unseen() ? unseen_ + dt : 0;
         held_ = still_ && moved ? held_ + dt : 0;     // it may go, and does not
         blind_ = known_ && a.map_ok && a.tracks_ok ? 0 : blind_ + dt;
         under_ = a.map_ok ? a.under() : Ground::unknown;
@@ -649,6 +689,7 @@ class Adapter {
             E why;
             if (there_ || (has_goal && dist_goal(in) < kThere)) f_.set(F::leg_end(E::there_));
             else if (held_ > kPatienceEnd && ends(why) && (why != E::no_room_ || held_ > N::stand_to_brake)) f_.set(F::leg_end(why));
+            else if (unseen_ > kPatienceEnd) f_.set(F::leg_end(E::unknown_));
             else if (crossing_) f_.set(F::leg_end(E::crossing_));
         }
     }
@@ -671,7 +712,7 @@ class Adapter {
         for (uint32_t i = 0; i < std::min<uint32_t>(in.nears.n, 16); ++i) { const chair::Near& q = in.nears.r[i]; const bool old = age(in.now, q.t_ns) > N::view_age_other; touch |= q.ok && !old && q.kind == chair::NearKind::touch; broken |= !q.ok || old || !std::isfinite(q.range); }
         F::Pace p = F::Pace::normal_;
         if (a.sight > N::view_age_front + 1e-6 || a.tracks_age > N::view_age_front || a.map_age > N::view_age_front || broken) p = F::Pace::slow_;
-        if (!a.pose_ok || !a.map_ok || !a.tracks_ok || a.sight > N::view_age_stop + a.map_age || !known_ || hand_ || in.stick.brake_closed || touch || (crossing_)) p = F::Pace::stand_;
+        if (!a.pose_ok || !a.map_ok || !a.tracks_ok || a.unseen() || !known_ || hand_ || in.stick.brake_closed || touch || (crossing_)) p = F::Pace::stand_;
         f_.set(F::pace(p));
     }
 
@@ -893,7 +934,7 @@ class Adapter {
     uint64_t begun_ = 0, last_ = 0, start_ns_ = 0;
     uint32_t start_ms_ = 0;
     bool start_ = false, start_yes_ = false;          // a word to go that is not decided yet; it was the yes to a question
-    double t_ = 0, stood_ = 0, held_ = 0, blind_ = 0, nav_waits_ = 0, met_ = -1e9, shut_ = -1e9, flow_since_ = 0, leant_ = 0, asked_ = 0, waits_ = 0, piece_stood_ = 0, out_ = 0;
+    double t_ = 0, stood_ = 0, held_ = 0, unseen_ = 0, blind_ = 0, nav_waits_ = 0, met_ = -1e9, shut_ = -1e9, flow_since_ = 0, leant_ = 0, asked_ = 0, waits_ = 0, piece_stood_ = 0, out_ = 0;
     uint32_t epoch_ = 0, wish_ = 0;
     bool epoch_set_ = false, on_ = false, link_ = false, hand_ = false, known_ = false, still_ = false, taken_ = false, road_ = false, lost_ = false, there_ = false, onward_ = false, found_ = false,
          stick_speaks_ = true, pushed_ = true, headed_ = false, piece_moved_ = false, full_ = false, goal_new_ = false, crossing_ = false,
