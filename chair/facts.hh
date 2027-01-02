@@ -21,7 +21,10 @@
 // | park_stands, rest        | pose                  | 0.2 s     | not said                                                                  |
 // | drives / rests, on_road / off_road | own state, map | 0.6 s   | rests, off_road                                                           |
 // | the road planner's       | tracks, pose, map     | 0.6 s     | unseen_ahead, accel_no, keep_no; never one that lets it go faster         |
-// | all about room           | the newest plan       | 0.5 s     | the way is taken to go on as now                                          |
+// | unstopped                | wish                  | -         | not said in the tick of a stop                                            |
+// | room to people           | the newest plan, too  | 0.5 s     | the way is taken to go on as now                                          |
+//
+// Beside the words, for the Director: `keeps`, m/s, what the owner's distances to people leave. Without map or tracks `pace` stands the chair.
 //
 // pace: stand when the pose is older than pose_age_max, the map or the tracks than view_age_stop, the stick than command_age_max, the parking brake is closed or
 // something touches; slow when the sight ahead, the tracks or the map are older than view_age_front, or a near-field sensor says it is broken.
@@ -54,6 +57,7 @@ constexpr double kBack = 0.5;         // m it backs up to make room (the planner
 constexpr double kRollOut = 0.5;      // s more than braking takes: pictures, the next word, the last centimetres
 constexpr double kSetOff = 0.1;      // m/s: slower is setting off
 constexpr double kTick = 0.1;         // s from one word to the next
+constexpr double kBetter = 0.5;       // s there has to be more room to things and edges before it goes faster again
 constexpr double kRetry = 1.0;        // s a plan whose way was not free is asked again while the chair stands, moved on to now; then a new one has to come
 constexpr double kFar = 1.0;          // m: farther is ok for every kind
 constexpr double kTouch = 1e-3;       // m: nearer than that to a thing is touching it
@@ -97,15 +101,21 @@ class Bands {
         return t[kind][band];
     }
     static int band(int kind, double gap) { for (int b = 0; b < 3; ++b) if (gap >= bound(kind, b) - 1e-6) return b; return 3; }      // no number: the worst
-    int say(int side, int kind, double way, double stop) {
+    // LASTS: s the better word must have stood, by steps of DT. The room is measured along the plan, and the plan goes by what is permitted: a word that gets better
+    // at once and worse again makes the planner weave between walls. Too near is never held: there the next word decides whether it may start
+    int say(int side, int kind, double way, double stop, double lasts = 0, double dt = 0) {
         int& old = said_[side][kind];
+        double& since = since_[side][kind];
         const int now = word(kind, way, stop);
-        old = old < 0 || now >= old ? now : std::min(word(kind, way - N::better_hold, stop - N::better_hold), old);
+        const int better = old < 0 || now >= old ? now : std::min(word(kind, way - N::better_hold, stop - N::better_hold), old);
+        since = better < old ? since + dt : 0;
+        if (better >= old || old == 3 || since >= lasts) { old = better; since = 0; }
         return old;
     }
     int said(int side, int kind) const { return said_[side][kind]; }
   private:
     static int word(int kind, double way, double stop) { const int there = band(kind, way), here = band(kind, stop); return here == 3 ? 3 : std::max(here, std::min(there, 2)); }
+    double since_[2][3] = {};
     int said_[2][3] = {{-1, -1, -1}, {-1, -1, -1}};
 };
 
@@ -203,9 +213,17 @@ class Around {
         std::nth_element(got.begin(), got.begin() + k / 4, got.begin() + k);
         sight = got[k / 4];
     }
-    // Where the outline will be, in the chair's frame: along the plan while there is one, else on as now. The stopping way is the plan's too
+    // Where the outline will be, in the chair's frame. NOW: on as it drives. WAY, STOP: along the plan while there is one, its stopping way too, else the same
     void route() {
-        n_way_ = n_stop_ = 0; planned = false;
+        n_now_ = n_halt_ = n_way_ = n_stop_ = 0; planned = false;
+        const double pace = std::max(std::abs(v), 0.1);
+        for (double s = 0;; s = std::min(s + 0.1, way)) {
+            const At q{s / pace, pose_at(s)};
+            if (n_now_ < kPoints) now_at_[n_now_++] = q;
+            if (s <= stop + 1e-9 && n_halt_ < kPoints) halt_at_[n_halt_++] = q;
+            if (s >= way) break;
+        }
+        if (stop > 0 && n_halt_ < kPoints) halt_at_[n_halt_++] = {stop / pace, pose_at(stop)};
         const In& in = *in_;
         const chair::Plan& p = in.plan;
         const double old = age(in.now, p.t_ns);
@@ -219,17 +237,9 @@ class Around {
             stop_at_[n_stop_++] = {0, {}};
             for (uint32_t i = 0; i < p.n_stop && sound; ++i) sound = add(p.stop[i], back, from, 1e9, stop_at_, n_stop_);
             planned = sound && n_way_ > 1;
-            if (planned) return;
         }
-        n_way_ = n_stop_ = 0;
-        const double pace = std::max(std::abs(v), 0.1);
-        for (double s = 0;; s = std::min(s + 0.1, way)) {
-            const At q{s / pace, pose_at(s)};
-            if (n_way_ < kPoints) way_at_[n_way_++] = q;
-            if (s <= stop + 1e-9 && n_stop_ < kPoints) stop_at_[n_stop_++] = q;
-            if (s >= way) break;
-        }
-        if (stop > 0 && n_stop_ < kPoints) stop_at_[n_stop_++] = {stop / pace, pose_at(stop)};
+        if (planned) return;
+        way_at_ = now_at_; n_way_ = n_now_; stop_at_ = halt_at_; n_stop_ = n_halt_;
     }
     struct At { double t; chair::Pose2 p; };
     static constexpr int kPoints = 50;
@@ -246,16 +256,19 @@ class Around {
     void put(double (*gap)[3], int kind, double d, double b, double across) {
         if (d < kFar) for (int side = 0; side < 2; ++side) if (side == 0 ? b >= -across : b <= across) gap[side][kind] = std::min(gap[side][kind], d);      // across the chair's axis: on both sides
     }
+    // Things and ground not along the plan: the planner keeps clear of them by itself, and goes by what is permitted. Measured along the plan, the word and the plan drove each
+    // other, and the chair wove between walls
     void still(int kind, double x, double y, double half, double across) {       // what stands
         for (int pass = 0; pass < 2; ++pass) {
-            const auto& at = pass ? stop_at_ : way_at_;
-            const int n_at = pass ? n_stop_ : n_way_;
+            const bool who = kind == Bands::person;      // somebody no track tells of
+            const auto& at = who ? (pass ? stop_at_ : way_at_) : pass ? halt_at_ : now_at_;
+            const int n_at = who ? (pass ? n_stop_ : n_way_) : pass ? n_halt_ : n_now_;
             double b, was = 0;
             for (int i = 0; i < n_at; ++i) {
                 if (i && i + 1 < n_at && std::hypot(at[i].p.x - at[i - 1].p.x, at[i].p.y - at[i - 1].p.y) < 0.02 && std::abs(at[i].p.heading - at[i - 1].p.heading) < 0.02) continue;
                 const double d = apart(at[i], x, y, half, &b);
                 if (i == 0) was = d;
-                if (i == 0 && planned && n_at > 1 && kind == Bands::object && apart(at[n_at - 1], x, y, half) > was + 0.01) continue;      // it touches it, and the way leads off: that is how it gets away
+                if (i == 0 && planned && kind == Bands::object && apart(way_at_[n_way_ - 1], x, y, half) > was + 0.01) continue;      // it touches it, and the way leads off: that is how it gets away
                 put(pass ? gap_stop : gap_way, kind, d, b, across);
             }
         }
@@ -301,7 +314,7 @@ class Around {
         const double res = in_->map.res, half = res / 2;
         // only what can matter: the box round the way, and the widest bound about it
         double x0 = -N::hull_rear, x1 = N::hull_front, y0 = -N::hull_side, y1 = N::hull_side;
-        for (int i = 0; i < n_way_ + n_stop_; ++i) { const chair::Pose2 p = i < n_way_ ? way_at_[i].p : stop_at_[i - n_way_].p; for (double a : {-N::hull_rear, N::hull_front}) for (double b : {-N::hull_side, N::hull_side}) {
+        for (int i = 0; i < n_now_ + n_way_ + n_stop_; ++i) { const chair::Pose2 p = i < n_now_ ? now_at_[i].p : i < n_now_ + n_way_ ? way_at_[i - n_now_].p : stop_at_[i - n_now_ - n_way_].p; for (double a : {-N::hull_rear, N::hull_front}) for (double b : {-N::hull_side, N::hull_side}) {
             const chair::Pose2 q = chair::compose(p, {a, b, 0}); x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); y0 = std::min(y0, q.y); y1 = std::max(y1, q.y); } }
         const double wide = 0.3 + N::better_hold + 2 * res;
         double least = 1e9;
@@ -341,8 +354,8 @@ class Around {
     const In* in_ = nullptr;
     chair::Pose2 in_map_;
     bool road_ = false;
-    std::array<At, kPoints> way_at_{}, stop_at_{};
-    int n_way_ = 0, n_stop_ = 0;
+    std::array<At, kPoints> way_at_{}, stop_at_{}, now_at_{}, halt_at_{};
+    int n_way_ = 0, n_stop_ = 0, n_now_ = 0, n_halt_ = 0;
 };
 
 // Streams of people near the chair, in words. Who walks together: near each other, alike in direction and pace. Its own stream keeps its name.
@@ -499,7 +512,7 @@ class Adapter {
         crossing_ = road_ && crossing_within(a.stop + (crossing_ ? 1.5 : 1.0));      // it stops before it and does not roll on in little steps
 
         f_.set(F::beat);
-        room(play); wishes(in, play); parking(play, in, moved, dt); people(play, dt); traffic(); way(play, in); road(in); flows(play, in, dt); driving(play, in); speed(in);
+        room(play, dt); wishes(in, play); parking(play, in, moved, dt); people(play, dt); traffic(); way(play, in); road(in); flows(play, in, dt); driving(play, in); speed(in);
         if (!stop) f_.set(F::unstopped);
         return f_;
     }
@@ -530,9 +543,9 @@ class Adapter {
         if (other) { has_goal = has_place = broken_ = false; streams_.forget(); lost_ = true; }        // odometry begins anew: no place of before is where it was
     }
 
-    void room(const Play& play) {
+    void room(const Play& play, double dt) {
         for (int s = 0; s < 2; ++s) for (int k = 0; k < 3; ++k) {
-            int b = bands_.say(s, k, around.gap_way[s][k], around.gap_stop[s][k]);
+            int b = bands_.say(s, k, around.gap_way[s][k], around.gap_stop[s][k], k == Bands::person || std::abs(around.v) < kStill ? 0 : kBetter, dt);
             // A manoeuvre goes between walls to a few centimetres, as its planner was asked: there a thing makes it creep and ends nothing. The last check keeps
             // it from touching, and without a map or tracks `pace` stands it
             if (k == Bands::object && Parks::is(play)) b = std::min(b, int(F::Band::too_close_));

@@ -172,6 +172,14 @@ static Plan straight(const World& w, double heading, double v, double aside = 0)
     return p;
 }
 static double beside(const World& w, const Pose2& at) { double g = 1e9; for (const auto& m : w.men) { const Pose2 q = compose(inverse(at), {m.x, m.y, 0}); g = std::min(g, rules::to_hull(q.x, q.y) - m.r); } return g; }
+// Between walls the word must not follow every swing of the plan, nor get better and worse by turns
+static void steady() {
+    const auto walls = [](double gap) { return [gap](double, double y, Cls& c, Use&) { if (std::abs(y) > N::hull_side + gap) c = Cls::wall; }; };
+    { World w; w.more = walls(0.27); w.stick.driver = Driver::self; w.run(1); w.say(W::goal, {20, 0, 0}); w.run(2); int flips = 0; C was = w.p.command;
+      for (int i = 0; i < 40; ++i) { w.d.plan(straight(w, i / 3 % 2 ? 0.15 : -0.15, 1.0)); w.step(); flips += w.p.command != was; was = w.p.command; } CHECK(flips == 0); CHECK(w.p.v_max > 0); }
+    { World w; w.begin(); w.run(2); w.more = walls(0.12); w.step(); w.step(); CHECK(w.p.v_max <= float(N::speed_slow)); CHECK(w.p.reason == R::thing);      // worse: at once
+      w.more = walls(0.6); w.run(0.3); CHECK(w.p.v_max <= float(N::speed_slow)); CHECK(w.until([&] { return w.p.v_max > float(N::speed_slow); }, 0.5)); }                // better: when it has lasted
+}
 // Somebody near the outline, on every side of it, while it drives, follows, makes room or parks, whatever its plan: the owner's distances are in the permit
 static void distances() {
     for (int state = 0; state < 4; ++state) for (double v : {0.0, 1.5}) for (int way = 0; way < 3; ++way) {
@@ -347,7 +355,7 @@ static void replay() {                                // the same again, bit by 
     }
 }
 int main(int argc, char** argv) {
-    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
     for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
     std::printf("%d checks, %d failed\n", checked, failed);
     return failed ? 1 : 0;
