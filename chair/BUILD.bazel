@@ -9,6 +9,7 @@ COPTS = ["-std=c++17", "-Wall", "-Wextra", "-fPIC"]
 cc_library(
     name = "director",
     hdrs = ["commands.hh", "director.hh", "engine.hh", "facts.hh", "missing.hh", "program.hh", "wishes.hh"],
+    linkopts = ["-lm"],      # the arm64 link does not find atan2 by itself
     deps = ["@chariot_contracts//include/chair"],
 )
 
