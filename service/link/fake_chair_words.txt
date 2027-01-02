@@ -1,0 +1,82 @@
+# PROVISIONAL. The words of the fake chair, from the tables of CH-IF-002 rev 0.8. The vocabulary (the chair_link
+# package) does not exist yet: these words and the layout of the frames may still change. The plugin must not be
+# built on a word only this file has. Read by fake_chair; the transport library knows none of it.
+
+[version] 1
+[vocabulary_hash] provisional-0.8
+[chair] fake-chair
+
+# The whole state, sent first.
+[state]
+drives(person)
+brake(set)
+pace(stand)
+no_start(person)
+weather(fair)
+
+# One block every 2 s, round and round: "+ atom" begins, "- atom" ends.
+[change]
+- drives(person)
+- brake(set)
+- no_start(person)
++ drives(self)
++ brake(released)
++ may_start
+- pace(stand)
++ pace(slow)
+[change]
++ margin(left, person, close)
+- pace(slow)
++ pace(creep)
+[change]
+- margin(left, person, close)
++ asks(7, start)
+[change]
+- asks(7, start)
+- pace(creep)
++ pace(free)
++ weather(careful)
+- weather(fair)
+[change]
++ came(traction_battery, note, carefully)
++ check(braking)
+[change]
+- came(traction_battery, note, carefully)
+- check(braking)
+- drives(self)
++ drives(person)
+- brake(released)
++ brake(set)
+- may_start
++ no_start(person)
+- pace(free)
++ pace(stand)
+- weather(careful)
++ weather(fair)
+
+# What a stop frame changes; the script then rests until go_on or resume_plan.
+[stop]
+- may_start
+- drives(self)
++ drives(nobody)
+- pace(slow)
+- pace(creep)
+- pace(free)
++ pace(stand)
++ no_start(stop)
+
+# The wishes taken (the name before the bracket). agree and never_mind name the open question.
+[wishes]
+go_on
+resume_plan
+set_pace
+turn_at
+park_at
+agree
+never_mind
+goal
+careful
+
+# Receipt words, and this fake's reasons for a refusal (the specification names no reasons).
+[receipt] confirmed refused
+[reason] unknown_word too_old not_newer no_question other_vocabulary not_a_wish
