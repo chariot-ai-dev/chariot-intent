@@ -1,0 +1,22 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+COPTS = ["-std=c++17", "-Wall", "-Wextra", "-fPIC"]
+
+# The rules, what they read of the world and what their commands mean: no Theia, no protobuf, no clock. Include as "chair/director.hh".
+# The header names of chariot_contracts begin with chair/, too: program.hh and the others are not among them.
+cc_library(
+    name = "director",
+    hdrs = ["commands.hh", "director.hh", "engine.hh", "facts.hh", "program.hh", "wishes.hh"],
+    deps = ["@chariot_contracts//include/chair"],
+)
+
+cc_test(
+    name = "chair_test",
+    size = "medium",
+    srcs = ["tests/chair_test.cc"],
+    data = ["tests/margin_words.txt"],
+    copts = COPTS,
+    deps = [":director"],
+)

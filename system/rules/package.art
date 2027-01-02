@@ -1,0 +1,35 @@
+// rules: what the chair may do now (CH-DES-010):
+//   ChairRules  10 Hz: the newest of pose, map, people, near field, stick, wish and plan -> what the planner may do, and why.
+// It sends a permission, never a speed to the wheels. The logic is //chair (director.hh), tested without Theia. Its numbers are
+// chair/numbers.hh: no parameters here.
+package system.rules
+
+import system.drive.*
+
+message RulesState {
+    uint32 seq
+    uint64 t_ns
+    string fired [max_size:240]     // the rules of the last step, member.rule, one space between; cut off when there are more
+    uint32 faults                   // times the rules had to begin anew: a fault of theirs
+    uint32 maps_lost                // headers whose cells were not there
+}
+interface senderReceiver RulesFeed {
+    data RulesState state
+}
+
+node atomic ChairRules {
+    tipc type=0xD07D2B01 instance=0
+    requires_timers
+    tag = "ChRu"
+    ports {
+        receiver pose_in   requires PoseOdomFeed
+        receiver map_in    requires GroundMapFeed
+        receiver tracks_in requires TrackFeed
+        receiver near_in   requires NearFeed
+        receiver stick_in  requires StickFeed
+        receiver wish_in   requires WishFeed
+        receiver plan_in   requires DrivePlanFeed
+        sender   permit_out provides DrivePermitFeed
+        sender   state_out  provides RulesFeed
+    }
+}

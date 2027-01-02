@@ -14,6 +14,8 @@ What the passenger wants and what the chair does about it: the behaviour rules, 
 
 | Path | Purpose |
 |---|---|
+| `chair/` | the rules as they run on the chair, in C++: what they read of the world, what their commands mean, and the permit that comes of it (`director.hh`); tested with g++ alone (`chair/check.sh`) |
+| `system/rules/`, `src/rules/` | the node `ChairRules`, a thin layer over `chair/` (Bazel); its generated parts come from `tools/gen_code.sh` |
 | `service/` | chair intent service: scoped, expiring requests, snapshot and events; no actuator authority |
 | [`behaviour/`](behaviour/README.md) | the chair's behaviour rules, the scenes that check them, and what they do and do not show |
 | `nina-plugin/` | Nina Pocket plugin (after R-22) |

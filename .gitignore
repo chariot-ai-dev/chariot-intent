@@ -11,3 +11,8 @@ __pycache__/
 .pytest_cache/
 /behaviour/.deps/
 /behaviour/domains/build/
+.bazelrc.user
+.bazelrc.host
+MODULE.bazel.lock
+# the imported .art package, linked in for code generation only (tools/gen_code.sh)
+/system/drive
