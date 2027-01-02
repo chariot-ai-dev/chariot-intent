@@ -107,12 +107,16 @@ class Director {
         if (holds && hold.command == chair::Command::wait && !On::is(play_)) return give(now, hold, 0);      // it may look and ask before it has been started
         if (!On::is(play_)) return give(now, {chair::Command::stop, refused_, chair::Side::any}, 0);
         if (!paced || !(cap > 0)) return give(now, {chair::Command::stop, paced ? chair::Reason::fault : chair::Reason::none, chair::Side::any}, 0);
+        const double keeps = facts_.around.keeps;      // the words have steps; the owner's distances to people hold between them, too
         if (holds) {
-            if (hold.command == chair::Command::yield && ParkIdle::is(play_)) return give(now, hold, std::min({cap, most, N::speed_slow}));      // a little aside, or back
+            // a little aside, or back: the planner chooses, so there has to be room behind it, and it creeps
+            if (hold.command == chair::Command::yield && ParkIdle::is(play_) && facts_.around.back_free) return give(now, hold, std::min({cap, most, N::speed_creep, facts_.around.aside}));
             if (hold.command == chair::Command::yield) hold.command = chair::Command::wait;
             return give(now, hold, 0);
         }
         if (!drives) return give(now, {chair::Command::wait, facts_.has_goal || facts_.goes_onward() ? chair::Reason::fault : chair::Reason::asked, chair::Side::any}, 0);      // nobody has anything to do, or the controls did not come
+        if (!(keeps > 0)) return give(now, {chair::Command::stop, chair::Reason::person, chair::Side::any}, 0);
+        if (keeps < most) { most = keeps; limit = {keeps <= N::speed_creep ? chair::Command::creep : chair::Command::slow, chair::Reason::person, chair::Side::any}; }
         const double wish = driver == kPark ? N::speed_slow : facts_.wished();
         double v = std::min({wish, cap, most});
         if (drive.command == chair::Command::creep) v = std::min(v, N::speed_creep);

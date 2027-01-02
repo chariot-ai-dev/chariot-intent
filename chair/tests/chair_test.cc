@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "chair/director.hh"
+#include "chair/wishes.hh"
 
 static long g_news = 0;
 #ifndef SANITIZED
@@ -25,6 +26,7 @@ static int failed = 0, checked = 0;
 static const char* test_name = "";
 #define CHECK(c) do { ++checked; if (!(c)) { ++failed; std::printf("FAILED %s, line %d: %s\n", test_name, __LINE__, #c); } } while (0)
 
+static long g_yields = 0;
 struct World {                                        // a sidewalk along x, 20 m by 12 m round the chair, y from -2 to 2; beyond it road
     static constexpr int NX = 200, NY = 120;
     static constexpr float RES = 0.1f;
@@ -116,6 +118,23 @@ static void the_person() {
     { World w; w.stick.driver = Driver::self; w.say(W::goal, {20, 0, 0}); w.wish.t_ns = w.now + 50000000; w.step(); w.run(1); CHECK(w.stopped()); }      // said before this was started (CH-REQ-02)
     { World w; w.stick.driver = Driver::self; w.pose.p.y = 1.9; w.run(1); w.say(W::goal, {20, 0, 0}); w.run(1); CHECK(w.stopped()); CHECK(w.fired("wc.refuse_start") || w.p.command == C::stop); }      // not wholly on the sidewalk
 }
+static void two_wishes() {                            // within one step: both are heard, and a stop goes before all
+    rules::Wishes q; const auto w = [](W k, uint32_t seq) { chair::Wish x; x.kind = k; x.seq = seq; return x; };
+    CHECK(q.next().kind == W::none);
+    q.add(w(W::park, 1)); q.add(w(W::yes, 2)); CHECK(q.next().seq == 1); CHECK(q.next().seq == 2); CHECK(q.next().seq == 2);
+    q.add(w(W::go, 3)); q.add(w(W::stop, 4)); q.add(w(W::go, 5)); CHECK(q.next().seq == 4); CHECK(q.next().seq == 5);
+    for (uint32_t i = 6; i < 30; ++i) q.add(w(W::go, i));
+    q.add(w(W::stop, 30)); CHECK(q.next().kind == W::stop);      // also when it is full
+}
+static void why_not() {                               // told to go, with something too near beside it: it says what
+    const std::pair<Cls, Use> what[] = {{Cls::floor, Use::road}, {Cls::floor, Use::crosswalk}, {Cls::unknown, Use::unknown}, {Cls::floor, Use::unknown}, {Cls::kerb, Use::unknown}, {Cls::wall, Use::unknown}};
+    const R says[] = {R::road, R::crossing, R::unknown_ground, R::unknown_ground, R::step, R::thing};
+    for (int i = 0; i < 6; ++i) for (int side : {-1, 1}) {
+        World w; w.stick.driver = Driver::self;
+        w.more = [&, side](double x, double y, Cls& c, Use& u) { if (std::abs(x) < 1.5 && y * side > N::hull_side + (i == 5 ? -0.03 : 0.02) && y * side < 1) { c = what[i].first; u = what[i].second; } };
+        w.run(1); w.say(W::goal, {20, 0, 0}); w.run(0.5); CHECK(w.stopped()); CHECK(w.p.command == C::stop); CHECK(w.p.reason == says[i]);
+    }
+}
 static void word_before_map() {                       // the word to go comes while the map is still one from before; the next one knows the ground
     for (int how = 0; how < 3; ++how) {
         World w; w.stick.driver = Driver::self; const std::function<void(double, double, Cls&, Use&)> known = w.more, unknown = [](double, double, Cls& c, Use&) { c = Cls::unknown; };
@@ -152,6 +171,38 @@ static Plan straight(const World& w, double heading, double v, double aside = 0)
     for (uint32_t i = 0; i < 10; ++i) { const float t = 0.1f * float(i); const double s = std::max(0.0, std::min(v * t - 0.5 * t * t, v * v / 2)); p.stop[i] = {t, float(w.pose.p.x + s * std::cos(heading)), float(w.pose.p.y + s * std::sin(heading)), float(heading), 0, 0}; }
     return p;
 }
+static double beside(const World& w, const Pose2& at) { double g = 1e9; for (const auto& m : w.men) { const Pose2 q = compose(inverse(at), {m.x, m.y, 0}); g = std::min(g, rules::to_hull(q.x, q.y) - m.r); } return g; }
+// Somebody near the outline, on every side of it, while it drives, follows, makes room or parks, whatever its plan: the owner's distances are in the permit
+static void distances() {
+    for (int state = 0; state < 4; ++state) for (double v : {0.0, 1.5}) for (int way = 0; way < 3; ++way) {
+        World w; w.begin(state == 3 ? 2 : 20); w.drives = false;
+        if (state == 1) w.men = {{1, TrackKind::person, 3, 0.3, 0.9, 0, 0.25}, {2, TrackKind::person, 4, -0.3, 0.9, 0, 0.25}, {3, TrackKind::person, 5, 0.2, 0.9, 0, 0.25}};
+        if (state == 2) w.men = {{1, TrackKind::person, N::hull_front + 1.2, 0, -0.5, 0, 0.25}};
+        if (state == 3) { w.say(W::park, {w.pose.p.x + 2, 0, 0}, true); w.run(1); w.say(W::yes); }
+        const auto men = w.men;
+        for (double far : {0.0, 0.09, 0.15, 0.29}) for (int a = 0; a < 8; ++a) {
+            w.men = men; w.pose.v = 0; w.run(0.2);
+            // on a ray from the middle of the outline, FAR from it
+            const double h = a * chair::kPi / 4; double r = 0; while (rules::to_hull(rules::kMid + r * std::cos(h), r * std::sin(h)) - 0.25 < far) r += 0.001;
+            w.men.push_back({9, TrackKind::person, w.pose.p.x + rules::kMid + r * std::cos(h), w.pose.p.y + r * std::sin(h), 0, 0, 0.25});
+            w.pose.v = float(v);
+            if (way) w.d.plan(straight(w, way == 1 ? 0 : chair::kPi, 0.5));
+            const Pose2 at = w.pose.p; w.step();
+            const double g = beside(w, at);
+            CHECK(w.p.v_max <= float(g < N::person_stop ? 0 : g < N::person_creep ? N::speed_creep : N::speed_slow));
+            if (w.p.command == C::yield && w.p.v_max > 0) { ++g_yields; CHECK(w.p.v_max <= float(N::speed_creep)); World o; o.men = w.men; o.men.erase(std::remove_if(o.men.begin(), o.men.end(), [&](const World::Man& m) { return compose(inverse(at), {m.x, m.y, 0}).x > N::hull_front; }), o.men.end()); for (double s = 0; s < 0.41; s += 0.05) CHECK(beside(o, compose(at, {-s, 0, 0})) >= N::person_creep - 1e-3); }      // nobody behind or beside
+        }
+    }
+    CHECK(g_yields > 20);                             // and it does make room where there is some
+    // and early enough: from every speed it is down in time, at somebody who stands beside its way
+    for (double side : {0.05, 0.15, 0.25}) for (double v = 0.3; v < 1.5; v += 0.3) for (double ahead = 0.1; ahead < 3; ahead += 0.2) {
+        World w; w.begin(); w.drives = false; w.run(0.3); w.pose.v = float(v);
+        w.men = {{9, TrackKind::person, w.pose.p.x + N::hull_front + 0.25 + ahead, N::hull_side + 0.25 + side, 0, 0, 0.25}};
+        w.d.plan(straight(w, 0, v)); w.step();
+        const double then = side < 0.1 ? 0 : side < 0.2 ? N::speed_creep : N::speed_slow, u = w.p.v_max;
+        CHECK(u <= then + 1e-6 || ahead + 0.25 > u * N::brake_delay + (u * u - then * then) / (2 * N::decel_sure));
+    }
+}
 static void along_the_plan() {
     // somebody stands before it: straight on it may not; along a plan that leads past them it may
     { World w; w.begin(); w.run(1); w.drives = false; w.pose.v = 0.5f; w.men = {{7, TrackKind::person, w.pose.p.x + N::hull_front + 0.45, 0, 0, 0, 0.25}};
@@ -165,8 +216,8 @@ static void along_the_plan() {
           one(&q); CHECK(w.stopped());
       } }
     // somebody comes up to it from behind, and it drives away from them; somebody comes up to it while it stands: neither is a reason to stop
-    { World w; w.begin(); w.run(2); w.men = {{7, TrackKind::person, w.pose.p.x - 0.6, 0, 1.4, 0, 0.25}}; for (int i = 0; i < 10; ++i) { const Plan q = straight(w, 0, 0.8); w.d.plan(q); w.step(); CHECK(w.p.v_max > 0); } }
-    { World w; w.begin(); w.men = {{7, TrackKind::person, 0.4, 0.62, 0, 0, 0.25}}; w.drives = false; w.pose.v = 0; for (int i = 0; i < 5; ++i) { const Plan q = straight(w, -0.3, 0.4); w.d.plan(q); w.step(); CHECK(w.p.v_max > 0); } }
+    { World w; w.begin(); w.run(2); w.men = {{7, TrackKind::person, w.pose.p.x - 0.6, 0, 1.4, 0, 0.25}}; for (int i = 0; i < 10; ++i) { const Plan q = straight(w, 0, 0.8); w.d.plan(q); const Pose2 at = w.pose.p; w.step(); CHECK((w.p.v_max > 0) == (beside(w, at) >= N::person_stop)); } }      // touching or nearly: stop, whoever came
+    { World w; w.begin(); w.men = {{7, TrackKind::person, 0.4, N::hull_side + 0.25 + 0.15, 0, 0, 0.25}}; w.drives = false; w.pose.v = 0; for (int i = 0; i < 5; ++i) { const Plan q = straight(w, -0.3, 0.4); w.d.plan(q); w.step(); CHECK(w.p.v_max > 0); } }
     // somebody crosses, and will be gone when the chair comes: no stop. Somebody who will be there then: a stop, though the way is free now
     { World w; w.begin(); w.drives = false; w.pose.v = 0.8f; w.men = {{7, TrackKind::person, 1.9, 0.4, 0, 1.3, 0.25}}; w.d.plan(straight(w, 0, 0.8)); w.step(); CHECK(w.p.v_max > 0); }
     { World w; w.begin(); w.drives = false; w.pose.v = 0.8f; w.men = {{7, TrackKind::person, 1.7, 1.2, 0, -1.2, 0.25}}; w.d.plan(straight(w, 0, 0.8)); w.step(); CHECK(w.p.v_max < 0.6f); }
@@ -296,7 +347,7 @@ static void replay() {                                // the same again, bit by 
     }
 }
 int main(int argc, char** argv) {
-    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
     for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
     std::printf("%d checks, %d failed\n", checked, failed);
     return failed ? 1 : 0;

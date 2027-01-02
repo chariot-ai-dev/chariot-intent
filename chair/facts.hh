@@ -50,6 +50,10 @@ struct In {                         // what there is at this tick. plan: the pla
 
 // Nobody else's numbers: how the words of this file are made.
 constexpr double kAhead = 1.0;        // s of driving, beyond the stopping way: what counts as the way it is about to go
+constexpr double kBack = 0.5;         // m it backs up to make room (the planner: 0.4)
+constexpr double kRollOut = 0.5;      // s more than braking takes: pictures, the next word, the last centimetres
+constexpr double kSetOff = 0.1;      // m/s: slower is setting off
+constexpr double kTick = 0.1;         // s from one word to the next
 constexpr double kRetry = 1.0;        // s a plan whose way was not free is asked again while the chair stands, moved on to now; then a new one has to come
 constexpr double kFar = 1.0;          // m: farther is ok for every kind
 constexpr double kTouch = 1e-3;       // m: nearer than that to a thing is touching it
@@ -110,12 +114,15 @@ class Around {
   public:
     bool map_ok = false, tracks_ok = false, pose_ok = false;
     bool planned = false, meets = false;               // the way is the plan's; somebody will be nearer than they may be, by the chair's own motion
+    double aside = N::speed_max;                       // the same to make room for somebody who comes: they are no reason to stay
+    bool back_free = false;                            // nobody near the outline as it backs up a little
+    double keeps = N::speed_max;                       // m/s: what the distances to people leave
     double v = 0, w = 0, stop = 0, way = 0;            // m: the stopping way; the way it is about to go
     double sight = 1e9, map_age = 1e9, tracks_age = 1e9;
     double gap_way[2][3], gap_stop[2][3];              // [left, right][road, object, person]
     Ground nearest = Ground::unknown;                  // of what is nearest to a road's kind of bound, for the reason
     uint32_t n = 0;
-    struct Body { uint32_t id; chair::TrackKind kind; double x, y, vx, vy, r; };
+    struct Body { uint32_t id; chair::TrackKind kind; double x, y, vx, vy, r, unsure; };      // r: with UNSURE in it, m
     std::array<Body, 32> body{};
 
     void look(const In& in, bool on_road) {
@@ -183,8 +190,8 @@ class Around {
             const chair::Track& t = in_->tracks.t[i];
             if (!sound(t)) { tracks_ok = false; n = 0; return; }       // one that is nonsense: none of them is to be trusted
             const chair::Pose2 p = chair::compose(back, {t.x + t.vx * dt, t.y + t.vy * dt, 0});
-            const double unsure = std::sqrt(std::max(0.0, double(std::max(t.p_xx, t.p_yy))));
-            body[n++] = {t.id, t.kind, p.x, p.y, c * t.vx - s * t.vy, s * t.vx + c * t.vy, std::max(0.0f, t.radius) + std::min(0.1, std::isfinite(unsure) ? unsure : 0.1)};
+            const double off = std::sqrt(std::max(0.0, double(std::max(t.p_xx, t.p_yy)))), unsure = std::min(0.1, std::isfinite(off) ? off : 0.1);
+            body[n++] = {t.id, t.kind, p.x, p.y, c * t.vx - s * t.vy, s * t.vx + c * t.vy, std::max(0.0f, t.radius) + unsure, unsure};
         }
     }
     void eyes() {                                     // how old what it sees ahead is: as the planner asks it, so that both slow for the same
@@ -253,26 +260,43 @@ class Around {
             }
         }
     }
-    // What walks. It counts for what the chair's OWN motion does: where the chair will be and where they will be at that time, and only if they would not
-    // have come as near by then had it stayed where it is. Somebody who comes up to a chair that stands, or that drives away from them, stops nobody.
+    // What walks. It counts for what the chair's OWN motion does: where the chair will be and where they will be at that time, and only while its own way
+    // leads nearer to them. Somebody who comes up to a chair that stands, or that drives away from them, stops nobody.
+    // `keeps` is the owner's distances as a speed: none from which it cannot be down to what is allowed there by the time it is there.
     void walks(int kind, const Body& q) {
+        const bool who = kind == Bands::person;
+        const double now = apart(way_at_[0], q.x, q.y, q.r);
+        if (who && now < N::person_slow) keeps = std::min(keeps, now < N::person_stop ? 0 : now < N::person_creep ? N::speed_creep : N::speed_slow);      // beside somebody, on whatever side and wherever it goes
+        if (who) for (double s = 0; s <= kBack + 1e-9 && back_free; s += 0.05)      // straight back, as the planner makes room, nearer to them: where they are, and where they will be
+            for (double t : {0.0, s / N::speed_creep}) {
+                const double x = q.x + q.vx * t, y = q.y + q.vy * t, d = apart({0, {-s, 0, 0}}, x, y, q.r);
+                back_free &= d >= N::person_creep || x > N::hull_front;      // who is before it is why it goes back
+            }
         for (int pass = 0; pass < 2; ++pass) {
             const auto& at = pass ? stop_at_ : way_at_;
             const int n_at = pass ? n_stop_ : n_way_;
-            double had = apart(at[0], q.x, q.y, q.r);      // the nearest they would have come to it by then, had it stayed
+            double s = 0;
             for (int i = 1; i < n_at; ++i) {
                 double b;
                 const double x = q.x + q.vx * at[i].t, y = q.y + q.vy * at[i].t, d = apart(at[i], x, y, q.r, &b);
-                had = std::min(had, apart(at[0], x, y, q.r));
-                if (d >= had - 0.005) continue;
+                const double before = s;
+                s += std::hypot(at[i].p.x - at[i - 1].p.x, at[i].p.y - at[i - 1].p.y) + kMid * std::abs(at[i].p.heading - at[i - 1].p.heading);      // turning moves its corners
+                if (who && !pass && d < N::person_stop + q.unsure && at[i].t <= std::max(std::abs(v) / N::decel_sure + kRollOut, std::abs(v) < kSetOff ? kAhead : 0)) in_time = 0;      // it has to stand by then, whoever of the two comes; and it does not set off to stop at once
+                if (d >= apart(at[i - 1], x, y, q.r) - 0.01 * (at[i].t - at[i - 1].t)) continue;      // 1 cm/s is no motion
                 put(pass ? gap_stop : gap_way, kind, d, b, q.r);
-                if (!pass && at[i].t <= std::abs(v) + 0.5 && d < N::person_stop && kind == Bands::person) meets = true;
+                if (!who) continue;
+                if (!pass && at[i].t <= std::abs(v) + 0.5 && d < N::person_stop) meets = true;
+                if (!pass && d < N::person_slow) keeps = std::min(keeps, down_to(d < N::person_stop ? 0 : d < N::person_creep ? N::speed_creep : N::speed_slow, before));
             }
         }
     }
+    static double down_to(double then, double s) {     // m/s from which it is down to THEN within S metres; the delay, and the tick until the next word
+        const double lag = (N::brake_delay + kTick) * N::decel_sure;
+        return std::max(then, -lag + std::sqrt(lag * lag + then * then + 2 * N::decel_sure * s));
+    }
     void gaps() {
         for (auto* g : {gap_way, gap_stop}) for (int s = 0; s < 2; ++s) for (int k = 0; k < 3; ++k) g[s][k] = map_ok && tracks_ok ? 1e9 : -1;
-        nearest = Ground::unknown; meets = false;
+        nearest = Ground::unknown; meets = false; keeps = in_time = N::speed_max; back_free = true;
         if (!map_ok || !tracks_ok) return;
         const double res = in_->map.res, half = res / 2;
         // only what can matter: the box round the way, and the widest bound about it
@@ -303,14 +327,17 @@ class Around {
                 if (kind == Bands::road) { const double d = to_hull(x - std::min(way, std::max(0.0, x - N::hull_front)) * (v >= 0), y); if (d < least) { least = d; nearest = g; } }
             }
         for (uint32_t i = 0; i < n; ++i) walks(body[i].kind == chair::TrackKind::vehicle ? Bands::object : Bands::person, body[i]);
+        aside = keeps; keeps = std::min(keeps, in_time);
         for (uint32_t i = 0; i < std::min<uint32_t>(in_->nears.n, 16); ++i) {
             const chair::Near& q = in_->nears.r[i];
             if (!q.ok || age(in_->now, q.t_ns) > N::view_age_other || !std::isfinite(q.range) || q.kind == chair::NearKind::none) continue;
             if (q.kind == chair::NearKind::edge && std::isfinite(q.drop) && std::abs(q.drop) <= N::step_self) continue;
+            if (const double d = to_hull(q.x + q.range * std::cos(q.yaw), q.y + q.range * std::sin(q.yaw)); q.kind == chair::NearKind::edge && d < least) { least = d; nearest = Ground::edge; }
             still(q.kind == chair::NearKind::edge ? Bands::road : Bands::object, q.x + q.range * std::cos(q.yaw), q.y + q.range * std::sin(q.yaw), 0, 0.05);
         }
     }
 
+    double in_time = N::speed_max;
     const In* in_ = nullptr;
     chair::Pose2 in_map_;
     bool road_ = false;
@@ -582,14 +609,16 @@ class Adapter {
 
         using E = F::End;
         const bool clear_ground = a.map_ok && (under_ == Ground::walk || (road_ && under_ == Ground::road));
-        bool critical = false;
-        for (int s = 0; s < 2; ++s) critical |= bands_.said(s, Bands::road) == 3 || bands_.said(s, Bands::object) == 3;
+        bool thing = false, ground = false;            // what is too near beside it: the person in the chair hears which
+        for (int s = 0; s < 2; ++s) { thing |= bands_.said(s, Bands::object) == 3; ground |= bands_.said(s, Bands::road) == 3; }
+        const auto named = [](Ground g) { return g == Ground::crossing ? E::crossing_ : g == Ground::edge ? E::over_edge_ : g == Ground::unknown ? E::unknown_ : E::road_; };
         if (stop) f_.set(F::no_start(E::stop_));
         else if (!known_ || !a.map_ok || !a.tracks_ok) f_.set(F::no_start(E::lost_));
         else if (hand_) f_.set(F::no_start(E::person_));
         else if (in.stick.brake_closed) f_.set(F::no_start(E::brake_));
-        else if (!clear_ground) f_.set(F::no_start(under_ == Ground::crossing ? E::crossing_ : under_ == Ground::edge ? E::over_edge_ : E::road_));
-        else if (critical) f_.set(F::no_start(E::near_));
+        else if (!clear_ground) f_.set(F::no_start(named(under_)));
+        else if (ground) f_.set(F::no_start(named(a.nearest)));
+        else if (thing) f_.set(F::no_start(E::near_));
         else f_.set(F::may_start);
 
         // A word to go is judged by a ground map that is newer than the word: with it somebody vouches for the ground round the chair, and a map from before does
