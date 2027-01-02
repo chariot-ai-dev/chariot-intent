@@ -67,6 +67,13 @@ bool TcpStream::write(const uint8_t* data, size_t len, int wait_ms) noexcept {
   return len == 0;
 }
 
+int TcpStream::write_some(const uint8_t* data, size_t len) noexcept {
+  if (fd_ < 0) return -1;
+  const ssize_t n = send(fd_, data, len, MSG_NOSIGNAL | MSG_DONTWAIT);
+  if (n >= 0) return static_cast<int>(n);
+  return errno == EAGAIN || errno == EINTR ? 0 : -1;
+}
+
 void TcpStream::close() noexcept {
   if (fd_ >= 0) ::close(fd_);
   fd_ = -1;
@@ -77,6 +84,7 @@ TcpListener::~TcpListener() {
 }
 
 bool TcpListener::listen_loopback(int port) noexcept {
+  if (fd_ >= 0) ::close(fd_);
   fd_ = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
   if (fd_ < 0) return false;
   const int one = 1;
@@ -96,6 +104,8 @@ bool TcpListener::accept(TcpStream& out, int wait_ms) noexcept {
   if (c < 0) return false;
   const int one = 1;
   setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);  // a stop does not wait for company
+  const int small = 32 << 10;  // a slow reader shows at once, instead of piling up old records in the kernel
+  setsockopt(c, SOL_SOCKET, SO_SNDBUF, &small, sizeof small);
   out.take(c);
   return true;
 }

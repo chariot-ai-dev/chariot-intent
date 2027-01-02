@@ -48,6 +48,7 @@ class AoaStream : public ByteStream {
   explicit AoaStream(std::unique_ptr<UsbDevice> device) noexcept : dev_(std::move(device)) {}
   int read(uint8_t* buf, int cap, int wait_ms) noexcept override;
   bool write(const uint8_t* data, size_t len, int wait_ms) noexcept override;
+  int write_some(const uint8_t* data, size_t len) noexcept override;
   void close() noexcept override { dev_.reset(); }
 
  private:

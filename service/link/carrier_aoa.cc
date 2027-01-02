@@ -81,4 +81,11 @@ bool AoaStream::write(const uint8_t* data, size_t len, int wait_ms) noexcept {
   return true;
 }
 
+int AoaStream::write_some(const uint8_t* data, size_t len) noexcept {
+  if (!dev_ || !len) return -1;
+  size_t n = len < sizeof in_ ? len : sizeof in_;
+  if (n == len && n % 512 == 0) n--;  // as in write()
+  return dev_->bulk_out(data, static_cast<int>(n), 2);
+}
+
 }  // namespace chairlink

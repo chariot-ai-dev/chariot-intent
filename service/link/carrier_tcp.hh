@@ -15,6 +15,7 @@ class TcpStream : public ByteStream {
   bool connect_loopback(int port) noexcept;
   int read(uint8_t* buf, int cap, int wait_ms) noexcept override;
   bool write(const uint8_t* data, size_t len, int wait_ms) noexcept override;
+  int write_some(const uint8_t* data, size_t len) noexcept override;
   void close() noexcept override;
 
  private:

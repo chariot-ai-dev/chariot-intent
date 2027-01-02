@@ -341,6 +341,7 @@ int main(int argc, char** argv) {
   ChairConfig cfg;
   cfg.chair_id = "fake-chair";
   cfg.source = v::Source::simulation_;
+  cfg.voice_moves = true;
   cfg.boot = uint64_t(time(nullptr));
   if (wrong_hash) cfg.vocab_hash[0] ^= 1;
   auto side = std::make_unique<ChairSide>(chair, journal, cfg);

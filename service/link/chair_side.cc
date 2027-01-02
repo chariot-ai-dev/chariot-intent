@@ -88,7 +88,15 @@ bool Journal::save() noexcept {
   if (fd < 0) return false;
   const bool ok = write(fd, &s, sizeof s) == static_cast<ssize_t>(sizeof s) && fsync(fd) == 0;
   close(fd);
-  return ok && rename(tmp, path_) == 0;
+  if (!ok || rename(tmp, path_) != 0) return false;
+  // The new name too must survive a loss of power.
+  char* slash = strrchr(tmp, '/');
+  if (slash) *slash = '\0';
+  const int dir = open(slash ? tmp : ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (dir < 0) return false;
+  const bool kept = fsync(dir) == 0;
+  close(dir);
+  return kept;
 }
 
 ChairConfig::ChairConfig() noexcept { memcpy(vocab_hash, v::kVocabHash, 32); }
@@ -125,6 +133,7 @@ void ChairSide::open(Output& out, uint64_t now) noexcept {
   out_ = &out;
   session_++;
   tx_seq_ = rx_seq_ = 0;
+  stops_ = 0;  // "in this session"
   hello(now);
 }
 
@@ -211,7 +220,23 @@ void ChairSide::stop(uint64_t now) noexcept {
   }
   v::StopReceipt& s = start(v::Record::Body::stop_receipt_, now).stop_receipt;
   s.count = stops_;
-  s.rules_ms = now;
+  s.rules_ms = 0;  // not yet seen in the rules: rules_stopped() says when
+  send(now);
+}
+
+void ChairSide::rules_stopped(uint64_t rules_ms, uint64_t now) noexcept {
+  if (!out_ || !stops_) return;
+  v::StopReceipt& s = start(v::Record::Body::stop_receipt_, now).stop_receipt;
+  s.count = stops_;
+  s.rules_ms = rules_ms;
+  send(now);
+}
+
+void ChairSide::figures(const v::Figures& f, uint64_t now) noexcept {
+  if (!ready_ || !out_ || out_->congested()) return;
+  v::Figures& x = start(v::Record::Body::figures_, now).figures;
+  x = f;
+  x.state_number = state_number_;
   send(now);
 }
 
@@ -245,6 +270,14 @@ Reason ChairSide::admit(const v::Request& r, uint64_t now) const noexcept {
   const uint64_t age = now > r.created_ms ? now - r.created_ms : 0;
   if (age + r.uncertainty_ms > life) return Reason::too_old_;
   if (!(cfg_.scopes & 2)) return Reason::not_allowed_;
+  // Whatever is not a touch is a voice. Spoken movement is for a simulated chair alone.
+  if (r.origin != v::Origin::touch_ && !cfg_.voice_moves) {
+    const bool moves = (r.what == v::Request::What::answer_ && r.answer.answer == v::AnswerWord::agree_) ||
+                       (r.what == v::Request::What::wish_ &&
+                        (r.wish.kind == v::WishKind::go_on_ || r.wish.kind == v::WishKind::resume_plan_ ||
+                         r.wish.kind == v::WishKind::turn_at_ || r.wish.kind == v::WishKind::park_at_));
+    if (moves) return Reason::not_allowed_;
+  }
   if (r.what != v::Request::What::wish_) return Reason::unset_;
   const v::Wish& w = r.wish;
   switch (w.kind) {
@@ -329,7 +362,7 @@ void ChairSide::request(const v::Request& r, uint64_t now) noexcept {
 
 bool ChairSide::ask(uint64_t parent, v::Question q, uint64_t now) noexcept {
   Journal::Entry* p = journal_.find(parent);
-  if (!ready_ || !p || !pending(p->phase)) return false;
+  if (!ready_ || (parent && (!p || !pending(p->phase)))) return false;
   end_question(Reason::overtaken_, now);
   q.id = ++question_id_;
   q.parent = parent;
@@ -338,7 +371,7 @@ bool ChairSide::ask(uint64_t parent, v::Question q, uint64_t now) noexcept {
   has_question_ = true;
   start(v::Record::Body::question_, now).question = q;
   send(now);
-  decide(*p, Phase::asking_, Reason::unset_, now);
+  if (p) decide(*p, Phase::asking_, Reason::unset_, now);
   return true;
 }
 
@@ -352,7 +385,8 @@ void ChairSide::end_question(Reason why, uint64_t now) noexcept {
 bool ChairSide::progress(uint64_t request, Phase phase, Reason reason, uint64_t observed_ms, uint64_t now) noexcept {
   Journal::Entry* e = journal_.find(request);
   if (!e || (e->phase != Phase::accepted_ && e->phase != Phase::executing_)) return false;
-  if (phase != Phase::executing_ && phase != Phase::done_ && phase != Phase::failed_) return false;
+  if (phase != Phase::executing_ && phase != Phase::done_ && phase != Phase::failed_ && phase != Phase::unknown_)
+    return false;
   if (phase == Phase::done_ && (observed_ms <= e->decided_ms || observed_ms > now)) return false;
   decide(*e, phase, reason, now);
   return true;
@@ -397,8 +431,14 @@ void ChairSide::picture(const v::PictureRequest& r, uint64_t now) noexcept {
   pic_ = Picture{};
   pic_at_ = 0;
   pic_active_ = true;
+  fetch();
+}
+
+void ChairSide::fetch() noexcept {
   Picture p;
-  if (port_.picture(r.view, r.after, p) && p.data && p.len && p.len <= kMaxPictureBytes && p.number > r.after) {
+  const bool got = port_.picture(want_.view, want_.after, p);
+  pic_waiting_ = !got && port_.picture_pending();
+  if (got && p.data && p.len && p.len <= kMaxPictureBytes && p.number > want_.after) {
     memcpy(picture_.get(), p.data, p.len);
     pic_ = p;
     pic_.data = picture_.get();
@@ -407,6 +447,8 @@ void ChairSide::picture(const v::PictureRequest& r, uint64_t now) noexcept {
 
 void ChairSide::chunk(uint64_t now) noexcept {
   if (!pic_active_) return;
+  if (pic_waiting_) fetch();
+  if (pic_waiting_) return;
   v::PictureChunk& c = start(v::Record::Body::picture_chunk_, now).picture_chunk;
   c.request = want_.request;
   c.view = want_.view;
@@ -433,7 +475,7 @@ void ChairSide::tick(uint64_t now) noexcept {
   if (has_question_ && now >= question_.expires_ms) end_question(Reason::expired_, now);
   const v::DrivesReading& d = readings_.drives;
   if (has_question_ && d.valid && d.who == v::Driver::person_) end_question(Reason::taken_over_, now);
-  if (!ready_) return;
+  if (!ready_ || !out_ || out_->congested()) return;
   if (now >= next_state_ms_) {
     next_state_ms_ = now + cfg_.state_ms;
     state(now);

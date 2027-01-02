@@ -19,6 +19,10 @@ class ByteStream {
   virtual int read(uint8_t* buf, int cap, int wait_ms) noexcept = 0;
   // All of it within wait_ms, or false.
   virtual bool write(const uint8_t* data, size_t len, int wait_ms) noexcept = 0;
+  // What can be handed over now without waiting: bytes taken (0: none), or -1.
+  virtual int write_some(const uint8_t* data, size_t len) noexcept {
+    return write(data, len, 0) ? static_cast<int>(len) : -1;
+  }
   virtual void close() noexcept = 0;
 };
 

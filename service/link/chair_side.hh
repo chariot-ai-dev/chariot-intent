@@ -15,6 +15,8 @@ constexpr size_t kMaxRecordBytes = 16u << 10;
 struct Output {
   virtual ~Output() = default;
   virtual bool send(const uint8_t* record, size_t len) noexcept = 0;
+  // Earlier records still wait to leave: a snapshot or a picture chunk is not added behind them. Events always are.
+  virtual bool congested() const noexcept { return false; }
 };
 
 struct Picture {
@@ -39,6 +41,8 @@ struct Port {
     (void)view, (void)after, (void)out;
     return false;
   }
+  // The picture just asked for is still being fetched: ask again at the next tick instead of saying "no update".
+  virtual bool picture_pending() noexcept { return false; }
 };
 
 // The highest request number and the last answers, on disk before anything is done (rule 5). With no path it is in
@@ -77,6 +81,8 @@ struct ChairConfig {
   uint32_t lifetime_limit_ms = 5000;  // a request lives no longer, whatever it says
   uint32_t question_ms = 15000;
   uint32_t scopes = 7;  // bit 0 read, 1 wish, 2 pictures
+  // A spoken go, start or consent to movement. Only a simulated chair may set this.
+  bool voice_moves = false;
   ChairConfig() noexcept;
 };
 
@@ -94,11 +100,19 @@ class ChairSide {
   // The readings: write each with the time of ITS sample. The link never makes a sample younger. Only the reading
   // members are taken; the rest of a snapshot is the link's.
   vocab::State& readings() noexcept { return readings_; }
-  // The one question, about the request `parent`; an older one ends.
+  // The one question, about the request `parent` (0: about none of the phone's); an older one ends.
   bool ask(uint64_t parent, vocab::Question q, uint64_t now_ms) noexcept;
   // What the chair saw of an accepted request. done counts only if observed after the request was taken.
   bool progress(uint64_t request, vocab::Phase phase, vocab::Reason reason, uint64_t observed_ms, uint64_t now_ms) noexcept;
   void fault(vocab::Fault f, uint64_t now_ms) noexcept;
+  // The chair no longer asks: the question and the consent with it are over.
+  void withdraw(vocab::Reason why, uint64_t now_ms) noexcept { end_question(why, now_ms); }
+  // The rules were seen to have the last stop: a second stop receipt says when.
+  void rules_stopped(uint64_t rules_ms, uint64_t now_ms) noexcept;
+  // Figures for the page, not kept: dropped while records still wait.
+  void figures(const vocab::Figures& f, uint64_t now_ms) noexcept;
+  // Another phone is paired: nothing of the old one's is repeated to it.
+  void forget() noexcept { recent_.n = 0; warning_ = {}, warning_revision_ = 0; }
 
   bool update_needed() const noexcept { return mismatch_; }
   bool ready() const noexcept { return ready_; }
@@ -115,6 +129,7 @@ class ChairSide {
   void request(const vocab::Request& r, uint64_t now) noexcept;
   vocab::Reason admit(const vocab::Request& r, uint64_t now) const noexcept;
   void picture(const vocab::PictureRequest& r, uint64_t now) noexcept;
+  void fetch() noexcept;
   void decide(Journal::Entry& e, vocab::Phase phase, vocab::Reason reason, uint64_t now) noexcept;
   void receipt(uint64_t id, uint64_t parent, vocab::Phase phase, vocab::Reason reason, uint64_t now) noexcept;
   void end_question(vocab::Reason why, uint64_t now) noexcept;
@@ -138,7 +153,7 @@ class ChairSide {
   vocab::PictureRequest want_{};
   Picture pic_{};
   size_t pic_at_ = 0;
-  bool pic_active_ = false;
+  bool pic_active_ = false, pic_waiting_ = false;
 };
 
 }  // namespace chairlink
