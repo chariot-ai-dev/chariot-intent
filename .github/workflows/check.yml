@@ -32,3 +32,20 @@ jobs:
         run: PYTHON=python behaviour/check.sh deps
       - name: ${{ matrix.part }}
         run: behaviour/check.sh ${{ matrix.part }}
+  # The same rules in C++, as the chair runs them: g++ alone, with the contract's headers of one fixed commit
+  chair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the pinned contracts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: chariot-ai-dev/chariot-contracts
+          ref: eb37c06ff45a1d1268bb5b9d3bdbfb7aa06b28c8  # has goal_near, park_near and park_turn in chair/numbers.hh
+          path: contracts
+          persist-credentials: false
+      - name: the Director in drawn worlds, with the sanitizers, and how long a step takes
+        run: CONTRACTS=$PWD/contracts chair/check.sh test
