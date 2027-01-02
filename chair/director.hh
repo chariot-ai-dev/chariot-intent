@@ -49,6 +49,7 @@ class Director {
     }
     // The planner's newest answer, whenever there is one: the rules then measure the room along the way the chair is really going to take.
     void plan(const chair::Plan& p) { plan_ = p; }
+    const chair::Plan& plan() const { return plan_; }
 
     // For the display, the voice and the log.
     const Play& play() const { return play_; }

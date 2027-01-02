@@ -12,6 +12,7 @@ message RulesState {
     string fired [max_size:240]     // the rules of the last step, member.rule, one space between; cut off when there are more
     uint32 faults                   // times the rules had to begin anew: a fault of theirs
     uint32 maps_lost                // headers whose cells were not there
+    string missing [max_size:96]    // inputs it has to do without, and why: "stick:none map:old"; empty: all there
 }
 interface senderReceiver RulesFeed {
     data RulesState state

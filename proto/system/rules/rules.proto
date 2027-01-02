@@ -10,5 +10,6 @@ message RulesState {
     string fired = 3;
     uint32 faults = 4;
     uint32 maps_lost = 5;
+    string missing = 6;
 }
 

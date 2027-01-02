@@ -8,3 +8,4 @@
 # (also: fixed_count, fixed_length, int_size, type:FT_*).
 
 system_rules.RulesState.fired   max_size:240
+system_rules.RulesState.missing   max_size:96

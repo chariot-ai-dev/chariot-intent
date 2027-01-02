@@ -31,16 +31,18 @@ void names(const ::rules::Director& d, char* out, size_t size) {
 
 void step(ChairRules& node, ChairRulesState& s) {
     const uint64_t now = now_ns();
-    const ::chair::Permit p = s.core->step(now, s.pose, s.map, s.tracks, s.nears, s.stick, s.wishes.next());
+    const ::chair::Wish& wish = s.wishes.next();
+    const ::chair::Permit p = s.core->step(now, s.pose, s.map, s.tracks, s.nears, s.stick, wish);
     node.broadcast_permit_out_permit(::chair::to(p));
     RulesState r{};
     r.seq = ++s.seq; r.t_ns = now; r.faults = s.core->faults(); r.maps_lost = s.maps_lost;
     names(*s.core, r.fired, sizeof r.fired);
+    ::rules::missing({now, s.pose, s.map, s.tracks, s.nears, s.stick, wish, s.core->plan(), p.generation}, p.v_max > 0, r.missing, sizeof r.missing);
     node.broadcast_state_out_state(r);
     const int say = int(p.command) * 256 + int(p.reason);
-    if (say != s.shown) {
-        s.shown = say;
-        std::fprintf(stderr, "[%s] command %d, reason %d, %.2f m/s, generation %u: %s\n", ChairRules::kNodeName, int(p.command), int(p.reason), double(p.v_max), unsigned(p.generation), r.fired);
+    if (say != s.shown || std::strcmp(r.missing, s.lacked) != 0) {
+        s.shown = say; std::snprintf(s.lacked, sizeof s.lacked, "%s", r.missing);
+        std::fprintf(stderr, "[%s] command %d, reason %d, %.2f m/s, generation %u: %s%s%s\n", ChairRules::kNodeName, int(p.command), int(p.reason), double(p.v_max), unsigned(p.generation), r.fired, r.missing[0] ? "; missing " : "", r.missing);
     }
 }
 }  // namespace

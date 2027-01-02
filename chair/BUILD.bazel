@@ -8,7 +8,7 @@ COPTS = ["-std=c++17", "-Wall", "-Wextra", "-fPIC"]
 # The header names of chariot_contracts begin with chair/, too: program.hh and the others are not among them.
 cc_library(
     name = "director",
-    hdrs = ["commands.hh", "director.hh", "engine.hh", "facts.hh", "program.hh", "wishes.hh"],
+    hdrs = ["commands.hh", "director.hh", "engine.hh", "facts.hh", "missing.hh", "program.hh", "wishes.hh"],
     deps = ["@chariot_contracts//include/chair"],
 )
 

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "chair/director.hh"
+#include "chair/missing.hh"
 #include "chair/wishes.hh"
 
 static long g_news = 0;
@@ -134,6 +135,15 @@ static void why_not() {                               // told to go, with someth
         w.more = [&, side](double x, double y, Cls& c, Use& u) { if (std::abs(x) < 1.5 && y * side > N::hull_side + (i == 5 ? -0.03 : 0.02) && y * side < 1) { c = what[i].first; u = what[i].second; } };
         w.run(1); w.say(W::goal, {20, 0, 0}); w.run(0.5); CHECK(w.stopped()); CHECK(w.p.command == C::stop); CHECK(w.p.reason == says[i]);
     }
+}
+static void what_is_missing() {
+    World w; w.stick.driver = Driver::self; w.run(1);
+    char s[96]; const auto says = [&](bool plan = false) { rules::missing({w.now, w.pose, w.map, w.tracks, w.nears, w.stick, w.wish, w.d.plan(), w.p.generation}, plan, s, sizeof s); return std::string(s); };
+    CHECK(says() == ""); CHECK(says(true) == "plan:none");
+    w.stick.t_ns = 0; CHECK(says() == "stick:none"); w.stick.t_ns = w.now; w.stick.link = false; CHECK(says() == "stick:no_link"); w.stick.link = true; w.stick.driver = Driver(9); CHECK(says() == "stick:driver"); w.stick.driver = Driver::self;
+    w.pose.p.x = NAN; CHECK(says() == "pose:bad"); w.pose.p.x = 0; w.pose.epoch = 2; CHECK(says() == "map:epoch tracks:epoch"); w.pose.epoch = 1;
+    w.map.t_ns = w.now - 700000000ull; CHECK(says() == "map:old"); w.map.t_ns = w.now + 1; CHECK(says() == "map:future"); w.map.cls = nullptr; w.map.t_ns = w.now; CHECK(says() == "map:bad");
+    w.tracks.t_ns = 0; CHECK(says() == "map:bad tracks:none"); char little[12]; CHECK(rules::missing({w.now, w.pose, w.map, w.tracks, w.nears, w.stick, w.wish, w.d.plan(), 1}, false, little, sizeof little) == 2); CHECK(std::string(little) == "map:bad");
 }
 static void word_before_map() {                       // the word to go comes while the map is still one from before; the next one knows the ground
     for (int how = 0; how < 3; ++how) {
@@ -355,7 +365,7 @@ static void replay() {                                // the same again, bit by 
     }
 }
 int main(int argc, char** argv) {
-    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"before", word_before_map}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"parking", parking}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
     for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
     std::printf("%d checks, %d failed\n", checked, failed);
     return failed ? 1 : 0;

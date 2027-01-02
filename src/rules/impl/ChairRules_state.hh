@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "chair/director.hh"
+#include "chair/missing.hh"
 #include "chair/wishes.hh"
 #include "ground/map_shelf.hh"
 
@@ -17,5 +18,6 @@ struct ChairRulesState {
     ::chair::Tracks tracks; ::chair::Nears nears; ::chair::Stick stick;
     uint32_t seq = 0, maps_lost = 0;
     int shown = -1;                                        // command and reason that were written to the log last
+    char lacked[96] = "";                                  // and what was missing then
 };
 }  // namespace ara::rules
