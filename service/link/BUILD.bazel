@@ -14,6 +14,15 @@ config_setting(
     define_values = {"chairlink_usb": "1"},
 )
 
+# Where libusb's header comes from, when it is not the system's (a cross build with its own):
+#   --//service/link:libusb_headers=//some:libusb
+label_flag(
+    name = "libusb_headers",
+    build_setting_default = ":system_libusb_headers",
+)
+
+cc_library(name = "system_libusb_headers")
+
 # The words and records, generated from contract/chair_link.contract (contract/gen.py).
 cc_library(
     name = "records",
@@ -43,6 +52,7 @@ cc_library(
     ],
     copts = COPTS,
     includes = ["."],
+    deps = [":libusb_headers"],
     linkopts = ["-lcrypto"] + select({
         ":usb": ["-lusb-1.0"],
         "//conditions:default": [],

@@ -7,7 +7,7 @@ The node ChairLink as a program of its own, laid under `/usr/lib/chariot/link/<v
 
 1. `bazel build //deploy/part:link` for ai64, with `-O2` (chariot_contracts, chariot_spatial and pero_theia at the
    chair's release). The cable needs `--define chairlink_usb=1`, libusb 1.0 (LGPL-2.1) for arm64 and libcrypto; linked
-   statically, the board needs neither. Whoever passes such a program on owes what the LGPL asks: the means to link it
+   statically, the board needs neither. A header of your own: `--//service/link:libusb_headers=//some:libusb`. Whoever passes such a program on owes what the LGPL asks: the means to link it
    anew with another libusb.
 2. Lay out a folder as `files.txt` says. The program 0755, the rest 0644, no links.
 3. Hand it to the part tool: `part link VERSION --from FOLDER` (theia-runtime 0.3.12). The tool fills `@VERSION@`;
