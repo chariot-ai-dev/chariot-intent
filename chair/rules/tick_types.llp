@@ -1,0 +1,5 @@
+% tick_types — this composition's members, in the order in which they beat, and its one resource.
+catalog chair_all_tick_types 1.
+provenance text "the members of the composition that runs on the chair, and the controls" "2027-01-02".
+type domain {responder park nav stream way planner wc}.
+type resource {controls}.

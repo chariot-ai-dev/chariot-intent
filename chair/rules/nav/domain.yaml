@@ -1,0 +1,9 @@
+# nav, a member of the composition that runs on the chair. `slow_for` stays named for the base's sake and is never said: the room words are the one way to slow for a person.
+display: people
+line: "slow, creep, stand, yield, wait, go round"
+voice: third
+program: nav.llp
+clock: {beats: 4, period: 1}
+shared: {slow_for: world-private, walker_close: world-private, walker_gone: world-private, group_ahead: world-private, waited: world-private, path_open: world-private, group_in: world-private, blocked: world-private, blocked_by: world-private, way_free: world-private, now: world-private, margin: world-private, roomier: world-private, beat: world-private, tick__active: out, tick__done: out, tick__want: out, tick__released: out, tick__gen: in, tick__cancel: in, tick__grant: in, controls: resource}
+status: {success: [tick__done], failure: []}
+gating: program

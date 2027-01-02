@@ -1,0 +1,11 @@
+% way — the member for the way along a sidewalk.
+catalog way 1.
+provenance text "the way along a sidewalk, as a member" "2027-01-02".
+include "../way_domain.llp".
+include "../capacity.llp".
+include "../tick_types.llp".
+include "../drive_types.llp".
+#init idle 1
+#init tick__gen(way, controls, g0) 1
+#steps 6
+#seeds 1

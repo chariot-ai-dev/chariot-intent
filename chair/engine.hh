@@ -1,4 +1,4 @@
-// engine.hh: plays a composition of linear-logic rules (Metis) from constant tables (image.hh's form, written on the PC by
+// engine.hh: plays a composition of linear-logic rules (Metis) from constant tables (program.hh, written on the PC by
 // tools/compile.py). Nothing is allocated, nothing is read from a file, no clock, no exception.
 //
 // What it does in a tick is what the Metis agent's Live does with the same image, step by step:
@@ -27,7 +27,6 @@ struct Rule {
     const char* name; const char* says; const char* binds; double weight;      // binds: its variables' names, one after the other with commas
     uint16_t lit, lits, out, outs, apart, aparts;
     uint8_t stage, vars; int8_t post; bool beat; uint8_t type[kVars];                   // post: a link's next stage. beat: its command uses up `now`
-    uint16_t command;                                                                  // what it means for the chair (commands.hh)
 };
 struct Apart { uint8_t a, b; };
 struct Start { uint16_t atom, n; };
@@ -45,7 +44,7 @@ struct Image {
 
 struct Fired { uint8_t member; uint16_t rule; uint8_t v[kVars]; };
 
-// The facts of one tick: how many of each atom. A fact is named by the constants in image.hh.
+// The facts of one tick: how many of each atom. A fact is named by the constants in program.hh.
 struct Facts {
     uint8_t n[kFacts];
     Facts() { clear(); }

@@ -1,0 +1,9 @@
+# park, a member of the composition that runs on the chair. The base's readings are unchanged.
+display: parking
+line: "parking where the person points, holding the chair while it lasts"
+voice: third
+program: park.llp
+clock: {beats: 4, period: 1}
+shared: {park_at: world-private, agree: world-private, never_mind: world-private, stop_now: world-private, person_drives: world-private, seen: world-private, unseen: world-private, fits: world-private, stands: world-private, rest: world-private, clear: world-private, unclear: world-private, waited: world-private, now: world-private, tick__want: out, tick__released: out, tick__gen: in, tick__active: out, tick__done: out, tick__grant: in, tick__cancel: in, controls: resource}
+status: {success: [tick__done], failure: []}
+gating: program

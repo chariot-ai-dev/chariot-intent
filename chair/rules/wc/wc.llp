@@ -1,0 +1,19 @@
+% wc — the chair's own concerns, the base unchanged: on and off. One rule more, and every movement needs it: on each tick it says how fast the chair may be at
+% most. Without that word nothing moves, whatever the others say.
+catalog wc 1.
+provenance text "on, off, hand over, and the pace the room allows" "2027-01-02".
+include "../../../behaviour/domains/wc_domain.llp".
+include "../capacity.llp".
+include "../tick_types.llp".
+include "../drive_types.llp".
+include "../../../behaviour/domains/margin_types.llp".
+pred pace(pace) : wc.                 % the most the room, the sight and the sensors allow: one word a tick, the worst of them
+pred beat : wc.
+
+stage act {
+  %% I may move, {P}.
+  paced [dyn] : $on * $pace(P) * beat -o ().
+}
+#init off 1
+#steps 6
+#seeds 1

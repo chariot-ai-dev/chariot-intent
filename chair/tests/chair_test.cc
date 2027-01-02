@@ -1,0 +1,245 @@
+// The Director in drawn worlds: each domain of the rules, then all of them together, and every source missing, old, strange. g++ alone.
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <functional>
+#include <sstream>
+#include <string>
+#include <new>
+#include <vector>
+
+#include "chair/director.hh"
+
+static long g_news = 0;
+#ifndef SANITIZED
+void* operator new(size_t n) { ++g_news; if (void* p = std::malloc(n)) return p; std::abort(); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, size_t) noexcept { std::free(p); }
+#endif
+
+using namespace chair;
+using C = Command; using R = Reason; using W = WishKind;
+namespace N = chair::num;
+static int failed = 0, checked = 0;
+static const char* test_name = "";
+#define CHECK(c) do { ++checked; if (!(c)) { ++failed; std::printf("FAILED %s, line %d: %s\n", test_name, __LINE__, #c); } } while (0)
+
+struct World {                                        // a sidewalk along x, 20 m by 12 m round the chair, y from -2 to 2; beyond it road
+    static constexpr int NX = 200, NY = 120;
+    static constexpr float RES = 0.1f;
+    std::vector<uint8_t> cls = std::vector<uint8_t>(NX * NY), use = cls, age = cls;
+    rules::Director d;
+    PoseAt pose; MapView map; Tracks tracks; Nears nears; Stick stick; Wish wish; Permit p;
+    uint64_t now = 1000000000000ull;
+    bool drives = true;                               // a chair that does as it is told: straight to the goal
+    bool keep_pose = false, keep_map = false, keep_tracks = false, keep_stick = false;     // that source is silent
+    uint32_t wishes = 0;
+    std::vector<std::string> rules_;
+    std::function<void(double, double, Cls&, Use&)> more = [](double, double, Cls&, Use&) {};
+    struct Man { uint32_t id; TrackKind kind; double x, y, vx, vy, r; };
+    std::vector<Man> men;
+
+    explicit World(const rules::Settings& s = {}) : d(s) { pose.epoch = tracks.epoch = 1; stick.link = true; stick.brake_closed = false; stick.driver = Driver::nobody; }
+    void draw() {
+        for (int j = 0; j < NY; ++j) for (int i = 0; i < NX; ++i) {
+            const Pose2 q = compose(pose.p, {-10 + i * RES, -6 + j * RES, 0});
+            Cls c = Cls::floor; Use u = q.y > -2 && q.y < 2 ? Use::sidewalk : Use::road;
+            more(q.x, q.y, c, u);
+            cls[j * NX + i] = uint8_t(c); use[j * NX + i] = uint8_t(u); age[j * NX + i] = 0;
+        }
+        map = {now, pose.epoch, pose.p, RES, -10, -6, NX, NY, cls.data(), use.data(), age.data()};
+    }
+    void say(W k, Pose2 at = {}, bool heading = false) { wish = {++wishes, now, 2000, 1, k, at, heading}; }
+    Permit step() {
+        now += 100000000;
+        if (!keep_pose) pose.t_ns = now;
+        if (!keep_map) draw();
+        for (Man& m : men) { m.x += 0.1 * m.vx; m.y += 0.1 * m.vy; }
+        if (!keep_tracks) { tracks.t_ns = now; tracks.n = uint32_t(men.size()); for (size_t i = 0; i < men.size(); ++i) { Track t; t.id = men[i].id; t.kind = men[i].kind; t.x = float(men[i].x); t.y = float(men[i].y); t.vx = float(men[i].vx); t.vy = float(men[i].vy); t.radius = float(men[i].r); t.seen_ns = now; tracks.t[i] = t; } }
+        if (!keep_stick) stick.t_ns = now;
+        if (wish.seq == wishes && wish.t_ns + 100000000 == now) wish.t_ns = now;
+        const long news = g_news;
+        p = d.step(now, pose, map, tracks, nears, stick, wish);
+        CHECK(g_news == news);
+        CHECK(p.t_ns == now && p.valid_ms <= 500 && p.v_max >= 0 && p.v_max <= float(N::speed_max));
+        CHECK(!(p.v_max > 0) || (p.command != C::stop && p.command != C::wait && p.command != C::hand_over));
+        rules_.clear();
+        for (int i = 0; i < d.fired(); ++i) { const auto& f = d.play().fired()[i]; const auto& m = rules::all::kImage.members[f.member]; rules_.push_back(std::string(m.name) + "." + m.rules[f.rule].name); }
+        if (std::getenv("SHOW")) { std::printf("%-22s %6.1f x %5.2f v %4.2f | c%d r%d v %.2f g%u leg%u |", test_name, 1e-9 * double(now) - 1000, pose.p.x, pose.v, int(p.command), int(p.reason), p.v_max, p.generation, p.leg); for (auto& q : rules_) if (q.rfind("chair_director", 0)) std::printf(" %s", q.c_str()); std::printf("\n"); }
+        int who = -1;                                 // only one member moves the chair in a tick
+        for (int i = 0; i < d.fired(); ++i) { const auto& f = d.play().fired()[i]; const auto* r = rules::row(f); if (r && r->act == rules::Act::drive) { CHECK(who < 0 || who == f.member); who = f.member; } }
+        move();
+        return p;
+    }
+    void move() {
+        double v = 0;
+        pose.w = 0;
+        if (drives && p.v_max > 0 && p.has_goal && p.command != C::yield) {
+            const bool park = p.command == C::park;
+            const double dx = p.goal.x - pose.p.x - (park ? 0 : rules::kMid * std::cos(pose.p.heading)), dy = p.goal.y - pose.p.y - (park ? 0 : rules::kMid * std::sin(pose.p.heading)), far = std::hypot(dx, dy);
+            v = std::min({double(p.v_max), pose.v + 0.06, std::sqrt(2 * 0.35 * far)});
+            if (far > 0.02) { pose.p.x += 0.1 * v * dx / far; pose.p.y += 0.1 * v * dy / far; } else v = 0;
+            if (park) pose.p.heading = far < 0.3 ? p.goal.heading : pose.p.heading;
+        }
+        pose.v = float(v);
+    }
+    bool fired(const char* r) const { for (auto& q : rules_) if (q == r) return true; return false; }
+    bool until(const std::function<bool()>& c, double s) { for (int i = 0; i < int(s * 10); ++i) { step(); if (c()) return true; } return false; }
+    void run(double s) { for (int i = 0; i < int(s * 10 + 0.5); ++i) step(); }
+    void begin(double x = 20, double y = 0) { stick.driver = Driver::self; run(1); say(W::goal, {x, y, 0}); CHECK(until([&] { return p.v_max > 0; }, 1)); CHECK(p.command == C::go); }
+    bool stopped() const { return p.v_max == 0; }
+};
+
+static void the_way() {
+    { World w; w.run(1); CHECK(w.stopped()); CHECK(w.p.command == C::stop); }
+    { World w; w.begin(); w.run(2); CHECK(std::abs(w.p.v_max - N::speed_start) < 1e-6); const auto g = w.p.generation;
+      w.say(W::faster); w.step(); CHECK(std::abs(w.p.v_max - N::speed_max) < 1e-6); w.run(1); w.say(W::slower); w.step(); w.say(W::slower); w.step(); CHECK(std::abs(w.p.v_max - N::speed_slow) < 1e-6);
+      CHECK(w.p.generation == g); w.say(W::left); w.step(); CHECK(w.p.side == Side::left); w.say(W::right); w.step(); CHECK(w.p.side == Side::right);
+      w.say(W::goal, {15, 1, 0}); w.step(); CHECK(w.p.generation > g); CHECK(std::abs(w.p.goal.x - 15) < 1e-6); CHECK(w.p.v_max > 0); }
+    { World w; w.begin(5); CHECK(w.until([&] { return w.p.command == C::hand_over; }, 30)); CHECK(w.p.reason == R::goal); w.run(1); CHECK(w.p.command == C::hand_over); w.say(W::goal, {15, 0, 0}); CHECK(w.until([&] { return w.p.command == C::go; }, 1)); }
+    { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::go); CHECK(w.until([&] { return w.p.v_max > 0; }, 1)); CHECK(w.p.has_goal); w.run(10); CHECK(w.pose.p.x > 4); CHECK(std::abs(w.pose.p.y) < 1.2); }
+    { World w; w.begin(); w.run(1); w.stick.right = 1; w.step(); CHECK(w.p.side == Side::right); w.stick.right = 0; w.step(); w.stick.ahead = 1; w.step(); CHECK(std::abs(w.p.v_max - N::speed_max) < 1e-6); }
+}
+static void the_person() {
+    for (int how = 0; how < 3; ++how) {
+        World w; w.begin(); w.run(1);
+        const auto g = w.p.generation;
+        if (how == 0) w.say(W::stop); else if (how == 1) w.stick.driver = Driver::rider; else w.stick.button = true;
+        w.step(); CHECK(w.stopped()); w.stick.button = false; w.stick.driver = Driver::self; w.run(3); CHECK(w.stopped()); CHECK(w.p.command == C::stop);
+        w.say(W::resume); CHECK(w.until([&] { return w.p.v_max > 0; }, 1)); CHECK(w.p.generation > g); CHECK(w.p.has_goal && std::abs(w.p.goal.x - 20) < 1e-6);
+    }
+    { World w; w.begin(); w.stick.brake_closed = true; w.step(); CHECK(w.stopped()); w.step(); CHECK(w.p.command == C::hand_over && w.p.reason == R::brake); w.stick.brake_closed = false; w.run(1); CHECK(w.stopped()); }
+    { World w; w.stick.driver = Driver::self; w.stick.brake_closed = true; w.run(1); w.say(W::goal, {20, 0, 0}); w.run(1); CHECK(w.stopped()); w.stick.brake_closed = false; w.run(1); CHECK(w.stopped()); }      // the word was used up: no start by itself later
+    { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::goal, {20, 0, 0}); w.wish.t_ns = w.now - 5000000000ull; w.run(1); CHECK(w.stopped()); }
+    { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::goal, {NAN, 0, 0}); w.run(1); CHECK(w.stopped()); }
+    { World w; w.stick.driver = Driver::self; w.say(W::goal, {20, 0, 0}); w.wish.t_ns = w.now + 50000000; w.step(); w.run(1); CHECK(w.stopped()); }      // said before this was started (CH-REQ-02)
+    { World w; w.stick.driver = Driver::self; w.pose.p.y = 1.9; w.run(1); w.say(W::goal, {20, 0, 0}); w.run(1); CHECK(w.stopped()); CHECK(w.fired("wc.refuse_start") || w.p.command == C::stop); }      // not wholly on the sidewalk
+}
+static void the_edge() {
+    // the way leads over the edge of the sidewalk: slower, then standing before it, then a person is asked
+    World w; w.more = [](double x, double, Cls&, Use& u) { if (x > 6) u = Use::road; };
+    w.begin(); CHECK(w.until([&] { return w.p.command == C::hand_over; }, 40)); CHECK(w.p.reason == R::road);
+    CHECK(w.pose.p.x + N::hull_front < 6.0); CHECK(w.pose.p.x + N::hull_front > 5.5);
+    World u; u.more = [](double x, double, Cls& c, Use&) { if (x > 6) c = Cls::unknown; }; u.begin(); CHECK(u.until([&] { return u.p.command == C::hand_over; }, 40)); CHECK(u.pose.p.x + N::hull_front < 6.0);
+    World t; t.more = [](double x, double, Cls& c, Use&) { if (x > 6) c = Cls::wall; }; t.begin(); bool slow = false; t.until([&] { slow |= t.p.command == C::slow || t.p.command == C::creep; return t.p.command == C::hand_over; }, 40); CHECK(slow); CHECK(t.pose.p.x + N::hull_front < 6.01);
+}
+static void people() {
+    { World w; w.men = {{7, TrackKind::person, 1.6, 0.8, 0, 0, 0.25}}; w.begin(); bool slow = false; w.until([&] { slow |= (w.p.command == C::slow || w.p.command == C::creep) && w.p.reason == R::person; return w.pose.p.x > 4; }, 20); CHECK(slow); CHECK(w.pose.p.x > 4); }
+    { World w; w.men = {{7, TrackKind::person, 6, 0, -1.0, 0, 0.25}}; w.begin(); bool held = false; w.until([&] { held |= (w.p.command == C::yield || w.p.command == C::stop) && w.p.reason == R::person; return held; }, 10); CHECK(held); w.men[0].x = -5; w.run(1.5); CHECK(w.until([&] { return w.p.v_max > 0.2; }, 3)); }
+    { World w; w.more = [](double x, double y, Cls& c, Use&) { if (x > 3 && std::abs(y) > 1.0) c = Cls::wall; };       // a group fills a narrow path
+      w.men = {{1, TrackKind::person, 6, 0.3, 0, 0, 0.25}, {2, TrackKind::person, 6, -0.3, 0, 0, 0.25}}; w.begin(); CHECK(w.until([&] { return w.p.command == C::wait && w.p.reason == R::group; }, 20)); w.run(4); CHECK(w.p.command == C::wait);
+      w.men.clear(); CHECK(w.until([&] { return w.p.v_max > 0; }, 3)); }
+    { World w; w.more = [](double x, double y, Cls& c, Use&) { if (x > 3 && (y > 1.35 || y < -1.0)) c = Cls::wall; };      // … and leaves a gap on the left
+      w.men = {{1, TrackKind::person, 6, 0.15, 0, 0, 0.25}, {2, TrackKind::person, 6, -0.5, 0, 0, 0.25}}; w.begin(); CHECK(w.until([&] { return w.p.command == C::wait && w.p.reason == R::group; }, 20)); CHECK(w.until([&] { return w.p.command == C::detour; }, 6)); CHECK(w.p.side == Side::left); CHECK(w.p.v_max > 0); }
+}
+static void traffic() {
+    World w; w.begin(); w.run(1); w.men = {{9, TrackKind::cyclist, w.pose.p.x + 9, 0, -4, 0, 0.5}}; CHECK(w.until([&] { return w.stopped() && w.p.reason == R::traffic; }, 3)); w.men[0].x = -20; CHECK(w.until([&] { return w.p.v_max > 0; }, 2));
+    World c; c.begin(); c.men = {{9, TrackKind::vehicle, 15, 4, -10, 0, 1.0}}; bool held = false; c.until([&] { held |= c.p.reason == R::traffic; return false; }, 3); CHECK(!held);      // on its road it is no matter
+}
+static Pose2 parked_at(double x, double y, double h) { return {x, y, h}; }
+static void parking() {
+    { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, parked_at(2, 0.5, 0), true); CHECK(w.until([&] { return w.p.command == C::wait && w.p.reason == R::asked; }, 2)); w.run(1); CHECK(w.stopped()); CHECK(std::abs(w.pose.p.x) < 1e-6);
+      const auto g = w.p.generation; w.say(W::yes); CHECK(w.until([&] { return w.p.command == C::park; }, 1)); CHECK(w.p.generation > g); CHECK(std::abs(w.p.goal.x - 2) < 1e-6 && std::abs(w.p.goal.y - 0.5) < 1e-6);
+      CHECK(w.until([&] { return w.p.command == C::hand_over; }, 20)); CHECK(w.p.reason == R::goal); CHECK(std::abs(w.pose.p.x - 2) < 0.03); }
+    { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, parked_at(2, 0.5, 0), true); w.run(1); w.say(W::no); w.run(1); CHECK(w.stopped()); w.say(W::yes); w.run(1); CHECK(w.stopped()); }
+    { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, parked_at(2, 3.5, 0), true); w.run(1); CHECK(w.stopped()); CHECK(w.p.reason != R::asked || w.p.command == C::stop); w.say(W::yes); w.run(1); CHECK(w.stopped()); }      // on the road: refused
+    { World w; w.stick.driver = Driver::self; w.men = {{3, TrackKind::person, 2.5, -0.9, 0, 0, 0.25}}; w.run(1); w.say(W::park, parked_at(2, 0.5, 0), true); w.run(1); w.say(W::yes); w.run(1); CHECK(w.p.command == C::wait && w.p.reason == R::person);      // somebody beside it
+      w.men.clear(); CHECK(w.until([&] { return w.p.command == C::park; }, 1)); }
+    { World w; w.stick.driver = Driver::self; w.men = {{3, TrackKind::person, 2.5, -0.9, 0, 0, 0.25}}; w.run(1); w.say(W::park, parked_at(2, 0.5, 0), true); w.run(1); w.say(W::yes); w.run(3); CHECK(w.until([&] { return w.p.command == C::wait && w.p.reason == R::asked; }, 4)); w.men.clear(); w.run(2); CHECK(w.stopped()); }      // the yes does not last
+    { World w; w.pose.sigma_xy = 0.2f; w.stick.driver = Driver::self; w.run(1); w.say(W::park, parked_at(2, 0.5, 0), true); w.run(1); w.say(W::yes); w.run(1); CHECK(w.stopped()); CHECK(w.p.reason == R::fault); }
+    { World w; w.begin(); w.run(2); w.say(W::park, parked_at(w.pose.p.x + 2, 0.5, 0), true); w.run(1); CHECK(w.p.command == C::wait); w.say(W::no); CHECK(w.until([&] { return w.p.command == C::go; }, 2)); }      // not after all: on with the way
+}
+static void together() {
+    // people pass while it parks: it waits for them and goes on with the same manoeuvre
+    { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, parked_at(3, 0.5, 0), true); w.run(1); w.say(W::yes); CHECK(w.until([&] { return w.p.command == C::park; }, 1)); w.run(1); const auto g = w.p.generation; const auto leg = w.p.leg;
+      w.men = {{3, TrackKind::person, w.pose.p.x + 2.4, 0.4, -1, 0, 0.25}}; bool held = false; w.until([&] { held |= w.stopped() && w.p.reason == R::person; return held; }, 3); CHECK(held); CHECK(w.p.command != C::yield); w.men.clear();
+      CHECK(w.until([&] { return w.p.command == C::park && w.p.v_max > 0; }, 3)); CHECK(w.p.generation == g && w.p.leg == leg); CHECK(w.until([&] { return w.p.command == C::hand_over; }, 20)); }
+    // a wish for another place during a manoeuvre does not turn it: it is where the chair goes afterwards
+    { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, parked_at(3, 0.5, 0), true); w.run(1); w.say(W::yes); w.until([&] { return w.p.command == C::park; }, 1); w.run(1); w.say(W::goal, {15, 0, 0}); w.step(); CHECK(w.p.command == C::park); CHECK(std::abs(w.p.goal.x - 3) < 1e-6);
+      CHECK(w.until([&] { return w.p.command == C::go; }, 20)); CHECK(std::abs(w.p.goal.x - 15) < 1e-6); }
+    // a stop during a manoeuvre ends it for good
+    { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, parked_at(3, 0.5, 0), true); w.run(1); w.say(W::yes); w.until([&] { return w.p.command == C::park; }, 1); w.run(1); w.say(W::stop); w.step(); CHECK(w.stopped()); w.run(3); CHECK(w.stopped()); w.say(W::yes); w.run(1); CHECK(w.stopped()); }
+    // two who walk the same way: it joins and follows; and where they step over the edge of the road it does not
+    { World w; w.begin(40); w.run(2); const double x = w.pose.p.x; w.men = {{1, TrackKind::person, x + 2.5, 0.2, 0.75, 0, 0.25}, {2, TrackKind::person, x + 3.2, -0.4, 0.75, 0, 0.25}}; CHECK(w.until([&] { return w.p.command == C::follow; }, 4)); CHECK(w.p.target == 1 || w.p.target == 2); w.run(1);
+      w.more = [x](double a, double, Cls&, Use& u) { if (a > x + 7) u = Use::road; }; CHECK(w.until([&] { return w.stopped(); }, 30)); CHECK(w.pose.p.x + N::hull_front < x + 7); w.run(5); CHECK(w.pose.p.x + N::hull_front < x + 7); }
+}
+// In every state the chair can be in: a person takes it, says stop, or a source falls silent, and it stands in that tick.
+static void every_state() {
+    struct Case { const char* name; std::function<void(World&)> into; };
+    const std::vector<Case> states = {
+        {"off", [](World& w) { w.stick.driver = Driver::self; w.run(1); }},
+        {"way", [](World& w) { w.begin(); w.run(1); }},
+        {"yields", [](World& w) { w.men = {{7, TrackKind::person, 6, 0, -1, 0, 0.25}}; w.begin(); w.until([&] { return w.p.command == C::yield; }, 10); }},
+        {"waits", [](World& w) { w.more = [](double x, double y, Cls& c, Use&) { if (x > 3 && std::abs(y) > 1.0) c = Cls::wall; }; w.men = {{1, TrackKind::person, 6, 0.3, 0, 0, 0.25}, {2, TrackKind::person, 6, -0.3, 0, 0, 0.25}}; w.begin(); w.until([&] { return w.p.command == C::wait; }, 20); }},
+        {"traffic", [](World& w) { w.begin(); w.men = {{9, TrackKind::cyclist, 9, 0, -4, 0, 0.5}}; w.until([&] { return w.p.reason == R::traffic; }, 3); }},
+        {"follows", [](World& w) { w.begin(40); w.run(2); const double x = w.pose.p.x; w.men = {{1, TrackKind::person, x + 2.5, 0.2, 0.75, 0, 0.25}, {2, TrackKind::person, x + 3.2, -0.4, 0.75, 0, 0.25}}; w.until([&] { return w.p.command == C::follow; }, 4); }},
+        {"asks", [](World& w) { w.stick.driver = Driver::self; w.run(1); w.say(W::park, {3, 0.5, 0}, true); w.run(1); }},
+        {"parks", [](World& w) { w.stick.driver = Driver::self; w.run(1); w.say(W::park, {3, 0.5, 0}, true); w.run(1); w.say(W::yes); w.until([&] { return w.p.command == C::park; }, 1); w.run(1); }},
+    };
+    const std::vector<Case> ends = {
+        {"rider", [](World& w) { w.stick.driver = Driver::rider; }}, {"helper", [](World& w) { w.stick.driver = Driver::helper; }}, {"stop", [](World& w) { w.say(W::stop); }},
+        {"no stick", [](World& w) { w.keep_stick = true; w.now += 400000000; }}, {"no link", [](World& w) { w.stick.link = false; }}, {"driver unknown", [](World& w) { w.stick.driver = Driver::unknown; }},
+        {"no pose", [](World& w) { w.keep_pose = true; w.now += 300000000; }}, {"pose NaN", [](World& w) { w.drives = false; w.pose.p.x = NAN; }}, {"speed NaN", [](World& w) { w.drives = false; w.pose.v = NAN; w.keep_map = true; }},
+        {"no map", [](World& w) { w.keep_map = true; w.now += 700000000; }}, {"map of another epoch", [](World& w) { w.keep_map = true; w.map.epoch = 9; w.map.t_ns = w.now + 100000000; }}, {"empty map", [](World& w) { w.keep_map = true; w.map = {}; }},
+        {"no tracks", [](World& w) { w.keep_tracks = true; w.now += 700000000; }}, {"tracks of another epoch", [](World& w) { w.keep_tracks = true; w.tracks.epoch = 9; w.tracks.t_ns = w.now + 100000000; }},
+        {"track NaN", [](World& w) { w.keep_tracks = true; w.tracks.n = 1; w.tracks.t[0].x = NAN; w.tracks.t_ns = w.now + 100000000; }}, {"too many tracks", [](World& w) { w.keep_tracks = true; w.tracks.n = 99; w.tracks.t_ns = w.now + 100000000; }},
+        {"map from the future", [](World& w) { w.keep_map = true; w.map.t_ns = w.now + 5000000000ull; }}, {"pose from the future", [](World& w) { w.keep_pose = true; w.pose.t_ns = w.now + 5000000000ull; }},
+        {"odometry anew", [](World& w) { w.pose.epoch = 2; }}, {"brake", [](World& w) { w.stick.brake_closed = true; }},
+        {"touch", [](World& w) { w.nears.n = 1; w.nears.r[0] = {1, NearKind::touch, true, 0, 0, 0, 0, 0, 0, w.now + 100000000}; }},
+    };
+    static char name[64];
+    for (const Case& s : states) for (const Case& e : ends) {
+        std::snprintf(name, sizeof name, "%s, %s", s.name, e.name); test_name = name;
+        World w; s.into(w);
+        if (s.into && std::string(s.name) == "parks") CHECK(w.p.command == C::park);
+        e.into(w); const PoseAt was = w.pose; w.step(); CHECK(w.stopped());
+        if (std::string(e.name) == "rider" || std::string(e.name) == "helper" || std::string(e.name) == "stop") {      // and it does not begin again by itself
+            w.pose = was; w.pose.t_ns = w.now; w.stick.driver = Driver::self; w.men.clear(); w.more = [](double, double, Cls&, Use&) {}; w.run(8); CHECK(w.stopped());
+        }
+    }
+}
+static void defensive() {                             // one source weaker: slower, never faster
+    { World w; w.begin(); w.say(W::faster); w.run(1); w.keep_map = true; w.step(); w.step(); w.step(); CHECK(w.p.v_max <= float(N::speed_slow)); CHECK(w.p.v_max > 0); CHECK(w.p.reason == R::fault); }
+    { World w; w.begin(); w.keep_tracks = true; w.run(0.3); CHECK(w.p.v_max <= float(N::speed_slow) && w.p.v_max > 0); }
+    { World w(rules::Settings{false, 2}); w.stick.driver = Driver::self; w.run(1); w.say(W::goal, {20, 0, 0}); CHECK(w.until([&] { return w.p.v_max > 0; }, 1)); CHECK(w.p.v_max <= float(N::speed_slow)); }
+    { World w; w.begin(); w.keep_stick = true; w.run(7); w.keep_stick = false; w.run(1); CHECK(w.stopped()); CHECK(w.p.command == C::hand_over); }
+}
+static void on_a_road() {
+    const auto road = [](double, double, Cls&, Use& u) { u = Use::road; };
+    { World w; w.more = road; w.stick.driver = Driver::rider; w.run(1); w.stick.driver = Driver::self; w.run(1); w.say(W::go); w.run(2); CHECK(w.stopped()); }      // the product does not
+    { World w(rules::Settings{true, 0}); w.more = road; w.stick.driver = Driver::self; w.run(1); w.say(W::go); w.run(2); CHECK(w.stopped()); }                       // nobody took it there by hand
+    { World w(rules::Settings{true, 0}); w.more = road; w.stick.driver = Driver::rider; w.run(1); w.stick.driver = Driver::self; w.run(1); w.say(W::go); CHECK(w.until([&] { return w.p.v_max > 0; }, 2)); CHECK(w.fired("planner.accel")); w.run(2);
+      w.more = [](double x, double, Cls&, Use& u) { u = x > 6 ? Use::crosswalk : Use::road; }; CHECK(w.until([&] { return w.p.command == C::hand_over; }, 20)); CHECK(w.p.reason == R::crossing); CHECK(w.pose.p.x + N::hull_front < 6); }
+}
+static void words() {                                 // the words about room are those of the reference in Python
+    std::ifstream file(std::string(std::getenv("TEST_DATA") ? std::getenv("TEST_DATA") : "chair/tests") + "/margin_words.txt");
+    std::string line; rules::Bands b; int n = 0;
+    while (std::getline(file, line)) {
+        if (line[0] == '#') continue;
+        std::istringstream in(line); double g[6]; int w[3];
+        for (double& q : g) in >> q;
+        for (int& q : w) in >> q;
+        for (int k = 0; k < 3; ++k) CHECK(b.say(0, k, g[2 * k], g[2 * k + 1]) == w[k]);
+        ++n;
+    }
+    CHECK(n == 600);
+    CHECK(rules::Bands::band(0, NAN) == 3 && rules::Bands::band(2, -1) == 3);
+}
+static void replay() {                                // the same again, bit by bit
+    uint64_t was = 0;
+    for (int go = 0; go < 2; ++go) {
+        World w; uint64_t h = 1469598103934665603ull;
+        w.men = {{1, TrackKind::person, 8, 0.5, -0.9, 0, 0.25}, {2, TrackKind::person, 9, -0.8, 0.7, 0.05, 0.25}, {3, TrackKind::person, 9.6, -0.4, 0.7, 0, 0.25}, {4, TrackKind::cyclist, 40, 1.5, -3, 0, 0.5}};
+        w.begin(30);
+        for (int i = 0; i < 300; ++i) { if (i == 150) w.say(W::park, {w.pose.p.x + 2, 0, 0}, false); if (i == 170) w.say(W::yes); w.step(); for (double q : {double(w.p.command), double(w.p.reason), double(w.p.v_max), w.p.goal.x, double(w.p.generation), double(w.p.target)}) { uint64_t b; std::memcpy(&b, &q, 8); h = (h ^ b) * 1099511628211ull; } for (auto& r : w.rules_) for (char c : r) h = (h ^ uint8_t(c)) * 1099511628211ull; }
+        if (go) CHECK(h == was);
+        was = h;
+    }
+}
+int main(int argc, char** argv) {
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"edge", the_edge}, {"people", people}, {"traffic", traffic}, {"parking", parking}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
+    std::printf("%d checks, %d failed\n", checked, failed);
+    return failed ? 1 : 0;
+}

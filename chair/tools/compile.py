@@ -1,6 +1,6 @@
 """compile — a linked image of rules (metisc build) as constant C++ tables for chair/engine.hh. Runs on the PC only.
 
-    python compile.py IMAGE_DIR OUT.hh --name NAME [--spent mixed] [--commands TABLE]
+    python compile.py IMAGE_DIR OUT.hh --name NAME [--mixed]
 
 The rules are written lifted, as their source has them, so the tables stay small: a director of some thousand ground events is some
 forty rules. That nothing is lost by it is checked here, each time: every rule is grounded again and must give exactly the events of
@@ -224,6 +224,14 @@ class Member:
         return self.pred[p]["base"] + i
 
 
+# One name, two meanings in two members: nav's wait and parking's are two clocks; `stands` is a piece's end for park and a reading for wc. Each gets a fact of its own.
+APART = ("waited", "stands")
+
+
+def fact_name(m, p):
+    return "%s_%s" % (m.name, p) if p in APART else p
+
+
 def facts_of(members):
     """The world's words, one numbering for all members: (pred → first cell), [(name, types, consts)]."""
     out, base = {}, 0
@@ -231,17 +239,17 @@ def facts_of(members):
         for p in sorted(m.world):
             if p not in m.pred or p == "now":
                 continue
-            shape = [m.types[t] for t in m.pred[p]["types"]]
-            if p in out:
-                if out[p][1] != shape:
+            shape, q = [m.types[t] for t in m.pred[p]["types"]], fact_name(m, p)
+            if q in out:
+                if out[q][1] != shape:
                     raise SystemExit("%s: %s is not of the same types as in another member" % (m.name, p))
                 continue
-            out[p] = base, shape, [t for t in m.pred[p]["types"]]
+            out[q] = base, shape, [t for t in m.pred[p]["types"]]
             base += m.pred[p]["cells"]
     return out, base
 
 
-def emit(image, members, name, commands):
+def emit(image, members, name):
     facts, nfacts = facts_of(members)
     L = []
     w = L.append
@@ -280,7 +288,7 @@ def emit(image, members, name, commands):
         rows = []
         for p in m.preds:
             ts = [m.tnames.index(t) for t in p["types"]] + [0] * (3 - len(p["types"]))
-            f = facts[p["name"]][0] if p["name"] in facts and p["name"] in m.world else -1
+            f = facts[fact_name(m, p["name"])][0] if p["name"] in m.world and p["name"] != "now" else -1
             rows.append('{"%s", %d, %d, %d, {%s}, %d, %s}' % (p["name"], p["base"], p["cells"], len(p["types"]), ", ".join(map(str, ts)), f, str(p["sink"]).lower()))
         w("constexpr Pred %s_preds[] = {%s};" % (M, ", ".join(rows)))
         lits, outs, apart, rules = [], [], [], []
@@ -291,9 +299,9 @@ def emit(image, members, name, commands):
             outs += ["{%d, {%s}, %s}" % (m.index[p], pad(xs), PORTS.get(p, "kNoPort")) for p, xs in r["outs"]]
             apart += ["{%d, %d}" % q for q in r["apart"]]
             ts = [m.tnames.index(t) for t in r["types"]] + [0] * (10 - len(r["types"]))
-            rules.append('{"%s", %s, "%s", %r, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, {%s}, %d}' % (
+            rules.append('{"%s", %s, "%s", %r, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, {%s}}' % (
                 r["name"], text(m.says.get(r["name"], "")), ",".join(r["vars"]), r["weight"], l0, len(r["lits"]), o0, len(r["outs"]), a0, len(r["apart"]), r["stage"], len(r["vars"]), r["post"],
-                str(r["beat"]).lower(), ", ".join(map(str, ts)), commands.get((m.name, r["name"]), 0)))
+                str(r["beat"]).lower(), ", ".join(map(str, ts))))
             if len(r["vars"]) > MOST["vars"] or len(r["lits"]) > MOST["lits"]:
                 raise SystemExit("%s: %s is too large for the engine" % (m.name, r["name"]))
         w("constexpr Lit %s_lits[] = {%s};" % (M, ", ".join(lits)))
@@ -336,6 +344,9 @@ def load(image_dir, mixed):
     direct = [m for m in image["members"] if m["role"] == "direct"]
     order = [m for m in image["members"] if m["role"] != "direct"] + direct
     members = [Member(image_dir, m, spent, beats_up) for m in order]
+    if mixed:
+        global APART
+        APART = ()
     d = members[-1]
     if d.types["domain"] != [m.name for m in members[:-1]] or len(d.types["resource"]) != 1 or d.types["tick__status"] != ["running", "success", "failure", "idle"]:
         raise SystemExit("the director's members are not the image's, in its order, with one resource")
@@ -350,7 +361,7 @@ def main():
     a.add_argument("--mixed", action="store_true")
     a = a.parse_args()
     image, members = load(a.image, a.mixed)
-    out = emit(image, members, a.name, {})
+    out = emit(image, members, a.name)
     Path(a.out).write_text(out)
     print("compile: %s v-%s: %s; sha256 %s" % (image["name"], image["hash"], ", ".join("%s %d rules = %d events" % (m.name, len(m.rules), m.ground) for m in members),
                                                hashlib.sha256(out.encode()).hexdigest()[:12]))

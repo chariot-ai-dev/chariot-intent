@@ -1,0 +1,34 @@
+% stream — moving with people as a member: the base, unchanged, and the controls while it joins or follows. Its command says with whom; every pace and every stop
+% of the others holds as on any way.
+catalog stream 1.
+provenance text "streams of people, with the controls while it joins or follows" "2027-01-02".
+include "../../../behaviour/domains/stream_domain.llp".
+include "iface/protocol_domain.llp".
+include "../capacity.llp".
+include "../tick_types.llp".
+pred now : stream.
+pred free_hands : stream.
+pred hands : stream.
+
+stage act {
+  %% I am to join them: I ask for the controls.
+  take_join [dyn] : free_hands * $joins(S) -o hands * tick__active(stream) * tick__want(stream, controls).
+  %% I am by myself again: I give the controls back.
+  let_go [dyn] : hands * $alone -o free_hands * tick__done(stream) * tick__release(stream, controls).
+  %% I move over to them.
+  toward [dyn] : $joins(S) * $tick__grant(stream, controls) * now -o ().
+  %% I move along with them.
+  with_them [dyn] : $follows(S) * $tick__grant(stream, controls) * now -o ().
+  %% Stopped: the base hears the person's stop itself.
+  cancel_held [dyn] : tick__cancel(stream) * $hands -o ().
+  %% Stopped as I finished.
+  cancel_none [dyn] : tick__cancel(stream) * $free_hands -o ().
+  %% I gave {R} back: I say which grant.
+  released [dyn] : tick__release(stream, R) * $tick__gen(stream, R, G) -o tick__released(stream, R, G).
+}
+#init alone 1
+#init left(c2) 1
+#init free_hands 1
+#init tick__gen(stream, controls, g0) 1
+#steps 8
+#seeds 1

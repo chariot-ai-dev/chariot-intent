@@ -1,0 +1,39 @@
+% way_domain — the chair's way along a sidewalk: it goes on, at the pace a person wished, by the side a person named, until it is there. It takes the place
+% of the car's planner wherever the ground is for walking: that one needs some sixty readings of a road, and here there is none.
+%   every word it needs is needed   A rule that moves the chair reads all it stands on. A word that is missing moves nothing.
+%   it is nobody's safety           Slowing and standing for somebody are nav's, the traffic is the responder's, the end at a road is wc's.
+% It asks for the controls while the chair drives itself on ground for walking, and gives them back when that ends.
+catalog way_domain 1.
+provenance text "the way along a sidewalk: on, by a side, at a wished pace, until it is there" "2027-01-02".
+layers (dyn).
+stages (act).
+types (wish lean).
+include "iface/protocol_domain.llp".
+
+namespace way produce (dyn).
+% the world's readings; of each pair exactly one stands
+pred drives : way.                     % the chair drives itself, on ground for walking
+pred rests : way.                      % … it does not, or it is on a road
+pred wished(wish) : way.               % the speed a person wished, as last said
+pred leans(lean) : way.                % the side a person named for the next fork
+pred now : way.                        % the beat: one command a beat
+% the member's own
+pred idle : way.
+pred along : way.
+
+stage act {
+  %% I am to go on: I ask for the controls.
+  set_off [dyn] : idle * $drives -o along * tick__active(way) * tick__want(way, controls).
+  %% I go on, {W}, by {L}.
+  onward [dyn] : $along * $drives * $tick__grant(way, controls) * $wished(W) * $leans(L) * now -o ().
+  %% I do not drive any more: I give the controls back.
+  rest [dyn] : along * $rests -o idle * tick__done(way) * tick__release(way, controls).
+  % >>> as metis.catalog.protocol_stub writes them: the stop's cancels and the release's echo
+  %% Stopped: I drop my goal.
+  cancel [dyn] : tick__cancel(way) * along -o idle.
+  %% Stopped as I finished: nothing left to drop.
+  cancel_none [dyn] : idle * tick__cancel(way) -o idle.
+  %% I gave {R} back: I say which grant.
+  released [dyn] : tick__release(way, R) * $tick__gen(way, R, G) -o tick__released(way, R, G).
+  % <<<
+}

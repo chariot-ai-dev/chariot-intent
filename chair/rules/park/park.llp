@@ -1,0 +1,39 @@
+% park — parking as a member: the base, unchanged, and how it holds the chair. From the look to the end it has the controls: while it looks, asks and waits the
+% chair stands, and it drives a piece only when it parks and the controls are its own.
+catalog park 1.
+provenance text "parking, holding the chair while it lasts" "2027-01-02".
+include "../../../behaviour/domains/park_domain.llp".
+include "iface/protocol_domain.llp".
+include "../capacity.llp".
+include "../tick_types.llp".
+pred now : park.
+pred free_hands : park.
+pred hands : park.
+
+stage act {
+  %% I look at a place: I ask for the controls.
+  take_hold [dyn] : free_hands * $looks(S, W) -o hands * tick__active(park) * tick__want(park, controls).
+  %% I am done with it: I give the controls back.
+  let_go [dyn] : hands * $idle -o free_hands * tick__done(park) * tick__release(park, controls).
+  %% I stand while I look.
+  stand_looking [dyn] : $looks(S, W) * now -o ().
+  %% I stand until you answer.
+  stand_asking [dyn] : $offers(S, W) * now -o ().
+  %% I stand before I begin.
+  stand_agreed [dyn] : $agreed(S, W) * now -o ().
+  %% I stand and wait: {Y}.
+  stand_waiting [dyn] : $waits(S, W, Y) * now -o ().
+  %% I drive the piece, {W}.
+  piece [dyn] : $parks(S, W) * $tick__grant(park, controls) * now -o ().
+  %% Stopped: the base hears the person's stop itself.
+  cancel_held [dyn] : tick__cancel(park) * $hands -o ().
+  %% Stopped as I finished.
+  cancel_none [dyn] : tick__cancel(park) * $free_hands -o ().
+  %% I gave {R} back: I say which grant.
+  released [dyn] : tick__release(park, R) * $tick__gen(park, R, G) -o tick__released(park, R, G).
+}
+#init idle 1
+#init free_hands 1
+#init tick__gen(park, controls, g0) 1
+#steps 8
+#seeds 1

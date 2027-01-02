@@ -1,0 +1,12 @@
+# The chair's rules as one image: every domain that may move, slow or stop the chair, under one generated director (CH-DES-010). Built by chair/check.sh generate,
+# with METIS_HOME at the road family (metis-catalog domains/road, the commit in behaviour/world/catalog.pin), and compiled to tables (chair/program.hh).
+# Who takes the controls from whom is the priority below. The person's stop and take-over stand above it: the stop is the director's own, and `wc`
+# says on every tick whether the chair may move at all. Holds and limits (stand, slow, creep) count whoever has the controls: they only take away.
+name: chair_all
+capacity: capacity.llp
+protocol: iface/protocol_domain.llp
+specialists: [responder, park, nav, stream, way, planner, wc]
+direct: chair_director
+priority: [[responder, park], [park, nav], [nav, stream], [stream, way], [way, planner]]
+response: 3
+world: {out: [tick__stop]}

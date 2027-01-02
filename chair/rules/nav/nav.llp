@@ -1,0 +1,19 @@
+% nav — the chair's people member, as in behaviour/domains. `slow_for` is never said here: the room beside the chair is the only reason to go slowly for a person.
+% One rule more: while a detour lasts it says on every beat on which side, for the planner has to know.
+catalog nav 1.
+provenance text "people: slow, creep, stand, yield, wait, go round" "2027-01-02".
+include "../../../behaviour/domains/nav_domain.llp".
+include "../capacity.llp".
+include "../tick_types.llp".
+include "../../../behaviour/domains/margin_types.llp".
+pred roomier(side) : nav.             % the side of those in the way where the chair fits; not said when it fits on neither
+pred beat : nav.
+
+stage act {
+  %% I go round them, on the {S}.
+  round [dyn] : $detouring * $roomier(S) * beat -o ().
+}
+#init idle 1
+#init tick__gen(nav, controls, g0) 1
+#steps 6
+#seeds 1

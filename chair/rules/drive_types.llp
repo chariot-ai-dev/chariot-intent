@@ -1,0 +1,6 @@
+% drive_types — words that this composition adds: how fast at most, and what a person wishes of the way.
+catalog drive_types 1.
+provenance text "the pace the room allows, and the wishes for the way" "2027-01-02".
+type pace {normal slow creep stand}.             % the worst of the room on both sides, the sight ahead and the sensors near the ground, in one word
+type wish {easy usual brisk}.                    % a person's wish of the speed; it never goes above what the pace allows
+type lean {any left right}.                      % which way at the next fork

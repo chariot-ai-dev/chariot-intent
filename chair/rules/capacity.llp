@@ -1,0 +1,21 @@
+% capacity — the words the chair's members share. The road's own (behaviour/domains/capacity.llp) and nav's stay as they are; the ends and the places are this
+% composition's: why the self-driven way ends or does not begin, and where it goes.
+catalog chair_capacity 1.
+provenance text "the chair's roles for the composition that runs on it" "2027-01-02".
+type obj {lead follower leadleft followleft leadright followright a1 a2 a3 vru1 vru2 vru3}.
+type side {left right}.
+type constel {same_dir opp_dir xing_ego_prio xing_obj_prio xing_same_prio unstructured not_relevant}.
+type resp {none brake_min_correct brake_min brake_max}.
+type before {none long lat both}.
+type xcase {able_to_stop safe_long no_overlap none}.
+type zone {nextzone}.
+type zclass {none far near at in}.
+type prio {ego obj same}.
+type walk {near on}.
+type unst {none continue drive_away brake}.
+type sector {s0 s1 s2 s3 s4 s5 s6 s7}.
+type zrole {here ahead}.
+type dir {n e s w}.
+type cause {person narrow}.
+type end {crossing road unknown over_edge no_room near lost person stop brake there}.
+type dest {goal onward}.

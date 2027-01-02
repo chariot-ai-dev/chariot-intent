@@ -1,0 +1,16 @@
+% responder — the road's responder by name and unchanged, and one rule of the chair's: it stands the chair from the first tick, before the controls have come.
+catalog responder 1.
+provenance text "the road's responder over the chair's words" "2027-01-02".
+include "responder_domain.llp".      % the road's rules, by name: METIS_HOME
+include "../capacity.llp".
+include "../tick_types.llp".
+pred beat : responder.                % the beat, a word of its own: `now` is the road's
+
+stage act {
+  %% A response is due ({R}): nothing moves, whoever has the controls.
+  hold_now [dyn] : $resp_lon(R) * brakes(R) * beat -o ().
+}
+#init idle 1
+#init tick__gen(responder, controls, g0) 1
+#steps 6
+#seeds 1

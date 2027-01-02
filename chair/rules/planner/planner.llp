@@ -1,0 +1,24 @@
+% planner — the road's planner by name and unchanged, without the lane change. On this chair it has a trip only on a road where a person took it and told it
+% to go on (CH-REQ-24, simulation only); anywhere else it has none, asks for nothing and commands nothing.
+catalog planner 1.
+provenance text "the road's planner over the chair's words, on a road only" "2027-01-02".
+include "planner_domain.llp".        % the road's rules, by name: METIS_HOME
+include "../capacity.llp".
+include "../tick_types.llp".
+pred on_road : planner.               % the chair drives itself on a road, along its edge
+pred off_road : planner.              % … it does not: exactly one of the two stands
+pred no_trip : planner.
+
+stage safety {
+  %% I am on a road, and told to go on: I have a trip.
+  take_trip [dyn] : no_trip * $on_road -o trip.
+  %% I am on no road any more: no trip, and the controls back.
+  end_trip [dyn] : trip * busy * $off_road -o no_trip * idle * tick__done(planner) * tick__release(planner, controls).
+  %% I am on no road any more, and had not begun.
+  drop_trip [dyn] : trip * idle * $off_road -o no_trip * idle.
+}
+#init idle 1
+#init no_trip 1
+#init tick__gen(planner, controls, g0) 1
+#steps 6
+#seeds 1
