@@ -207,9 +207,9 @@ static void steady() {
 }
 // Somebody may step out of ground that a wall hides: it comes slowly enough to stand before them. Ground hidden by people, or too far to see, slows nobody
 static void hidden_ground() {
-    rules::Settings on; on.step_out = true;
+    rules::Settings on, off; off.step_out = false;
     for (int i = 0; i < 4; ++i) for (double x0 : {2.0, 5.0}) {      // 0 an opening between houses, its depth not seen; 1 the same, seen; 2 the same, and the setting off; 3 no wall, only not seen
-        World w(i == 2 ? rules::Settings{} : on); w.begin(); w.run(2); w.drives = false; w.pose.p = {0, 0, 0}; w.pose.v = 1.3f;
+        World w(i == 2 ? off : on); w.begin(); w.run(2); w.drives = false; w.pose.p = {0, 0, 0}; w.pose.v = 1.3f;
         w.more = [&](double x, double y, Cls& c, Use& u) { if (y < 0.8) return; if (i != 3) { c = Cls::wall; if (x > x0 && x < x0 + 1.2) { c = Cls::floor; u = Use::sidewalk; } }
             if (i != 1 && y > (i == 3 ? 1.5 : 1.0) && y < 4 && c == Cls::floor) { c = Cls::unknown; u = Use::unknown; } };
         w.step(); w.step(); const double v = w.p.v_max, far = std::hypot(x0 - N::hull_front, 1.0 - N::hull_side);

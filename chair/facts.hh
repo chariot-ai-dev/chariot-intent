@@ -45,7 +45,7 @@ namespace N = chair::num;
 struct Settings {
     bool road = false;              // CH-REQ-24: on a road where a person took it. Simulation only
     uint32_t near_sensors = 0;      // how many near-field sensors this chair has; with fewer in the message it is slow
-    bool step_out = false;          // slower where somebody can step out of hidden ground: a proposal, off until it is decided
+    bool step_out = true;           // slower where somebody can step out of ground that a wall hides. What it costs among many people is not measured yet
 };
 
 struct In {                         // what there is at this tick. plan: the planner's newest answer, and the generation it has to be of
