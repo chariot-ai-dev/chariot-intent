@@ -208,6 +208,16 @@ static void road_beside() {
         CHECK(std::abs(w.p.v_max - word) < 1e-6); if (word < N::speed_start) CHECK(w.p.reason == R::road);
     }
 }
+// Ground that nobody knows beside it: the distances of a road, but it is not called one, and not when the driving ends for it either
+static void unknown_beside() {
+    for (int how = 0; how < 2; ++how) for (int side : {1, -1}) for (double gap : {0.05, 0.17, 0.27, 0.45}) {
+        bool comes = false; World w; w.drives = false;
+        w.more = [&](double, double y, Cls& c, Use& u) { u = Use::sidewalk; if (comes && y * side - N::hull_side > gap) { if (how) c = Cls::unknown; else u = Use::unknown; } };
+        w.stick.driver = Driver::self; w.run(1); w.say(W::goal, {20, 0, 0}); w.run(1); comes = true; w.pose.v = 0.3f; w.run(1); w.pose.v = 0; w.run(1);
+        if (gap < 0.1) CHECK(w.p.command == C::hand_over);
+        if (gap < N::road_slow) CHECK(w.p.reason == R::unknown_ground); else CHECK(w.p.reason != R::road && w.p.v_max > 0);
+    }
+}
 static void the_edge() {
     // the way leads over the edge of the sidewalk: slower, then standing before it, then a person is asked
     World w; w.more = [](double x, double, Cls&, Use& u) { if (x > 6) u = Use::road; };
@@ -462,7 +472,7 @@ static void replay() {                                // the same again, bit by 
     }
 }
 int main(int argc, char** argv) {
-    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"after", ground_after_the_word}, {"beside", road_beside}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"arrived", arrived}, {"parking", parking}, {"who", who_drives}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"after", ground_after_the_word}, {"beside", road_beside}, {"unknown", unknown_beside}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"arrived", arrived}, {"parking", parking}, {"who", who_drives}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
     for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
     std::printf("%d checks, %d failed\n", checked, failed);
     return failed ? 1 : 0;

@@ -133,7 +133,7 @@ class Around {
     double v = 0, w = 0, stop = 0, way = 0;            // m: the stopping way; the way it is about to go
     double sight = 1e9, map_age = 1e9, tracks_age = 1e9;
     double gap_way[2][3], gap_stop[2][3];              // [left, right][road, object, person]
-    Ground nearest = Ground::unknown;                  // of what is nearest to a road's kind of bound, for the reason
+    Ground nearest = Ground::road;                  // of what is nearest to a road's kind of bound, for the reason
     uint32_t n = 0;
     struct Body { uint32_t id; chair::TrackKind kind; double x, y, vx, vy, r, unsure; };      // r: with UNSURE in it, m
     std::array<Body, 32> body{};
@@ -347,7 +347,7 @@ class Around {
     static double nearest_hidden(double u) { return N::person_stop + kSteps * N::brake_delay + u * (N::brake_delay + kSteps / N::decel_sure) + u * u / (2 * N::decel_sure); }
     void gaps() {
         for (auto* g : {gap_way, gap_stop}) for (int s = 0; s < 2; ++s) for (int k = 0; k < 3; ++k) g[s][k] = map_ok && tracks_ok ? 1e9 : -1;
-        nearest = Ground::unknown; meets = false; keeps = in_time = N::speed_max; back_free = true;
+        nearest = Ground::road; meets = false; keeps = in_time = N::speed_max; back_free = true;
         if (!map_ok || !tracks_ok) return;
         const double res = in_->map.res, half = res / 2;
         // only what can matter: the box round the way, and the widest bound about it

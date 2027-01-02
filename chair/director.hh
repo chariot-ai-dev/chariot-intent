@@ -78,7 +78,8 @@ class Director {
             const Fired& q = play_.fired()[i];
             const Row* w = row(q);
             if (!w) continue;
-            const Say s{w->command, named(reason_of(q, *w)), side_of(q, *w)};
+            Say s{w->command, named(reason_of(q, *w)), side_of(q, *w)};
+            if (s.reason == chair::Reason::road && facts_.around.map_ok && facts_.around.nearest == Ground::unknown) s.reason = chair::Reason::unknown_ground;      // the rules have one word for what bounds the walk; a person hears which it is
             switch (w->act) {
                 case Act::drive: if (!t.drives || q.member < t.driver) { t.drives = true; t.drive = s; t.driver = q.member; } break;      // one member has the controls, so there is one
                 case Act::asks:
