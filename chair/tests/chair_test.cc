@@ -171,6 +171,14 @@ static void word_before_map() {                       // the word to go comes wh
         else CHECK(w.until([&] { return w.p.v_max > 0; }, 0.4));
     }
     { World w; w.stick.driver = Driver::self; w.run(1); w.keep_map = true; w.say(W::goal, {20, 0, 0}); w.step(); w.say(W::stop); w.step(); w.keep_map = false; w.run(2); CHECK(w.stopped()); }      // stopped before it was decided
+    // said again and again without a map: the answer comes when the first word is due, however often it is repeated; another word is a new one; and the map that comes starts it
+    for (int every : {3, 7, 19, 20}) for (W k : {W::goal, W::go}) {
+        World w; w.stick.driver = Driver::self; w.run(1); w.keep_map = true; w.run(1); w.say(k, {20, 0, 0}); double first = 0;
+        for (int i = 1; i <= 40 && !first; ++i) { w.step(); if (w.fired("wc.refuse_start")) first = 0.1 * i; if (i % every == 0) w.say(k, {20, 0, 0}); }
+        CHECK(first > 1.9 && first < 2.3); CHECK(w.stopped()); CHECK(w.p.reason == R::no_map);
+    }
+    { World w; w.stick.driver = Driver::self; w.run(1); w.keep_map = true; w.say(W::goal, {20, 0, 0}); w.run(1); w.say(W::goal, {15, 0, 0}); w.step(); w.keep_map = false; CHECK(w.until([&] { return w.p.v_max > 0; }, 0.4)); CHECK(std::abs(w.p.goal.x - 15) < 1e-6); }      // the later place counts
+    { World w; w.stick.driver = Driver::self; w.run(1); w.keep_map = true; w.run(1); w.say(W::goal, {20, 0, 0}); double at = 0; for (int i = 1; i <= 40 && !at; ++i) { w.step(); if (w.fired("wc.refuse_start")) at = 0.1 * i; if (i == 10) w.say(W::go); } CHECK(at > 2.9 && at < 3.3); }
     { World w; w.stick.driver = Driver::self; w.run(1); w.say(W::park, {3, 0.5, 0}, true); w.run(1); w.keep_map = true; w.say(W::yes); w.step(); CHECK(w.stopped()); w.keep_map = false; CHECK(w.until([&] { return w.p.command == C::park; }, 0.4)); }
 }
 static void the_edge() {

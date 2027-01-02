@@ -637,7 +637,10 @@ class Adapter {
             default: break;                           // `what` is the voice's own
         }
     }
-    void ask_start(const chair::Wish& w, bool yes) { start_ = true; start_yes_ = yes; start_ns_ = w.t_ns; start_ms_ = w.valid_ms; }
+    void ask_start(const chair::Wish& w, bool yes) {  // the same word again while the first is open: the answer comes when the first is due, or saying it again would put it off
+        if (start_ && start_kind_ == w.kind) return;
+        start_ = true; start_yes_ = yes; start_kind_ = w.kind; start_ns_ = w.t_ns; start_ms_ = w.valid_ms;
+    }
     void say_stop() { start_ = false; f_.set(F::stop_now); stop = true; broken_ = false; }
     void faster(int d) { pace = F::Wish(std::max(0, std::min(2, int(pace) + d))); }
     void stick_words(const In& in) {                  // CH-REQ-11: the stick without its button, while the chair drives itself, is a wish
@@ -933,6 +936,7 @@ class Adapter {
     Streams streams_;
     uint64_t begun_ = 0, last_ = 0, start_ns_ = 0;
     uint32_t start_ms_ = 0;
+    chair::WishKind start_kind_ = chair::WishKind::none;
     bool start_ = false, start_yes_ = false;          // a word to go that is not decided yet; it was the yes to a question
     double t_ = 0, stood_ = 0, held_ = 0, unseen_ = 0, blind_ = 0, nav_waits_ = 0, met_ = -1e9, shut_ = -1e9, flow_since_ = 0, leant_ = 0, asked_ = 0, waits_ = 0, piece_stood_ = 0, out_ = 0;
     uint32_t epoch_ = 0, wish_ = 0;
