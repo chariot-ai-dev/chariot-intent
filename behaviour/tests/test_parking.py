@@ -1,6 +1,5 @@
 """Parking and the spoken wishes: every example sentence of domains/task/intent.yaml is a word its rules take, the parking words are the same for a voice and
 for the phone, and no order of events makes the chair begin without a yes, drive on after a stop, or correct more than three times."""
-import os
 import random
 import re
 import subprocess
