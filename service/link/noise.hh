@@ -48,16 +48,11 @@ class Cipher {
   bool keyed_ = false;
 };
 
-// What is mixed into the hash after the first message's key. The Noise specification (rev. 34) mixes the empty
-// payload there; the phone application's implementation, as WhatsApp's, leaves that step out. The two do not
-// understand each other, so the chair takes the phone's form unless told otherwise.
-enum class Dialect { phone, rev34 };
-
+// Revision 34 to the letter: the empty payload of the first message is mixed into the hash too.
 // The three messages: 0 = e (initiator), 1 = e, ee, s, es (responder), 2 = s, se (initiator).
 class Handshake {
  public:
-  Handshake(bool initiator, const KeyPair& statics, Dialect dialect = Dialect::phone,
-            const void* prologue = kPrologue, size_t prologue_len = sizeof(kPrologue) - 1) noexcept;
+  Handshake(bool initiator, const KeyPair& statics, const void* prologue = kPrologue, size_t prologue_len = sizeof(kPrologue) - 1) noexcept;
   ~Handshake();
   Handshake(const Handshake&) = delete;
   Handshake& operator=(const Handshake&) = delete;
@@ -80,7 +75,6 @@ class Handshake {
   bool fail() noexcept;
 
   const bool initiator_;
-  const Dialect dialect_;
   const KeyPair& s_;
   KeyPair e_;
   PublicKey re_{}, rs_{};

@@ -159,9 +159,8 @@ bool Cipher::open(const uint8_t* ad, size_t ad_len, const uint8_t* in, size_t le
   return ok;
 }
 
-Handshake::Handshake(bool initiator, const KeyPair& statics, Dialect dialect, const void* prologue,
-                     size_t prologue_len) noexcept
-    : initiator_(initiator), dialect_(dialect), s_(statics) {
+Handshake::Handshake(bool initiator, const KeyPair& statics, const void* prologue, size_t prologue_len) noexcept
+    : initiator_(initiator), s_(statics) {
   memcpy(h_.data(), kName, sizeof(kName) - 1);
   ck_ = h_;
   ok_ = mix_hash(static_cast<const uint8_t*>(prologue), prologue_len) && generate(e_);
@@ -221,7 +220,7 @@ bool Handshake::write(const uint8_t* payload, size_t len, uint8_t* out, size_t c
   if (step_ == 0) {
     if (len != 0 || cap < 32) return fail();
     memcpy(out, e_.pub.data(), 32);
-    if (!mix_hash(out, 32) || (dialect_ == Dialect::rev34 && !mix_hash(nullptr, 0))) return fail();
+    if (!mix_hash(out, 32) || !mix_hash(nullptr, 0)) return fail();
     out_len = 32;
   } else if (step_ == 1) {
     const size_t need = 32 + 48 + len + kTagLen;
@@ -252,7 +251,7 @@ bool Handshake::read(const uint8_t* msg, size_t len, uint8_t* payload, size_t ca
   if (step_ == 0) {
     if (len != 32) return fail();
     memcpy(re_.data(), msg, 32);
-    if (!mix_hash(msg, 32) || (dialect_ == Dialect::rev34 && !mix_hash(nullptr, 0))) return fail();
+    if (!mix_hash(msg, 32) || !mix_hash(nullptr, 0)) return fail();
   } else if (step_ == 1) {
     if (len < 32 + 48 + kTagLen || len - 32 - 48 - kTagLen > cap) return fail();
     memcpy(re_.data(), msg, 32);

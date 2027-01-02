@@ -1,0 +1,121 @@
+# The phone link (CH-IF-002): transport, records and the fake chair. OpenSSL 3 (libcrypto) is the system's.
+# The cable needs libusb (LGPL-2.1, linked dynamically): --define chairlink_usb=1, else the carrier is left out.
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+COPTS = [
+    "-std=c++20",
+    "-Wno-deprecated-declarations",
+]
+
+config_setting(
+    name = "usb",
+    define_values = {"chairlink_usb": "1"},
+)
+
+# The words and records, generated from contract/chair_link.contract (contract/gen.py).
+cc_library(
+    name = "records",
+    srcs = ["contract/gen/chair_link.cc"],
+    hdrs = [
+        "contract/gen/chair_link.hh",
+        "contract/pb.hh",
+    ],
+    copts = COPTS,
+    includes = ["."],
+)
+
+cc_library(
+    name = "transport",
+    srcs = [
+        "carrier_aoa.cc",
+        "carrier_aoa_libusb.cc",
+        "carrier_tcp.cc",
+        "frames.cc",
+        "noise.cc",
+    ],
+    hdrs = [
+        "carrier_aoa.hh",
+        "carrier_tcp.hh",
+        "frames.hh",
+        "noise.hh",
+    ],
+    copts = COPTS,
+    includes = ["."],
+    linkopts = ["-lcrypto"] + select({
+        ":usb": ["-lusb-1.0"],
+        "//conditions:default": [],
+    }),
+    local_defines = select({
+        ":usb": ["CHAIRLINK_LIBUSB"],
+        "//conditions:default": [],
+    }),
+)
+
+cc_library(
+    name = "chair_side",
+    srcs = ["chair_side.cc"],
+    hdrs = ["chair_side.hh"],
+    copts = COPTS,
+    includes = ["."],
+    linkopts = ["-lcrypto"],
+    deps = [":records"],
+)
+
+cc_binary(
+    name = "fake_chair",
+    srcs = [
+        "fake_chair.cc",
+        "test_picture.hh",
+    ],
+    copts = COPTS,
+    data = ["fake_chair_script.txt"],
+    deps = [
+        ":chair_side",
+        ":transport",
+    ],
+)
+
+cc_test(
+    name = "link_test",
+    size = "medium",
+    srcs = ["test/link_test.cc"],
+    copts = COPTS,
+    deps = [":transport"],
+)
+
+cc_test(
+    name = "chair_test",
+    size = "medium",
+    srcs = [
+        "test/chair_test.cc",
+        "test_picture.hh",
+    ],
+    copts = COPTS,
+    deps = [
+        ":chair_side",
+        ":transport",
+    ],
+)
+
+# The checked-in generated code is what the contract gives (needs python3).
+cc_test(
+    name = "generated_test",
+    size = "small",
+    srcs = ["test/generated_test.cc"],
+    args = ["$(rootpath contract/gen.py)"],
+    copts = COPTS,
+    data = [
+        "contract/chair_link.contract",
+        "contract/gen.py",
+    ] + glob(["contract/gen/**"]),
+)
+
+# The Go codec's round trip runs with `make check-go`: this repository has no Go rules.
+cc_binary(
+    name = "record_echo",
+    srcs = ["test/record_echo.cc"],
+    copts = COPTS,
+    deps = [":records"],
+)

@@ -1,6 +1,6 @@
 // The phone link's messages and session (CH-IF-002, "The link"): every message is a length of three bytes, high
-// byte first, then its bytes; three handshake messages, then each message sealed and holding one frame. Nothing
-// here knows what a frame says, or what carries the bytes.
+// byte first, then its bytes; three handshake messages, then each message sealed and holding one record. Nothing
+// here knows what a record says, or what carries the bytes.
 #pragma once
 #include <memory>
 
@@ -8,8 +8,7 @@
 
 namespace chairlink {
 
-constexpr size_t kMaxFrame = 64u << 10;   // a frame's plain bytes
-constexpr size_t kMaxPicture = 1u << 20;  // a picture answer's plain bytes
+constexpr size_t kMaxRecord = 16u << 10;  // a record's plain bytes
 constexpr size_t kMaxHandshakePayload = 1024;
 
 // What carries the link. Used from one thread.
@@ -50,8 +49,6 @@ class Handler {
 
 struct Options {
   bool initiator = false;  // the chair answers; the tests initiate
-  Dialect dialect = Dialect::phone;
-  size_t max_receive = kMaxFrame;
   int idle_ms = 2000;  // no message for so long ends the session; 0: never
   int handshake_ms = 10000;
   int write_ms = 1000;
@@ -68,17 +65,17 @@ class Session {
   // Reads once (waiting at most wait_ms) and handles at most one message. now_ns: any monotonic clock, the same
   // on every call. False once the session has ended.
   bool step(uint64_t now_ns, int wait_ms) noexcept;
-  // One frame, or one picture answer. False if the session is not open, or it is too long (the session stays),
-  // or the write failed (the session ends).
-  bool send(const uint8_t* data, size_t len) noexcept { return send_bounded(data, len, kMaxFrame); }
-  bool send_picture(const uint8_t* data, size_t len) noexcept { return send_bounded(data, len, kMaxPicture); }
+  // One record. False if the session is not open, or it is too long (the session stays), or the write failed (the
+  // session ends).
+  bool send(const uint8_t* data, size_t len) noexcept;
+  // The last step() read something: more may be waiting.
+  bool progressed() const noexcept { return progressed_; }
   void close() noexcept { end(End::closed_here); }
 
   bool open() const noexcept { return open_ && why_ == End::none; }
   End why() const noexcept { return why_; }
 
  private:
-  bool send_bounded(const uint8_t* data, size_t len, size_t max) noexcept;
   bool put(size_t len) noexcept;
   void take() noexcept;
   void end(End why) noexcept;
@@ -91,6 +88,7 @@ class Session {
   Cipher send_, recv_;
   PublicKey peer_{};
   std::unique_ptr<uint8_t[]> rx_, plain_, tx_;
+  bool progressed_ = false;
   size_t rx_cap_, have_ = 0, want_ = 0;  // want_: the message's length once its three bytes are in
   uint8_t head_[3] = {};
   int messages_ = 0;  // handshake messages done

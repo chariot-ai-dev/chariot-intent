@@ -2,4 +2,4 @@
 
 chair intent service: scoped, expiring requests, snapshot and events; no actuator authority.
 
-`link/`: the transport of the phone link (CH-IF-002): handshake, sealed frames, TCP and USB accessory carriers, and a fake chair for the application's developer. It knows no word of the vocabulary. `make -C service/link check`; not in the Bazel build yet.
+`link/`: the phone link (CH-IF-002): handshake and sealed records, TCP and USB accessory carriers, the chair's side of the records, and a fake chair for the application's developer. The vocabulary is `link/contract/chair_link.contract`, from which `gen.py` makes the C++ and the plugin's Go. `bazel test //service/link/...`, or `make -C service/link check check-go`.

@@ -65,10 +65,9 @@ struct Link {
   Options co, po;
   std::unique_ptr<Session> chair, phone;
   uint64_t t = 1000000000;
-  explicit Link(Dialect d = Dialect::phone, Dialect phone_d = Dialect::phone) {
+  Link() {
     generate(chair_key), generate(phone_key);
-    co.dialect = d;
-    po.initiator = true, po.dialect = phone_d, po.max_receive = kMaxPicture;
+    po.initiator = true;
     make();
   }
   void make() {
@@ -102,26 +101,19 @@ static bool send(Session& s, const std::string& f) { return s.send(bytes(f).data
 static void header(Bytes& b, size_t n) { b = {uint8_t(n >> 16), uint8_t(n >> 8), uint8_t(n)}; }
 
 static void test_good() {
-  for (Dialect d : {Dialect::phone, Dialect::rev34})
-    for (int chunk : {1, 7, 1 << 30}) {
-      Link l(d, d);
-      l.cp.chunk = l.pp.chunk = chunk;
-      l.shake();
-      CHECK(l.chair->open() && l.phone->open() && l.cr.up && l.pr.up);
-      CHECK(l.cr.peer == l.phone_key.pub && l.pr.peer == l.chair_key.pub);
-      CHECK(send(*l.phone, "X\n.\n") && send(*l.phone, ""));
-      Link::move(l.pp, l.cp), Link::drain(*l.chair, l.cp, l.t);
-      CHECK(l.cr.frames == (std::vector<std::string>{"X\n.\n", ""}));
-      CHECK(send(*l.chair, "S 1\n.\n"));
-      Link::move(l.cp, l.pp), Link::drain(*l.phone, l.pp, l.t);
-      CHECK(l.pr.frames.size() == 1 && l.pr.frames[0] == "S 1\n.\n");
-    }
-}
-
-static void test_dialects_differ() {
-  Link l(Dialect::phone, Dialect::rev34);
-  l.shake();
-  CHECK(!l.chair->open() && !l.cr.up);
+  for (int chunk : {1, 7, 1 << 30}) {
+    Link l;
+    l.cp.chunk = l.pp.chunk = chunk;
+    l.shake();
+    CHECK(l.chair->open() && l.phone->open() && l.cr.up && l.pr.up);
+    CHECK(l.cr.peer == l.phone_key.pub && l.pr.peer == l.chair_key.pub);
+    CHECK(send(*l.phone, "X") && send(*l.phone, ""));
+    Link::move(l.pp, l.cp), Link::drain(*l.chair, l.cp, l.t);
+    CHECK(l.cr.frames == (std::vector<std::string>{"X", ""}));
+    CHECK(send(*l.chair, "state"));
+    Link::move(l.cp, l.pp), Link::drain(*l.phone, l.pp, l.t);
+    CHECK(l.pr.frames.size() == 1 && l.pr.frames[0] == "state");
+  }
 }
 
 static void test_wrong_prologue_and_key() {
@@ -130,7 +122,7 @@ static void test_wrong_prologue_and_key() {
   uint8_t m[512], p[64];
   size_t n, pn;
   {
-    Handshake i(true, a), r(false, b, Dialect::phone, "chair_link 2", 12);
+    Handshake i(true, a), r(false, b, "chair_link 2", 12);
     CHECK(i.write(nullptr, 0, m, sizeof m, n) && r.read(m, n, p, sizeof p, pn));
     CHECK(r.write(nullptr, 0, m, sizeof m, n) && !i.read(m, n, p, sizeof p, pn));
     CHECK(!i.write(nullptr, 0, m, sizeof m, n));  // dead after a failure
@@ -229,7 +221,7 @@ static void test_cut() {
 
 static void test_lengths() {
   // Before the handshake: only 32 bytes, then only a short third message. Refused on the header alone.
-  for (size_t n : {size_t(33), size_t(65536), size_t(0xffffff)}) {
+  for (size_t n : {size_t(33), size_t(16384), size_t(0xffffff)}) {
     Link l;
     Bytes h;
     header(h, n);
@@ -248,25 +240,17 @@ static void test_lengths() {
   {
     Link l;
     l.shake();
-    Bytes big(kMaxFrame, 'a'), over(kMaxFrame + 1, 'a'), pic(kMaxPicture, 'p'), picover(kMaxPicture + 1, 'p');
+    Bytes big(kMaxRecord, 'a'), over(kMaxRecord + 1, 'a');
     CHECK(l.phone->send(big.data(), big.size()) && !l.phone->send(over.data(), over.size()) && l.phone->open());
     Link::move(l.pp, l.cp), Link::drain(*l.chair, l.cp, l.t);
-    CHECK(l.cr.frames.size() == 1 && l.cr.frames[0].size() == kMaxFrame && l.chair->open());
-    CHECK(!l.chair->send(over.data(), over.size()) && l.chair->send_picture(pic.data(), pic.size()));
-    CHECK(!l.chair->send_picture(picover.data(), picover.size()) && l.chair->open());
-    Link::move(l.cp, l.pp), Link::drain(*l.phone, l.pp, l.t);
-    CHECK(l.pr.frames.size() == 1 && l.pr.frames[0].size() == kMaxPicture);
-    // A picture is never taken by the chair: refused before it is read.
-    CHECK(l.phone->send_picture(pic.data(), pic.size()));
-    l.cp.in.assign(l.pp.out.begin(), l.pp.out.begin() + 3);
-    Link::drain(*l.chair, l.cp, l.t);
-    CHECK(l.chair->why() == End::too_long);
+    CHECK(l.cr.frames.size() == 1 && l.cr.frames[0].size() == kMaxRecord && l.chair->open());
+    CHECK(!l.chair->send(over.data(), over.size()) && l.chair->open());
   }
   {
     Link l;
     l.shake();
     Bytes h;
-    header(h, kMaxFrame + kTagLen + 1);
+    header(h, kMaxRecord + kTagLen + 1);
     l.cp.in.assign(h.begin(), h.end());
     Link::drain(*l.chair, l.cp, l.t);
     CHECK(l.chair->why() == End::too_long);
@@ -538,7 +522,6 @@ int main(int argc, char** argv) {
     fuzz(atoi(argv[2]));
   } else {
     test_good();
-    test_dialects_differ();
     test_wrong_prologue_and_key();
     test_unpaired();
     test_bit_flips();

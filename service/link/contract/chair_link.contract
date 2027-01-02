@@ -1,0 +1,224 @@
+# chair_link: the one source of everything that crosses the phone link (CH-IF-002 1.0). gen.py makes the .proto,
+# the chair's C++ and the plugin's Go from it; a word is written here and nowhere else.
+#
+#   enum NAME: words            value 0 is always "unset"; the words count from 1
+#   message NAME [open]         open: a newer peer's unknown fields are skipped (what must work across versions)
+#     NUMBER NAME TYPE          u32 u64 bool f32, an enum, a message, string(N), bytes(N); TYPE[N] repeats a message
+#     oneof NAME                the indented fields that follow are alternatives, until "end"
+#   reading NUMBER NAME writer=W lifetime_ms=T readers=R[,R] [max=N]
+#     NUMBER NAME TYPE          its words. Numbers 1 and 2 are every reading's sample_ms (chair time of the sample)
+#                               and valid. A sample older than its lifetime is unseen, whatever valid says.
+version 1.0
+
+enum Driver: person self nobody
+enum Brake: set released
+enum Pace: stand creep slow free
+enum End: crossing road unknown over_edge no_room near lost person stop
+enum Side: left right
+enum MarginKind: road object person
+enum Band: ok close too_close critical
+enum WeatherWord: fair careful
+
+enum WishKind: go_on resume_plan what_around set_pace turn_at park_at
+enum WishPace: easy normal brisk
+enum Way: left right straight
+enum Spot: touched ahead left right
+enum Stand: nose back side any
+enum Room: roomy tight none
+enum AnswerWord: agree never_mind
+enum Origin: touch voice
+enum QuestionKind: start park way
+
+enum Phase: sent asking accepted executing done refused failed unknown
+enum Reason: too_old old_number changed no_question not_possible not_allowed stopped taken_over expired overtaken cancelled link_lost storage
+
+enum FaultSystem: braking traction_battery power_unit vehicle_network
+enum FaultEvent: came worse back cleared silent check
+enum FaultWeight: now parked note
+enum FaultDrive: on carefully stop unknown
+
+enum Source: live simulation replay
+enum View: egg front left right rear
+enum Scope: read wish pictures
+
+reading 10 drives writer=controller lifetime_ms=1000 readers=rules,page
+  3 who Driver
+reading 11 brake writer=controller lifetime_ms=1000 readers=rules,page
+  3 brake Brake
+reading 12 standstill writer=controller lifetime_ms=1000 readers=rules,page
+  3 still bool
+reading 13 pace writer=rules lifetime_ms=1000 readers=rules,page
+  3 pace Pace
+reading 14 start writer=rules lifetime_ms=1000 readers=rules,page
+  3 may_start bool
+  4 no_start End
+reading 15 leg_end writer=planner lifetime_ms=2000 readers=rules,page
+  3 end End
+reading 16 margin writer=planner lifetime_ms=500 readers=rules,page max=6
+  3 side Side
+  4 kind MarginKind
+  5 band Band
+reading 17 fork writer=planner lifetime_ms=1000 readers=rules,page
+  3 id u32
+  4 left bool
+  5 right bool
+  6 straight bool
+reading 18 weather writer=rules lifetime_ms=2000 readers=rules,page
+  3 weather WeatherWord
+
+message Hello open
+  1 base_version u32
+  2 vocab_major u32
+  3 vocab_minor u32
+  4 vocab_hash bytes(32)
+  5 chair_id string(32)
+  6 boot u64
+  7 session u32
+  8 scopes u32
+  9 grant_expiry_ms u64
+
+message Clock open
+  1 probe u32
+  2 phone_send_ms u64
+  3 chair_receive_ms u64
+  4 chair_send_ms u64
+
+message Wish
+  1 kind WishKind
+  2 pace WishPace
+  3 way Way
+  4 fork u32
+  5 spot Spot
+  6 stand Stand
+  7 egg u64
+  8 x f32
+  9 y f32
+
+message Answer
+  1 question u32
+  2 parent u64
+  3 answer AnswerWord
+
+message Cancel
+  1 request u64
+
+message Request
+  1 id u64
+  2 created_ms u64
+  3 uncertainty_ms u32
+  4 lifetime_ms u32
+  5 origin Origin
+  oneof what
+    6 wish Wish
+    7 answer Answer
+    8 cancel Cancel
+  end
+
+message Question
+  1 id u32
+  2 parent u64
+  3 expires_ms u64
+  4 kind QuestionKind
+  5 way Way
+  6 fork u32
+  7 spot Spot
+  8 stand Stand
+  9 room Room
+
+message Receipt
+  1 request u64
+  2 parent u64
+  3 phase Phase
+  4 reason Reason
+  5 time_ms u64
+  6 goal_generation u32
+  7 state_number u64
+
+message Fault
+  1 system FaultSystem
+  2 episode u32
+  3 number u32
+  4 event FaultEvent
+  5 weight FaultWeight
+  6 drive FaultDrive
+  7 observed_ms u64
+
+message State
+  1 number u64
+  2 last_request u64
+  3 source Source
+  4 question Question
+  5 receipts Receipt[8]
+  6 faults Fault[16]
+  readings
+
+message Point
+  1 forward f32
+  2 left f32
+
+message Figures
+  1 state_number u64
+  2 sample_ms u64
+  3 speed_mps f32
+  4 battery_percent u32
+  5 pose_x f32
+  6 pose_y f32
+  7 pose_heading f32
+  8 path Point[48]
+  9 people Point[32]
+  10 objects Point[32]
+  11 profile_revision u32
+  12 step_auto_mm u32
+  13 step_manual_mm u32
+  14 usable_wh f32
+
+message Weather
+  1 warning string(32)
+  2 revision u32
+  3 active bool
+  4 issued_ms u64
+  5 uncertainty_ms u32
+  6 expires_ms u64
+
+message PictureRequest
+  1 request u32
+  2 view View
+  3 after u64
+
+message PictureChunk
+  1 request u32
+  2 view View
+  3 number u64
+  4 capture_ms u64
+  5 age_ms u32
+  6 source Source
+  7 valid_mask u32
+  8 total u32
+  9 offset u32
+  10 data bytes(15360)
+  11 no_update bool
+
+message StopReceipt
+  1 count u32
+  2 rules_ms u64
+
+# One sealed message of the stream holds one Record; only the stop is the single byte X instead.
+message Record open
+  1 boot u64
+  2 session u32
+  3 seq u64
+  4 send_ms u64
+  oneof body
+    10 hello Hello
+    11 state State
+    12 figures Figures
+    13 request Request
+    14 question Question
+    15 receipt Receipt
+    16 fault Fault
+    17 weather Weather
+    18 clock Clock
+    19 picture_request PictureRequest
+    20 picture_chunk PictureChunk
+    21 stop_receipt StopReceipt
+  end

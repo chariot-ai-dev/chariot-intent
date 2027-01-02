@@ -1,34 +1,49 @@
-# The phone link's transport, its tests and the fake chair, built with the system's compiler, OpenSSL 3 and, if it
-# is there, libusb. Not part of the Bazel build yet.
+# The phone link: transport, records, tests and the fake chair, with the system's compiler, OpenSSL 3 and, if it is
+# there, libusb. Bazel builds the same (BUILD.bazel).
 #   make            the fake chair and the tests into $(OUT)
-#   make check      the tests under AddressSanitizer and UBSan
-#   make fuzz       30 s of random input
+#   make check      the tests under AddressSanitizer and UBSan, and that the generated code is current
+#   make check-go   the Go codec against the C++ one
+#   make fuzz       30 s of random input to the transport
+#   make gen        the code from contract/chair_link.contract
 CXX ?= g++
+GO ?= go
 OUT ?= ../../out
-FLAGS = -std=c++20 -O1 -g -Wall -Wextra -Wno-deprecated-declarations
+FLAGS = -std=c++20 -O1 -g -Wall -Wextra -Wno-deprecated-declarations -I.
 ifeq ($(shell pkg-config --exists libusb-1.0 && echo y),y)
 USB_FLAGS = -DCHAIRLINK_LIBUSB
 USB_LIBS = -lusb-1.0
 endif
-SRC = noise.cc frames.cc carrier_tcp.cc carrier_aoa.cc carrier_aoa_libusb.cc
-HDR = noise.hh frames.hh carrier_tcp.hh carrier_aoa.hh
+SRC = noise.cc frames.cc carrier_tcp.cc carrier_aoa.cc carrier_aoa_libusb.cc chair_side.cc contract/gen/chair_link.cc
+HDR = noise.hh frames.hh carrier_tcp.hh carrier_aoa.hh chair_side.hh test_picture.hh contract/pb.hh contract/gen/chair_link.hh
 SAN = -fsanitize=address,undefined -fno-sanitize-recover=all
 
-all: $(OUT)/fake_chair $(OUT)/link_test
+all: $(OUT)/fake_chair $(OUT)/link_test $(OUT)/chair_test
 
-$(OUT)/fake_chair: fake_chair.cc $(SRC) $(HDR) fake_chair_words.txt
+$(OUT)/fake_chair: fake_chair.cc $(SRC) $(HDR) fake_chair_script.txt
 	@mkdir -p $(OUT)
 	$(CXX) $(FLAGS) $(USB_FLAGS) fake_chair.cc $(SRC) -o $@ -lcrypto $(USB_LIBS)
-	cp fake_chair_words.txt $(OUT)/
+	cp fake_chair_script.txt $(OUT)/
 
-$(OUT)/link_test: test/link_test.cc $(SRC) $(HDR)
+$(OUT)/%_test: test/%_test.cc $(SRC) $(HDR)
 	@mkdir -p $(OUT)
-	$(CXX) $(FLAGS) $(SAN) $(USB_FLAGS) -I. test/link_test.cc $(SRC) -o $@ -lcrypto $(USB_LIBS)
+	$(CXX) $(FLAGS) $(SAN) $(USB_FLAGS) $< $(SRC) -o $@ -lcrypto $(USB_LIBS)
 
-check: $(OUT)/link_test
+$(OUT)/record_echo: test/record_echo.cc contract/gen/chair_link.cc contract/gen/chair_link.hh contract/pb.hh
+	@mkdir -p $(OUT)
+	$(CXX) $(FLAGS) $(SAN) test/record_echo.cc contract/gen/chair_link.cc -o $@
+
+check: $(OUT)/link_test $(OUT)/chair_test
+	python3 -I contract/gen.py --check
 	$(OUT)/link_test
+	$(OUT)/chair_test
+
+check-go: $(OUT)/record_echo
+	cd contract/gen/go && ECHO=$(abspath $(OUT)/record_echo) $(GO) test -count=1 -v ./...
 
 fuzz: $(OUT)/link_test
 	$(OUT)/link_test fuzz 30
 
-.PHONY: all check fuzz
+gen:
+	python3 -I contract/gen.py
+
+.PHONY: all check check-go fuzz gen

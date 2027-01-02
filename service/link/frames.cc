@@ -24,13 +24,13 @@ const char* end_text(End e) noexcept {
 }
 
 Session::Session(ByteStream& stream, const KeyPair& statics, Handler& handler, const Options& options)
-    : stream_(stream), handler_(handler), opt_(options), hs_(options.initiator, statics, options.dialect) {
+    : stream_(stream), handler_(handler), opt_(options), hs_(options.initiator, statics) {
   const size_t hs_max = 32 + 48 + kMaxHandshakePayload + kTagLen;
-  rx_cap_ = opt_.max_receive + kTagLen;
+  rx_cap_ = kMaxRecord + kTagLen;
   if (rx_cap_ < hs_max) rx_cap_ = hs_max;
   rx_ = std::make_unique<uint8_t[]>(rx_cap_);
   plain_ = std::make_unique<uint8_t[]>(kMaxHandshakePayload);
-  tx_ = std::make_unique<uint8_t[]>(3 + kMaxPicture + kTagLen);
+  tx_ = std::make_unique<uint8_t[]>(3 + kMaxRecord + kTagLen);
 }
 
 Session::~Session() {
@@ -40,7 +40,7 @@ Session::~Session() {
 
 // The longest message taken now. The handshake's own messages have narrow bounds: nothing long before a key.
 size_t Session::bound() const noexcept {
-  if (open_) return opt_.max_receive + kTagLen;
+  if (open_) return kMaxRecord + kTagLen;
   if (!opt_.initiator && messages_ == 0) return 32;
   if (opt_.initiator) return 32 + 48 + kMaxHandshakePayload + kTagLen;
   return 48 + kMaxHandshakePayload + kTagLen;
@@ -65,8 +65,8 @@ bool Session::put(size_t len) noexcept {
   return false;
 }
 
-bool Session::send_bounded(const uint8_t* data, size_t len, size_t max) noexcept {
-  if (!open() || len > max) return false;
+bool Session::send(const uint8_t* data, size_t len) noexcept {
+  if (!open() || len > kMaxRecord) return false;
   if (!send_.seal(nullptr, 0, data, len, tx_.get() + 3)) {
     end(End::bad_seal);  // the nonces are used up, or the library failed
     return false;
@@ -100,6 +100,7 @@ void Session::take() noexcept {
 }
 
 bool Session::step(uint64_t now_ns, int wait_ms) noexcept {
+  progressed_ = false;
   if (why_ != End::none) return false;
   if (!started_) {
     started_ = true;
@@ -119,6 +120,7 @@ bool Session::step(uint64_t now_ns, int wait_ms) noexcept {
     return false;
   }
   have_ += static_cast<size_t>(n);
+  progressed_ = n > 0;
   bool whole = false;
   if (n > 0 && !want_ && have_ == 3) {
     const size_t len = static_cast<size_t>(head_[0]) << 16 | static_cast<size_t>(head_[1]) << 8 | head_[2];

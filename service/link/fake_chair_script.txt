@@ -1,0 +1,37 @@
+# What the fake chair reports. The words are the contract's (contract/chair_link.contract). The first block is the
+# start; every 2 s the next [change] block follows, round and round. After a stop the script rests until go_on or
+# resume_plan. A line: drives W | brake W | standstill yes|no | pace W | start yes | start no END | leg_end END |
+# weather W | fork ID [left] [right] [straight] | margin SIDE KIND BAND | margin clear |
+# fault SYSTEM EVENT WEIGHT DRIVE
+[start]
+drives person
+brake set
+standstill yes
+pace stand
+start no person
+weather fair
+fork 1 left straight
+[change]
+drives self
+brake released
+standstill no
+start yes
+pace slow
+[change]
+margin left person close
+pace creep
+[change]
+margin clear
+pace free
+weather careful
+fault traction_battery came note carefully
+[change]
+fault traction_battery cleared note on
+leg_end road
+[change]
+drives person
+brake set
+standstill yes
+pace stand
+start no person
+weather fair
