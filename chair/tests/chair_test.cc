@@ -228,6 +228,23 @@ static void who_stands_by() {
     CHECK(was > N::speed_max - 1e-6);
     CHECK(v(true, 1, 3, 0.9, 1.0) > N::speed_max - 1e-6); CHECK(v(true, 1, 0.3, 0, 1.0) > N::speed_max - 1e-6); CHECK(v(true, 1, 6, 0, 1.0) > N::speed_max - 1e-6);      // who walks along, who is beside it already, who is far off
 }
+// Somebody stands right behind it, and where they are is known to some centimetres. It does not go on and off with that: some 130 turns in these 30 s without the pause. And with `leave` it gets away from them, while it does not with its back to them,
+// nor from somebody who stands before it or beside its nose where it turns
+static void stands_behind() {
+    uint64_t r = 11; const auto noise = [&] { double q = 0; for (int i = 0; i < 4; ++i) { r = r * 6364136223846793005ull + 1442695040888963407ull; q += double(r >> 40) / double(1 << 24) - 0.5; } return 0.05 * q * 1.73; };
+    for (bool leave : {false, true}) for (double gap : {0.05, 0.09, 0.11, 0.13}) for (bool before : {false, true}) {
+        rules::Settings s; s.leave = leave; World w(s); w.stick.driver = Driver::self; w.run(1); w.say(W::goal, {20, 0, 0}); w.run(0.5); w.drives = leave; w.pose.v = 0;
+        const double at = before ? w.pose.p.x + N::hull_front + gap + 0.25 : w.pose.p.x - N::hull_rear - gap - 0.25, from = w.pose.p.x;
+        int turns = 0; bool was = false;
+        for (int i = 0; i < 300; ++i) {
+            w.men = {{7, TrackKind::person, at + noise(), noise(), 0, 0, 0.25}}; const double now = before ? at - 0.25 - w.pose.p.x - N::hull_front : w.pose.p.x - N::hull_rear - at - 0.25; w.step();
+            if (i > 10 && now < N::person_creep) turns += (w.p.v_max > 0) != was; was = w.p.v_max > 0;
+            if (now < N::person_stop) CHECK(w.p.v_max <= float(N::speed_creep));
+        }
+        if (std::getenv("WHO")) std::printf("leave %d gap %.2f before %d: %d turns, %.2f m\n", leave, gap, before, turns, w.pose.p.x - from);
+        if (!leave) CHECK(turns <= 40); else if (!before) CHECK(w.pose.p.x - from > 3); else CHECK(w.pose.p.x - from < gap);
+    }
+}
 static void the_edge() {
     // the way leads over the edge of the sidewalk: slower, then standing before it, then a person is asked
     World w; w.more = [](double x, double, Cls&, Use& u) { if (x > 6) u = Use::road; };
@@ -482,7 +499,7 @@ static void replay() {                                // the same again, bit by 
     }
 }
 int main(int argc, char** argv) {
-    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"after", ground_after_the_word}, {"beside", road_beside}, {"unknown", unknown_beside}, {"standers", who_stands_by}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"arrived", arrived}, {"parking", parking}, {"who", who_drives}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
+    struct T { const char* name; void (*f)(); } tests[] = {{"way", the_way}, {"person", the_person}, {"two", two_wishes}, {"why", why_not}, {"missing", what_is_missing}, {"stands", why_it_stands}, {"before", word_before_map}, {"after", ground_after_the_word}, {"beside", road_beside}, {"unknown", unknown_beside}, {"standers", who_stands_by}, {"behind", stands_behind}, {"edge", the_edge}, {"people", people}, {"steady", steady}, {"hidden", hidden_ground}, {"distances", distances}, {"plan", along_the_plan}, {"traffic", traffic}, {"arrived", arrived}, {"parking", parking}, {"who", who_drives}, {"broken", broken_off}, {"walls", between_walls}, {"together", together}, {"defensive", defensive}, {"road", on_a_road}, {"states", every_state}, {"words", words}, {"replay", replay}};
     for (auto& t : tests) { if (argc > 1 && std::string(argv[1]) != t.name) continue; test_name = t.name; const int was = failed; t.f(); std::printf("%-10s %s\n", t.name, failed == was ? "ok" : "FAILED"); }
     std::printf("%d checks, %d failed\n", checked, failed);
     return failed ? 1 : 0;
