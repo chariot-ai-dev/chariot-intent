@@ -219,7 +219,7 @@ static void test_rule05_once() {
     Rig r(path.c_str());
     first = r.request_record(5, Rig::go_on);
     CHECK(r.feed(first) && r.chair.wishes == 1 && r.receipt_is(5, Phase::accepted_));
-    // The same sealed record again is a replay: the session's numbers catch it.
+    // The same record again is a replay: the session's numbers catch it.
     CHECK(!r.feed(first));
     r.connect();
     // The same request again, newly wrapped: its old receipt, and nothing done.

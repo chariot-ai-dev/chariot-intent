@@ -11,7 +11,7 @@ import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-MAX_RECORD = 16368  # a record with its 16-byte seal is then at most 16 KiB
+MAX_RECORD = 16368  # within the 16 KiB a message of the stream may have
 SCALARS = {"u32": ("uint32_t", "uint32", "uint32"), "u64": ("uint64_t", "uint64", "uint64"),
            "bool": ("bool", "bool", "bool"), "f32": ("float", "float32", "float")}
 
@@ -365,7 +365,7 @@ def go(version, digest, enums, messages, readings):
 
 GO_RUNTIME = r'''var ErrRecord = errors.New("chairlink: not a record, or too long")
 
-// IsStop reports whether a sealed message's plain text is the stop.
+// IsStop reports whether a message of the stream is the stop.
 func IsStop(b []byte) bool { return len(b) == 1 && b[0] == StopByte }
 
 // Encode appends the record to dst; give dst capacity MaxRecord and nothing is allocated.

@@ -207,6 +207,8 @@ struct Chair : Port, Handler, Output {
   }
   void ended(End why, const PublicKey&) noexcept override {
     printf("session ended: %s\n", end_text(why));
+    if (session && session->answer_refused() && why != End::closed_here)
+      puts("the handshake was given up after the chair's answer: an older application (chair_link 1), or another chair's key");
     side->closed(now_ms());
     jobs.clear();
   }

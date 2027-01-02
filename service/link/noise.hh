@@ -1,5 +1,5 @@
-// Noise_XX_25519_AESGCM_SHA256 for the phone link (CH-IF-002, "The link"). The chair is the responder; the
-// initiator is here for the tests. Every primitive is OpenSSL's (libcrypto, Apache-2.0).
+// Noise_XX_25519_AESGCM_SHA256 for the phone link (CH-IF-002, "The link"), the handshake only: each end proves its
+// key, and what follows it is not sealed (frames.hh). The chair is the responder; the initiator is here for the tests. Every primitive is OpenSSL's (libcrypto, Apache-2.0).
 #pragma once
 #include <array>
 #include <cstddef>
@@ -11,7 +11,7 @@ namespace chairlink {
 
 constexpr size_t kKeyLen = 32;
 constexpr size_t kTagLen = 16;
-constexpr char kPrologue[] = "chair_link 1";
+constexpr char kPrologue[] = "chair_link 2";
 
 using PublicKey = std::array<uint8_t, kKeyLen>;
 
@@ -28,14 +28,14 @@ struct KeyPair {
 bool generate(KeyPair& out) noexcept;
 bool from_private(const uint8_t priv[kKeyLen], KeyPair& out) noexcept;
 
-// One direction of the transport: AES-GCM with a counting nonce. Any failure leaves it dead.
+// The handshake's AES-GCM with a counting nonce. Any failure leaves it dead.
 class Cipher {
  public:
   Cipher();
   ~Cipher();
   Cipher(const Cipher&) = delete;
   Cipher& operator=(const Cipher&) = delete;
-  bool set_key(const uint8_t key[kKeyLen], uint64_t first_nonce = 0) noexcept;
+  bool set_key(const uint8_t key[kKeyLen]) noexcept;
   // out takes len + kTagLen bytes; out may be in.
   bool seal(const uint8_t* ad, size_t ad_len, const uint8_t* in, size_t len, uint8_t* out) noexcept;
   // len counts the tag; out takes len - kTagLen bytes; out may be in.
@@ -64,7 +64,6 @@ class Handshake {
   bool done() const noexcept { return step_ == 3 && ok_; }
   // Their static key: known to the responder when done.
   const PublicKey& peer() const noexcept { return rs_; }
-  bool split(Cipher& send, Cipher& recv) noexcept;
 
  private:
   bool mix_hash(const uint8_t* p, size_t len) noexcept;

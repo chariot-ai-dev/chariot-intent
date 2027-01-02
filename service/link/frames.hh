@@ -1,5 +1,6 @@
 // The phone link's messages and session (CH-IF-002, "The link"): every message is a length of three bytes, high
-// byte first, then its bytes; three handshake messages, then each message sealed and holding one record. Nothing
+// byte first, then its bytes; three handshake messages, then each message one plain record, neither sealed nor checked: the
+// keys say who opened the session, not that what follows is unchanged or unread. Nothing
 // here knows what a record says, or what carries the bytes.
 #pragma once
 #include <memory>
@@ -8,7 +9,7 @@
 
 namespace chairlink {
 
-constexpr size_t kMaxRecord = 16u << 10;  // a record's plain bytes
+constexpr size_t kMaxRecord = 16u << 10;  // a record's bytes
 constexpr size_t kMaxHandshakePayload = 1024;
 
 // What carries the link. Used from one thread.
@@ -32,7 +33,7 @@ enum class End {
   cut,                // the stream ended inside a message
   too_long,           // a length over its bound, refused before it was read
   bad_handshake,
-  bad_seal,
+  bad_record,  // an empty message after the handshake
   unpaired,           // a whole handshake from a key that is not paired
   silent,             // no message for the idle time
   handshake_timeout,
@@ -78,6 +79,8 @@ class Session {
 
   bool open() const noexcept { return open_ && why_ == End::none; }
   End why() const noexcept { return why_; }
+  // The responder sent its answer and never had an acceptable third message: how a peer of another version looks.
+  bool answer_refused() const noexcept { return !opt_.initiator && !open_ && messages_ == 2 && why_ != End::none; }
 
  private:
   bool put(size_t len) noexcept;
@@ -89,9 +92,8 @@ class Session {
   Handler& handler_;
   const Options opt_;
   Handshake hs_;
-  Cipher send_, recv_;
   PublicKey peer_{};
-  std::unique_ptr<uint8_t[]> rx_, plain_, tx_;
+  std::unique_ptr<uint8_t[]> rx_, payload_, tx_;
   bool progressed_ = false;
   size_t rx_cap_, have_ = 0, want_ = 0;  // want_: the message's length once its three bytes are in
   uint8_t head_[3] = {};

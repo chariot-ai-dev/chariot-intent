@@ -204,7 +204,7 @@ message StopReceipt
   1 count u32
   2 rules_ms u64
 
-# One sealed message of the stream holds one Record; only the stop is the single byte X instead.
+# One message of the stream, after the handshake, holds one Record; only the stop is the single byte X instead.
 message Record open
   1 boot u64
   2 session u32

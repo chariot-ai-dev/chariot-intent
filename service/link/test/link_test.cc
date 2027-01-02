@@ -107,9 +107,9 @@ static void test_good() {
     l.shake();
     CHECK(l.chair->open() && l.phone->open() && l.cr.up && l.pr.up);
     CHECK(l.cr.peer == l.phone_key.pub && l.pr.peer == l.chair_key.pub);
-    CHECK(send(*l.phone, "X") && send(*l.phone, ""));
+    CHECK(send(*l.phone, "X") && send(*l.phone, "y") && !send(*l.phone, "") && l.phone->open());
     Link::move(l.pp, l.cp), Link::drain(*l.chair, l.cp, l.t);
-    CHECK(l.cr.frames == (std::vector<std::string>{"X", ""}));
+    CHECK(l.cr.frames == (std::vector<std::string>{"X", "y"}));
     CHECK(send(*l.chair, "state"));
     Link::move(l.cp, l.pp), Link::drain(*l.phone, l.pp, l.t);
     CHECK(l.pr.frames.size() == 1 && l.pr.frames[0] == "state");
@@ -122,12 +122,12 @@ static void test_wrong_prologue_and_key() {
   uint8_t m[512], p[64];
   size_t n, pn;
   {
-    Handshake i(true, a), r(false, b, "chair_link 2", 12);
+    Handshake i(true, a), r(false, b, "chair_link 9", 12);
     CHECK(i.write(nullptr, 0, m, sizeof m, n) && r.read(m, n, p, sizeof p, pn));
     CHECK(r.write(nullptr, 0, m, sizeof m, n) && !i.read(m, n, p, sizeof p, pn));
     CHECK(!i.write(nullptr, 0, m, sizeof m, n));  // dead after a failure
   }
-  {  // a third message sealed with another handshake's keys
+  {  // a third message made with another handshake's keys
     Handshake i(true, a), i2(true, other), r(false, b), r2(false, b);
     uint8_t m2[512];
     size_t n2;
@@ -186,7 +186,7 @@ static void test_cut() {
   Link probe;
   probe.shake();
   send(*probe.phone, "hello");
-  const size_t total = 35 + 67 + 3 + 5 + kTagLen;  // what the chair reads
+  const size_t total = 35 + 67 + 3 + 5;  // what the chair reads
   for (size_t cut = 0; cut < total; cut++) {
     Link l;
     size_t left = cut;
@@ -240,6 +240,7 @@ static void test_lengths() {
   {
     Link l;
     l.shake();
+    CHECK(kMaxRecord == 16384);
     Bytes big(kMaxRecord, 'a'), over(kMaxRecord + 1, 'a');
     CHECK(l.phone->send(big.data(), big.size()) && !l.phone->send(over.data(), over.size()) && l.phone->open());
     Link::move(l.pp, l.cp), Link::drain(*l.chair, l.cp, l.t);
@@ -250,42 +251,62 @@ static void test_lengths() {
     Link l;
     l.shake();
     Bytes h;
-    header(h, kMaxRecord + kTagLen + 1);
+    header(h, kMaxRecord + 1);
     l.cp.in.assign(h.begin(), h.end());
     Link::drain(*l.chair, l.cp, l.t);
-    CHECK(l.chair->why() == End::too_long);
+    CHECK(l.chair->why() == End::too_long && l.cr.frames.empty());
   }
 }
 
-static void test_replay_swap_damage() {
-  {
+// A phone of `chair_link 1`: it cannot read the chair's answer and leaves; or it goes on, and is refused there.
+static void test_old_prologue() {
+  for (bool goes_on : {false, true}) {
     Link l;
-    l.shake();
-    send(*l.phone, "C 1");
-    const Bytes m = l.pp.out;
-    Link::move(l.pp, l.cp), Link::drain(*l.chair, l.cp, l.t);
-    l.cp.in.assign(m.begin(), m.end());
+    Handshake old(true, l.phone_key, "chair_link 1", 12);
+    uint8_t m[512], p[64];
+    size_t n = 0, pn = 0;
+    CHECK(old.write(nullptr, 0, m, sizeof m, n));
+    Bytes b;
+    header(b, n), b.insert(b.end(), m, m + n);
+    l.cp.in.assign(b.begin(), b.end());
     Link::drain(*l.chair, l.cp, l.t);
-    CHECK(l.cr.frames.size() == 1 && l.chair->why() == End::bad_seal);
-  }
-  {
-    Link l;
-    l.shake();
-    send(*l.phone, "one");
-    const Bytes a = l.pp.out;
-    l.pp.out.clear();
-    send(*l.phone, "two");
-    Link::move(l.pp, l.cp);
-    l.cp.in.insert(l.cp.in.end(), a.begin(), a.end());
+    CHECK(l.cp.out.size() > 3 && !old.read(l.cp.out.data() + 3, l.cp.out.size() - 3, p, sizeof p, pn) && !old.done());
+    if (goes_on) {
+      header(b, 64), b.resize(3 + 64, 7);
+      l.cp.in.assign(b.begin(), b.end());
+    } else {
+      l.cp.ended = true;
+    }
     Link::drain(*l.chair, l.cp, l.t);
-    CHECK(l.cr.frames.empty() && l.chair->why() == End::bad_seal);
+    CHECK(l.chair->why() == (goes_on ? End::bad_handshake : End::peer_closed));
+    CHECK(l.chair->answer_refused() && !l.cr.up && l.cr.frames.empty());
   }
-  {  // the chair's own message sent back to it
+}
+
+static void test_before_and_after_the_handshake() {
+  // A record, or the stop, where a handshake message belongs.
+  for (const std::string& r : {std::string("X"), std::string(20, 'r'), std::string(200, 'r')})
+    for (int at : {0, 2}) {
+      Link l;
+      l.shake([&](int m, Bytes& b) {
+        if (m == at) header(b, r.size()), b.insert(b.end(), r.begin(), r.end());
+      });
+      CHECK(!l.cr.up && l.cr.frames.empty() && l.chair->why() != End::none && !send(*l.chair, "S"));
+    }
+  {  // a record right behind the third message of an unpaired phone
+    Link l;
+    l.cr.accept = false;
+    l.shake([&](int m, Bytes& b) {
+      if (m == 2) b.insert(b.end(), {0, 0, 1, 'X'});
+    });
+    CHECK(l.chair->why() == End::unpaired && l.cr.frames.empty());
+  }
+  {  // an empty message
     Link l;
     l.shake();
-    send(*l.chair, "S 1");
-    Link::move(l.cp, l.cp), Link::drain(*l.chair, l.cp, l.t);
-    CHECK(l.cr.frames.empty() && l.chair->why() == End::bad_seal);
+    l.cp.in = {0, 0, 0};
+    Link::drain(*l.chair, l.cp, l.t);
+    CHECK(l.chair->why() == End::bad_record && l.cr.frames.empty());
   }
   {  // a replayed first message in place of the third
     Link l;
@@ -295,14 +316,6 @@ static void test_replay_swap_damage() {
       if (m == 2) b = first;
     });
     CHECK(!l.cr.up && l.chair->why() != End::none);
-  }
-  for (size_t at = 3; at < 3 + 4 + kTagLen; at++) {
-    Link l;
-    l.shake();
-    send(*l.phone, "stop");
-    l.pp.out[at] ^= 1;
-    Link::move(l.pp, l.cp), Link::drain(*l.chair, l.cp, l.t);
-    CHECK(l.cr.frames.empty() && l.chair->why() == End::bad_seal);
   }
 }
 
@@ -342,13 +355,6 @@ static void test_time() {
     l.cp.refuse_write = true;
     CHECK(!send(*l.chair, "S") && l.chair->why() == End::write_failed);
   }
-}
-
-static void test_nonce_limit() {
-  uint8_t key[32] = {1}, buf[32] = {};
-  Cipher c;
-  CHECK(c.set_key(key, UINT64_MAX - 1) && c.seal(nullptr, 0, buf, 4, buf));
-  CHECK(!c.seal(nullptr, 0, buf, 4, buf));
 }
 
 static void test_key_files() {
@@ -469,7 +475,7 @@ static void test_aoa() {
   }
 }
 
-// Random bytes, random damage to a good run, random chunks: nothing may crash, and only true frames arrive.
+// Random bytes, random damage to a good run, random chunks: nothing may crash, and nothing but a whole handshake opens.
 static void fuzz(int seconds) {
   const time_t end = time(nullptr) + seconds;
   unsigned seed = 1;
@@ -499,7 +505,7 @@ static void fuzz(int seconds) {
       l.shake(damage);
       std::vector<std::string> sent;
       for (int i = 0; i < 3 && l.phone->open(); i++) {
-        sent.push_back(std::string(rand_r(&seed) % 200, char('a' + i)));
+        sent.push_back(std::string(1 + rand_r(&seed) % 200, char('a' + i)));
         send(*l.phone, sent.back());
       }
       damage(3, l.pp.out);
@@ -507,8 +513,14 @@ static void fuzz(int seconds) {
       l.cp.ended = true;
       Link::drain(*l.chair, l.cp, l.t);
       for (int i = 0; i < 200 && l.chair->why() == End::none; i++) l.chair->step(l.t, 0);
-      CHECK(l.chair->why() != End::none && l.cr.ends == 1 && l.cr.frames.size() <= sent.size());
-      for (size_t i = 0; i < l.cr.frames.size(); i++) CHECK(l.cr.frames[i] == sent[i]);
+      CHECK(l.chair->why() != End::none && l.cr.ends == 1);
+      // The handshake is checked; the records are not: what is damaged or added behind its messages arrives, within
+      // the bounds.
+      if (mode == 1 || victim < 2) {
+        CHECK(l.cr.frames.size() <= sent.size());
+        for (size_t i = 0; i < l.cr.frames.size(); i++) CHECK(l.cr.frames[i] == sent[i]);
+      }
+      for (const std::string& f : l.cr.frames) CHECK(!f.empty() && f.size() <= kMaxRecord);
       opened += l.cr.up;
     }
     runs++;
@@ -527,9 +539,9 @@ int main(int argc, char** argv) {
     test_bit_flips();
     test_cut();
     test_lengths();
-    test_replay_swap_damage();
+    test_old_prologue();
+    test_before_and_after_the_handshake();
     test_time();
-    test_nonce_limit();
     test_key_files();
     test_tcp();
     test_aoa();

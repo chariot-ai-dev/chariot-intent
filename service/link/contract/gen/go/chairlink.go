@@ -3213,7 +3213,7 @@ func (m *Record) decode(r reader, lenient bool) bool {
 
 var ErrRecord = errors.New("chairlink: not a record, or too long")
 
-// IsStop reports whether a sealed message's plain text is the stop.
+// IsStop reports whether a message of the stream is the stop.
 func IsStop(b []byte) bool { return len(b) == 1 && b[0] == StopByte }
 
 // Encode appends the record to dst; give dst capacity MaxRecord and nothing is allocated.

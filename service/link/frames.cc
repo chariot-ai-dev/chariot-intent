@@ -13,7 +13,7 @@ const char* end_text(End e) noexcept {
     case End::cut: return "the stream was cut inside a message";
     case End::too_long: return "a message over its bound";
     case End::bad_handshake: return "the handshake failed";
-    case End::bad_seal: return "a message did not authenticate";
+    case End::bad_record: return "an empty message";
     case End::unpaired: return "the other side is not paired";
     case End::silent: return "silence";
     case End::handshake_timeout: return "the handshake took too long";
@@ -26,21 +26,22 @@ const char* end_text(End e) noexcept {
 Session::Session(ByteStream& stream, const KeyPair& statics, Handler& handler, const Options& options)
     : stream_(stream), handler_(handler), opt_(options), hs_(options.initiator, statics) {
   const size_t hs_max = 32 + 48 + kMaxHandshakePayload + kTagLen;
-  rx_cap_ = kMaxRecord + kTagLen;
+  rx_cap_ = kMaxRecord;
   if (rx_cap_ < hs_max) rx_cap_ = hs_max;
   rx_ = std::make_unique<uint8_t[]>(rx_cap_);
-  plain_ = std::make_unique<uint8_t[]>(kMaxHandshakePayload);
-  tx_ = std::make_unique<uint8_t[]>(3 + kMaxRecord + kTagLen);
+  payload_ = std::make_unique<uint8_t[]>(kMaxHandshakePayload);
+  tx_ = std::make_unique<uint8_t[]>(3 + kMaxRecord);
+  static_assert(kMaxRecord >= 32 + 48 + kMaxHandshakePayload + kTagLen, "a handshake message fits");
 }
 
 Session::~Session() {
   OPENSSL_cleanse(rx_.get(), rx_cap_);
-  OPENSSL_cleanse(plain_.get(), kMaxHandshakePayload);
+  OPENSSL_cleanse(payload_.get(), kMaxHandshakePayload);
 }
 
 // The longest message taken now. The handshake's own messages have narrow bounds: nothing long before a key.
 size_t Session::bound() const noexcept {
-  if (open_) return kMaxRecord + kTagLen;
+  if (open_) return kMaxRecord;
   if (!opt_.initiator && messages_ == 0) return 32;
   if (opt_.initiator) return 32 + 48 + kMaxHandshakePayload + kTagLen;
   return 48 + kMaxHandshakePayload + kTagLen;
@@ -49,8 +50,6 @@ size_t Session::bound() const noexcept {
 void Session::end(End why) noexcept {
   if (why_ != End::none) return;
   why_ = why;
-  send_.drop();
-  recv_.drop();
   stream_.close();
   handler_.ended(why, peer_);
 }
@@ -67,23 +66,19 @@ bool Session::put(size_t len) noexcept {
 
 bool Session::send(const uint8_t* data, size_t len) noexcept {
   if (!open() || len > kMaxRecord) return false;
-  if (!send_.seal(nullptr, 0, data, len, tx_.get() + 3)) {
-    end(End::bad_seal);  // the nonces are used up, or the library failed
-    return false;
-  }
-  return put(len + kTagLen);
+  if (!len) return false;  // the other side would refuse it
+  memcpy(tx_.get() + 3, data, len);
+  return put(len);
 }
 
 // A whole message is in rx_.
 void Session::take() noexcept {
   const size_t len = want_;
   have_ = want_ = 0;
-  if (open_) {
-    if (!recv_.open(nullptr, 0, rx_.get(), len, rx_.get())) return end(End::bad_seal);
-    return handler_.frame(rx_.get(), len - kTagLen);
-  }
+  // Open only after the third message was checked and its key found paired: nothing reaches frame() before.
+  if (open_) return handler_.frame(rx_.get(), len);
   size_t n = 0;
-  if (!hs_.read(rx_.get(), len, plain_.get(), kMaxHandshakePayload, n)) return end(End::bad_handshake);
+  if (!hs_.read(rx_.get(), len, payload_.get(), kMaxHandshakePayload, n)) return end(End::bad_handshake);
   messages_++;
   if (!hs_.done()) {
     // Ours is next: the second message of the chair, the third of an initiator.
@@ -93,7 +88,6 @@ void Session::take() noexcept {
   }
   if (!hs_.done()) return;
   peer_ = hs_.peer();
-  if (!hs_.split(send_, recv_)) return end(End::bad_handshake);
   if (!handler_.paired(peer_)) return end(End::unpaired);
   open_ = true;
   handler_.opened(peer_);
@@ -126,8 +120,8 @@ bool Session::step(uint64_t now_ns, int wait_ms) noexcept {
     const size_t len = static_cast<size_t>(head_[0]) << 16 | static_cast<size_t>(head_[1]) << 8 | head_[2];
     have_ = 0;
     if (len > bound()) return end(End::too_long), false;
-    // Nothing shorter than a tag or a key can be right.
-    if (len < kTagLen) return end(open_ ? End::bad_seal : End::bad_handshake), false;
+    // No record is empty, and no handshake message is shorter than a tag.
+    if (len < (open_ ? 1 : kTagLen)) return end(open_ ? End::bad_record : End::bad_handshake), false;
     want_ = len;
   } else if (want_ && have_ == want_) {
     whole = true;

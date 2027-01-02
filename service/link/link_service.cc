@@ -340,6 +340,9 @@ void LinkService::ended(End why, const PublicKey&) noexcept {
   char text[96];
   snprintf(text, sizeof text, "session ended: %s", end_text(why));
   host_.log(text);
+  if (session_ && session_->answer_refused() && why != End::closed_here)
+    host_.log("the handshake was given up after the chair's answer: an older application (this chair speaks chair_link 2), "
+              "or it expects another chair's key");
 }
 
 bool LinkService::send(const uint8_t* record, size_t len) noexcept { return session_ && session_->send(record, len); }

@@ -414,6 +414,89 @@ static void test_misbehaving_phone() {
   CHECK(open_session(s, p));
 }
 
+// The records carry no check of their own: what is damaged or malformed ends the session and is never a wish.
+static void test_garbage() {
+  const std::string d = folder();
+  const ServiceConfig c = config(d);
+  Host h;
+  LinkService s(c, h);
+  CHECK(start(s));
+  Phone p;
+  allow_pairing(c);
+  CHECK(open_session(s, p));
+  const auto ends = [&](const Bytes& bytes) {
+    if (!open_session(s, p) || !p.session->send(bytes.data(), bytes.size())) return false;
+    return until(s, p, [&] { return p.over; });
+  };
+  // A good request, then damaged: cut short, grown, of an unknown type, and noise.
+  const auto record = [&] {
+    auto r = std::make_unique<v::Record>();
+    memset(static_cast<void*>(r.get()), 0, sizeof *r);
+    r->boot = p.boot, r->session = p.number, r->seq = p.seq + 1, r->body = v::Record::Body::request_;
+    r->request.id = 900, r->request.created_ms = real_ns() / 1000000u, r->request.lifetime_ms = 5000;
+    r->request.origin = v::Origin::touch_, r->request.what = v::Request::What::wish_;
+    r->request.wish.kind = v::WishKind::go_on_;
+    Bytes b(v::kMaxRecord);
+    pb::Writer w(b.data(), b.size());
+    v::encode(w, *r);
+    b.resize(w.n);
+    return b;
+  };
+  CHECK(open_session(s, p));
+  Bytes b = record();
+  b.pop_back();
+  CHECK(ends(b));
+  CHECK(open_session(s, p));
+  b = record(), b.push_back(0xff);
+  CHECK(ends(b));
+  CHECK(open_session(s, p));
+  b = record(), b.insert(b.end(), {0xfa, 0x06, 0x00});  // field 111: no such body
+  CHECK(ends(b));
+  CHECK(ends(Bytes(100, 0xff)) && ends(Bytes(100, 0)) && ends(Bytes{'Y'}));
+  unsigned seed = 7;
+  for (int i = 0; i < 100; i++) {
+    Bytes noise(1 + rand_r(&seed) % 300);
+    for (uint8_t& x : noise) x = uint8_t(rand_r(&seed));
+    if (noise.size() == 1 && noise[0] == v::kStopByte) continue;
+    CHECK(ends(noise));
+  }
+  CHECK(h.count(chair::WishKind::go) == 0);
+  // Over the bound: refused on the length.
+  CHECK(open_session(s, p));
+  const uint8_t over[3] = {0, 0x40, 1};
+  p.stream.write(over, sizeof over, 100);
+  CHECK(until(s, p, [&] { return p.over; }) && h.text.find("over its bound") != std::string::npos);
+}
+
+// A phone that still speaks chair_link 1 is turned away in the handshake, and the log says so.
+static void test_old_phone() {
+  const std::string d = folder();
+  const ServiceConfig c = config(d);
+  Host h;
+  LinkService s(c, h);
+  CHECK(start(s));
+  allow_pairing(c);
+  KeyPair key;
+  generate(key);
+  TcpStream t;
+  CHECK(t.connect_loopback(s.port()));
+  Handshake old(true, key, "chair_link 1", 12);
+  uint8_t m[512] = {0, 0, 32}, p[64];
+  size_t n = 0, pn = 0;
+  CHECK(old.write(nullptr, 0, m + 3, sizeof m - 3, n) && n == 32 && t.write(m, 3 + n, 100));
+  int got = 0;
+  for (int i = 0; i < 200 && got < 99; i++) {
+    s.step(real_ns(), 1);
+    const int r = t.read(m + got, int(sizeof m) - got, 5);
+    got += r > 0 ? r : 0;
+  }
+  CHECK(got == 99 && !old.read(m + 3, 96, p, sizeof p, pn));
+  t.close();
+  for (int i = 0; i < 200 && s.connected(); i++) s.step(real_ns(), 1);
+  CHECK(!s.connected() && h.text.find("older application") != std::string::npos && h.wishes.empty());
+  CHECK(access((c.dir + "/pair").c_str(), F_OK) == 0 && access((c.dir + "/paired").c_str(), F_OK) != 0);
+}
+
 // A picture service: answers one question at a time, as chair/picture.hh says.
 struct Pictures {
   int listener = -1, fd = -1, asked = 0;
@@ -622,6 +705,8 @@ int main() {
   test_killed_in_the_middle();
   test_thousand_connects();
   test_misbehaving_phone();
+  test_garbage();
+  test_old_phone();
   test_question();
   test_pictures();
   test_slow_reader();

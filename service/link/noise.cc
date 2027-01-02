@@ -117,9 +117,9 @@ void Cipher::drop() noexcept {
   if (ctx_) EVP_CIPHER_CTX_reset(ctx_);
 }
 
-bool Cipher::set_key(const uint8_t key[32], uint64_t first_nonce) noexcept {
+bool Cipher::set_key(const uint8_t key[32]) noexcept {
   keyed_ = ctx_ && EVP_CipherInit_ex(ctx_, EVP_aes_256_gcm(), nullptr, key, nullptr, 1) == 1;
-  n_ = first_nonce;
+  n_ = 0;
   return keyed_;
 }
 
@@ -267,20 +267,6 @@ bool Handshake::read(const uint8_t* msg, size_t len, uint8_t* payload, size_t ca
   }
   step_++;
   return true;
-}
-
-bool Handshake::split(Cipher& send, Cipher& recv) noexcept {
-  if (!done()) return false;
-  uint8_t a[32], b[32];
-  bool ok = hkdf2(ck_.data(), nullptr, 0, a, b) && send.set_key(initiator_ ? a : b) && recv.set_key(initiator_ ? b : a);
-  OPENSSL_cleanse(a, sizeof a);
-  OPENSSL_cleanse(b, sizeof b);
-  // Once only.
-  ok_ = false;
-  k_.drop();
-  OPENSSL_cleanse(ck_.data(), ck_.size());
-  OPENSSL_cleanse(e_.priv.data(), e_.priv.size());
-  return ok;
 }
 
 void to_hex(const PublicKey& key, char out[65]) noexcept {
